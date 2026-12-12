@@ -23,11 +23,13 @@ python test/backend/compare.py --bin x64Debug --out test/tmp/candidate --opt 1 -
 python test/backend/cutover.py --root test/tmp/clean --report test/tmp/tools.json
 ```
 
-기준 없이 실행한 `compare.py`는 각 입력의 `>>> ... <<<` 기대값으로 판정한다. 알려진 실패가 있으면 종료 코드가 1이다. 기준을 지정하면 같은 파일의 해시·실패 단계·종료 코드·출력·오류를 비교한다. 이전부터 실패한 사례는 `failed`에 남고, 차이가 있거나 결과가 빠지면 `changed`에 들어간다. `return_01.dum`의 잘못된 반환을 새 컴파일러가 10행에서 먼저 거부하는 경우만 `intentional`로 분리한다. 비교 도구가 이를 판정할 때도 입력 해시와 대상을 검사한다.
+기준 없이 실행한 `compare.py`는 각 입력의 `>>> ... <<<` 기대값으로 판정한다. 알려진 실패가 있으면 종료 코드가 1이다. 기준을 지정하면 같은 파일의 해시·실패 단계·종료 코드·출력·오류를 비교한다. 이전부터 실패한 사례는 `failed`에 남고, 차이가 있거나 결과가 빠지면 `changed`에 들어간다. `return_01.dum`의 잘못된 반환을 새 컴파일러가 10행에서 먼저 거부하는 경우와 `refcnt_08.dum`의 빈 출력이 배열 원소 소멸 순서 `01234`와 정확히 일치하게 된 경우는 `intentional`로 분리한다. 이때도 입력 해시와 대상을 검사한다.
 
 각 실행의 `manifest.json`에는 도구와 입력 해시, 실행 경로를 남긴다. 입력별 `result.json`과 `*.stdout`, `*.stderr`에 실제 명령, 실행 시간, 파일 크기, 원본 스트림을 보존한다. `--dump`를 추가하면 IR과 할당 지도도 함께 저장한다. `--opt ssa`는 SSA 변환과 제거만 실행하는 검사 경로다. 디버그 옵션을 명시한 파일은 기본 모드와 `0-stack`에서 디버그 옵션을 유지한다. 나머지 모드에서는 일반 프로그램으로 실행하고 `debugDisabled`를 기록한다.
 
 ## 전체 차등 검사
+
+먼저 각 빌드와 같은 아키텍처의 Visual Studio 개발자 명령 프롬프트에서 [ARC 계측기](arc/README.md)를 빌드한다. 예를 들어 x64 Debug는 `test\backend\arc\build_probe.cmd x64Debug`를 실행한다. DVM을 변경하면 계측기도 다시 빌드한다.
 
 ```powershell
 python test/frontend/snapshots.py x64Debug/dumlet.exe test/tmp/syntax --jobs 4
@@ -36,7 +38,7 @@ python test/backend/suite.py --bin x64Debug --baseline test/tmp/reference --refe
 
 `--bin`에는 빌드 폴더를 여러 개 지정할 수 있다. 각 폴더 이름이 비교 기준의 구성 이름과 일치해야 한다. 보관한 전환 전 결과를 사용할 때는 `--reference legacy/original`을 지정한다. 프런트엔드와 문법을 이전 버전과 비교하려면 `--snapshots`에 보관한 기준 스냅숏을 전달한다.
 
-`suite.py`는 각 빌드에서 [문법 검사](../grammar/README.md)와 [연산자 검사](operators.py)를 실행한다. 연산자 검사는 지정한 각 모드에서 멤버와 전역 함수, 명시적 호출, 중첩 연산, 평가 순서, 디버그 심볼과 오류 진단을 검증한다. 별도로 실행하려면 다음 명령을 사용한다.
+`suite.py`는 각 빌드에서 [ARC 검사](arc/README.md), [문법 검사](../grammar/README.md)와 [연산자 검사](operators.py)를 실행한다. ARC 검사는 VM 단위 검사, 기본·`2-linear` 수명과 힙 계측, ARC 켬·끔 대입 문법 및 수신 객체 캡처를 포함한다. 계측기가 없거나 결과가 누락되면 실패한다. 연산자 검사는 지정한 각 모드에서 멤버와 전역 함수, 명시적 호출, 중첩 연산, 평가 순서, 디버그 심볼과 오류 진단을 검증한다. 별도로 실행하려면 다음 명령을 사용한다.
 
 ```powershell
 python test/backend/operators.py --bin x64Debug --out test/tmp/operators

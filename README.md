@@ -547,7 +547,8 @@ world(); // world99 출력. 포획된 변수 a 의 생명주기는 world 가 삭
 # Automatic Reference Counting(ARC) 메모리 관리
 * ARC 는 Garbage Collector 와 비슷한 역할을 하는 메모리 관리자 입니다. (Apple 의 Swift 언어가 ARC 를 사용하여 메모리 관리를 합니다.)
 * 객체의 참조 수가 0이 되면 수거 대기열에 등록되고 `clearmem()`이 호출될 때 실제로 해제됩니다. 아래 예제처럼 일반적인 지역 객체는 직접 `delete`할 필요가 없습니다.
-* 현재 반복문을 벗어날 때의 참조 정리, 임시 객체, 객체 배열과 클로저 등에 수명 오류가 있습니다. [ARC 조사 결과와 우회 예제](docs/dumlet-arc-investigation.md)와 [테스트 실행 방법](test/backend/arc/README.md)을 참고하세요.
+* 지역 변수와 값으로 전달한 매개변수, 객체 필드, 참조 배열의 각 원소와 클로저의 캡처 필드가 참조를 보유합니다. 인자 계산과 반환 중에 필요한 임시 보호는 `refcnt()`에 포함되지 않습니다. 서로 참조하는 객체는 한쪽 참조를 직접 끊어야 합니다.
+* ARC로 컴파일한 새 VM 파일은 `!arc_v2`로 시작합니다. 컴파일러와 DVM을 함께 빌드하세요. 새 DVM은 기존 형식도 읽습니다. [수정 내역](docs/dumlet-arc-fix-plan.md)과 [수명·힙 검사](test/backend/arc/README.md)를 참고하세요.
 
 ## ARC 사용법
 * **ARC 를 사용하기 위해서는 dl.exe 에서 -r 옵션을 주고 컴파일을 해야 합니다.**
@@ -613,7 +614,7 @@ void clearmem() {
 ```
 ## clearmem() 함수의 호출
 * ARC 에서 메모리의 삭제는 refcnt.dum 안에 정의된 clearmem() 에서 수행합니다.
-* 컴파일러는 `main()` 종료 시 `clearmem()` 호출을 삽입합니다. 현재 `void main()`이 `return` 없이 끝나면 마지막 지역 변수의 참조를 줄이기 전에 수거가 실행됩니다. 이 경우 [안쪽 블록에서 객체를 사용한 예제](test/backend/arc/basics/nested_scope_shadow.dum)처럼 블록을 벗어난 뒤 `clearmem()`을 호출하세요.
+* 컴파일러는 조기 반환과 `void main()`의 자연 종료를 포함해 `main()`의 모든 종료 경로에서 지역 참조를 정리한 뒤 `clearmem()`을 호출합니다. 긴 반복문에서 더 일찍 수거하려면 필요 없는 참조를 `null`로 비운 뒤 `clearmem()`을 호출하세요.
 * 만약 main() 함수 안에서 독자적인 실행 loop 를 만들 경우 loop 의 끝에 clearmem() 을 명시적으로 호출해 주어야 합니다.
  * 이렇게 해야 실행 loop 의 마지막에서 죽은 메모리를 해제 할 수 있습니다. 
 

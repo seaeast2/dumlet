@@ -1,6 +1,6 @@
 # Dumlet ARC 테스트
 
-검사 대상은 `import refcnt;`와 컴파일·실행 양쪽의 `-r`을 사용하는 프로그램이다. 컴파일러와 VM의 동작을 조사한 결과는 [ARC 조사 보고서](../../../docs/dumlet-arc-investigation.md)에 정리했다. 이 모음은 정상 동작과 현재 결함을 함께 재현하므로 별도 실행한다. 모든 명령은 저장소 루트에서 실행하며 `--out`은 실행마다 새 디렉터리를 지정한다.
+검사 대상은 `import refcnt;`와 컴파일·실행 양쪽의 `-r`을 사용하는 프로그램이다. [수정 전 조사](../../../docs/dumlet-arc-investigation.md)와 [수정 및 검증 기록](../../../docs/dumlet-arc-fix-plan.md)을 참고한다. 모든 명령은 저장소 루트에서 실행하며 `--out`은 실행마다 새 디렉터리를 지정한다. 새 ARC 바이트코드는 `!arc_v2`로 시작하며 같은 버전의 DVM과 계측기를 사용한다.
 
 ## 1. 현재 대입 문법 확인
 
@@ -18,14 +18,14 @@ python test/backend/arc/run.py --bin x64Debug --out test/tmp/arc-output
 
 | 샘플 | 수 | 확인할 동작 |
 | --- | ---: | --- |
-| [기본 대입](basics/) | 12 | 자기 대입, 마지막 참조, 별칭, 교체, 스코프, 일괄·반복 해제 |
-| [제어 흐름](flow/) | 14 | 조건, 단락 평가, 반복문, `continue`, `break`, `return` |
-| [소유 관계](owners/) | 14 | 배열 원소, 필드, 상속, 전역 변수, 순환을 끊은 뒤의 해제 |
-| [함수 호출](calls/) | 15 | 인자와 임시 객체, 재귀, 반환, 클로저, 연산자 |
+| [기본 대입](basics/) | 13 | 자기 대입, 우변의 같은 슬롯 변경, 별칭, 스코프, 일괄·반복 해제 |
+| [제어 흐름](flow/) | 18 | 조건, 단락 평가, 중첩 반복문과 switch, `continue`, `break`, 조기 반환 |
+| [소유 관계](owners/) | 20 | 다차원 배열과 초기화 목록, 명시적 삭제, 중첩 수거, 필드, 상속, 전역 변수, 순환을 끊은 뒤의 해제 |
+| [함수 호출](calls/) | 21 | 인자와 수신 객체, 재귀, 반환값 선택, 공유 캡처, 기본 타입 박싱, 연산자 |
 
 `--groups flow owners` 등으로 그룹을 제한할 수 있다. [run.py](run.py)는 `dumlet.exe`를 직접 실행하며 `--verify-ir`를 사용한다. 각 파일의 `>>> ... <<<`는 올바른 출력의 기대값이다. 참조 수, 소멸 순서 또는 호출 횟수 중 하나라도 다르면 실패한다. 컴파일 제한 시간은 15초다. 오류나 시간 초과가 있어도 나머지 샘플을 계속 검사한다. 결함을 감추는 예외 목록은 없으며 하나라도 실패하면 종료 코드는 1이다.
 
-현재 Debug 빌드로 [this를 캡처하는 클로저](calls/call_closure_receiver.dum)를 컴파일하면 `ClosureResolver.cpp`의 단언 오류로 Visual C++ 대화상자가 나타날 수 있다. 실행 도구는 제한 시간이 지나면 해당 컴파일을 종료하고 실패로 기록한다.
+[this를 캡처하는 클로저](calls/call_closure_receiver.dum)는 ARC를 켜면 `V12D12E0`, 끄면 `V12E0`을 출력해야 한다. [전체 백엔드 검사](../suite.py)는 두 경로를 모두 확인한다.
 
 ## 3. 실제 VM 힙 반납 확인
 
@@ -50,9 +50,20 @@ python test/backend/arc/run.py --bin x64Debug x64Release Win32Debug Win32Release
 - 각 사례의 `result.json`, `compile.*`, `execute.*`, `ir/lowered.txt`에서 명령과 실행 결과, 삽입한 참조 연산을 확인한다.
 - `heap.json`은 총 할당 `alloc`, 총 반납 `free`, 마지막 미반납 `live`, 동시 사용 최대치 `peak`, 유효하지 않은 요청 `invalid`를 기록한다. 컴파일이 실패하면 이 파일은 생성되지 않는다.
 
+### 단위 검사와 진단
+
+```powershell
+test/tmp/arc-probe/x64Debug/probe.exe --self-test
+test/tmp/arc-probe/x64Debug/probe.exe --trace -r test/tmp/arc-matrix/x64Debug/default/calls/call_temporary_sibling/out.vm
+```
+
+[`--self-test`](vm_tests.h)는 빈 큐, 재취득과 재등록, 할당 풀 전체를 반복 사용한 순서, 주소 재사용, 임시 보호, 중첩 수거, 명시적 삭제와 참조 배열을 검사한다. 0에서 감소하거나 65,535에서 증가하는 오류는 이 검사에서만 유도한다. 같은 프로세스에서 VM을 32번 생성·종료한다. Debug 구성에서는 CRT 힙 차이도 확인한다. 성공하면 `ARC_VM_OK`를 출력한다.
+
+`--trace`는 표준 오류에 할당 순번, 주소, 이벤트, 변경 전후 값을 남긴다. 같은 주소를 다시 할당하면 새 순번을 부여한다. `pin`과 `unpin`에 기록된 값은 임시 보호 횟수다. `--probe`로 정상 검사를 실행하면 저장된 결과 파일까지 대조한다. [heap_reuse](basics/heap_reuse.dum)는 할당과 반납이 각 1,024회이고 최대 동시 사용량이 1이어야 한다.
+
 ## 4. 대입식 실험 재현
 
-x64 Debug 빌드 후 x64 Visual Studio 개발자 PowerShell에서 실행한다. [build_candidate.ps1](build_candidate.ps1)은 `test/tmp`에 복사한 파일만 변경하고 기존 오브젝트에 다시 링크한다. RapidJSON 경로가 필요한 환경에서는 `-RapidJsonIncludeDir`로 지정한다.
+아래 명령은 수정 전 커밋 `13c830d`에서 수행한 실험의 재현용이다. 현재 컴파일러에는 새 값을 먼저 보유하는 순서가 이미 적용됐다. 실험 결과는 정식 검사에 포함하지 않는다. 해당 커밋을 x64 Debug로 빌드한 뒤 x64 Visual Studio 개발자 PowerShell에서 실행한다. [build_candidate.ps1](build_candidate.ps1)은 `test/tmp`에 복사한 파일만 변경하고 기존 오브젝트에 다시 링크한다. RapidJSON 경로가 필요한 환경에서는 `-RapidJsonIncludeDir`로 지정한다.
 
 ```powershell
 .\test\backend\arc\build_candidate.ps1
