@@ -1,0 +1,2 @@
+#define DVMFFI_API __declspec(dllexport)
+#define DVMFFI_API __declspec(dllimport)

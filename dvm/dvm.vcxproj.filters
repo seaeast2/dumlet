@@ -1,0 +1,97 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="리소스 파일">
+      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
+      <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
+    </Filter>
+    <Filter Include="include">
+      <UniqueIdentifier>{814080d4-d573-4000-84b4-59e6b75c4d9a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src">
+      <UniqueIdentifier>{3e2c17c4-18b4-404b-8efe-5483ef2a796d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="allocator">
+      <UniqueIdentifier>{bfcdd818-9cda-4fe4-aa67-05bfc46015da}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="dvm.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="dvm_file.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="dvm_htab.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="dvm_memory.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="dvm_preprocessor.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="dvm_program.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="dvmi.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="dvm_lexer.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="dvm_parser.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="util.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="dvm_ffi.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="allocator\bm_allocator.c">
+      <Filter>allocator</Filter>
+    </ClCompile>
+    <ClCompile Include="allocator\Fault.cpp">
+      <Filter>allocator</Filter>
+    </ClCompile>
+    <ClCompile Include="allocator\fb_allocator.c">
+      <Filter>allocator</Filter>
+    </ClCompile>
+    <ClCompile Include="allocator\LockGuard.cpp">
+      <Filter>allocator</Filter>
+    </ClCompile>
+    <ClCompile Include="allocator\x_allocator.c">
+      <Filter>allocator</Filter>
+    </ClCompile>
+    <ClCompile Include="dvm_debug.c">
+      <Filter>src</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="allocator\bm_allocator.h">
+      <Filter>allocator</Filter>
+    </ClInclude>
+    <ClInclude Include="allocator\DataTypes.h">
+      <Filter>allocator</Filter>
+    </ClInclude>
+    <ClInclude Include="allocator\Fault.h">
+      <Filter>allocator</Filter>
+    </ClInclude>
+    <ClInclude Include="allocator\fb_allocator.h">
+      <Filter>allocator</Filter>
+    </ClInclude>
+    <ClInclude Include="allocator\LockGuard.h">
+      <Filter>allocator</Filter>
+    </ClInclude>
+    <ClInclude Include="allocator\x_allocator.h">
+      <Filter>allocator</Filter>
+    </ClInclude>
+    <ClInclude Include="include\dvm.h">
+      <Filter>include</Filter>
+    </ClInclude>
+    <ClInclude Include="include\dvm_ffi.h">
+      <Filter>include</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>

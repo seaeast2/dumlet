@@ -1,0 +1,2033 @@
+#include "dvm.h"
+
+
+
+
+// 가상머신을 생성
+dvm_ctx *dvm_vm_create(int arc, int debug)
+{
+	dvm_ctx *vm =
+		(dvm_ctx *)calloc(1, sizeof(dvm_ctx));
+
+	if (!vm)
+		return NULL;
+	// vm 의 register와 memory 를 할당한다.
+	vm->mem = dvm_mem_create(MAX_MEMORY_SIZE);
+	// vm->prog 에는 label, define 들의 hash table 이 설정된다.	
+	vm->prog = dvm_prog_create();
+	if (debug)
+		vm->debug = dvm_debug_create();// debug 정보 할당
+		
+
+	if (!vm->mem || !vm->prog) {
+		dvm_vm_destroy(vm);
+		return NULL;
+	}
+
+	vm->mem->arc = arc; // arc 설정
+	dvm_stack_create(vm->mem);
+	return vm;
+}
+
+void dvm_reset_stack(dvm_ctx* vm) {
+	vm->mem->registers[EBP].i32 = MAX_MEMORY_SIZE / sizeof(int32_t) - 1; /*instr_idx 의 종료코드 -0x01 를 넣기 위해 마지막 영역 예약*/
+	vm->mem->registers[ESP].i32 = vm->mem->registers[EBP].i32;
+
+	/*
+	마지막 ret 시에 프로그램이 종료할 수 있도록 설정
+		*vm->mem->registers[ESP].i32_ptr = vm->prog->num_instr-2;
+	*/
+	*((int32_t*)vm->mem->mem_space + vm->mem->registers[ESP].i32) = vm->prog->num_instr - 2;
+}
+
+int dvm_interpret(dvm_ctx* vm, char* filename)
+{
+	FILE *fp = NULL;
+	int source_length = 0;
+	int i, err;
+	char* source;
+	
+
+	/* Attempt to open the file.
+	 * If the file cannot be opened, try once more.
+	 */
+	if (filename) {
+		for (i = 0; i < 2; i++) {
+			if (!fp)
+				fp = dvm_fopen(filename, ".vm", "r");
+		}
+	}
+
+	if (!fp) {
+		printf("File was not found, or does not exist. Unable to interpret.\n");
+		return 1;
+	}
+
+	/*source file 을 읽어서 메모리 source 에 적재*/
+	source_length = dvm_flength(fp);
+	source = calloc(source_length, sizeof(char));
+	dvm_fcopy(source, source_length, fp);
+	fclose(fp);
+
+	err = dvm_preprocess(&source, &source_length, vm->prog->defines);
+
+	/* The preprocessor encountered a problem. */
+	if (err < 0)
+		return 1;
+
+	/*lexer context 생성.*/
+	//lexer_ctx = dvm_lexer_create();
+	/*source 에서 token 생성*/
+	//dvm_lex(lexer_ctx, source);
+	
+
+	dvm_lex_init(source, filename);
+	//dvm_lex_test();
+	dvm_parse_program(vm);
+
+	// fixed heap memory 설정
+	dvm_mem_init_fheap();
+	dvm_mem_set_fheap(HEAP_KIND_32, (uint8_t*)vm->mem->mem_space + vm->mem->heap_offset);
+	dvm_mem_set_fheap(HEAP_KIND_128, (uint8_t*)vm->mem->mem_space + vm->mem->heap_offset + dvm_mem_get_fheap_size(HEAP_KIND_32));
+
+	qbe_freeall();
+
+	return 0;
+}
+
+//#define VM_DEBUG_PRINT
+
+// register : reg 에 들어 있는 value 참조
+#define OPRREG(x) (*opr[(x)].base)
+// register : reg 에 들어 있는 float value 참조
+#define OPRSSEREG(x) (*(float*)opr[(x)].base)
+
+// memory : mem 에 들어 있는 value 참조
+#define OPRMEM(x) (*(int*)((int8_t*)vm->mem->mem_space + *opr[(x)].base + *opr[(x)].index * opr[(x)].scale_or_dbgfid + opr[(x)].disp_or_dbgline))
+// memory : mem 에 들어 있는 value 참조
+#define OPRSSEMEM(x) (*(float*)((int8_t*)vm->mem->mem_space + *opr[(x)].base + *opr[(x)].index * opr[(x)].scale_or_dbgfid + opr[(x)].disp_or_dbgline))
+
+
+// memory reference : 주소 참조
+#define OPRMEMREF(x) (*opr[(x)].base + *opr[(x)].index * opr[(x)].scale_or_dbgfid + opr[(x)].disp_or_dbgline)
+
+//#define VM_STACK_PUSH(x) vm->mem->registers[ESP].i32_ptr -= 1; *vm->mem->registers[ESP].i32_ptr = (x); 
+//#define VM_STACK_POP(x) (x) = *vm->mem->registers[ESP].i32_ptr; vm->mem->registers[ESP].i32_ptr += 1;
+ 
+#define VM_STACK_PUSH(x) vm->mem->registers[ESP].i32 -= 1; *((int32_t*)vm->mem->mem_space + vm->mem->registers[ESP].i32) = (x); 
+#define VM_STACK_POP(x) (x) = *((int32_t*)vm->mem->mem_space + vm->mem->registers[ESP].i32); vm->mem->registers[ESP].i32 += 1;
+
+/* 실행 루프 
+	instr_idx : 명령어 인덱스*/
+static void dvm_run_loop(dvm_ctx* vm) {
+	int* inst_idx = &vm->mem->registers[EIP].i32; // eip
+	//*inst_idx = vm->prog->start;
+
+	// 상황 1 : 레지스터 => 레지스터
+	// 상황 2 : 레지스터 => 메모리
+	// 상황 3 : 메모리 => 레지스터
+	// 상황 4 : 메모리 => 메모리
+	dvm_operand* opr;
+
+	// inst operand[0], operand[1]
+	for (; vm->prog->instr[*inst_idx] != -0x1; ++(*inst_idx))
+	{
+		opr = vm->prog->operands[*inst_idx];
+		switch (vm->prog->instr[*inst_idx]) {
+		case 0x0:/* nop */
+			break;
+		case 0x1:/* int : interupt (unimplemented) */
+			break;
+
+			/* movi */
+		case 0x2:	/* register => register*/
+#ifdef VM_DEBUG_PRINT
+			printf("movirr %d, %d\n", OPRREG(0), OPRREG(1));
+#endif
+			OPRREG(1) = OPRREG(0);
+			break;
+		case 0x102:	/* register => memory*/
+#ifdef VM_DEBUG_PRINT
+			printf("movirm %d, %d\n", OPRREG(0), OPRMEM(1));
+#endif
+			OPRMEM(1) = OPRREG(0);
+			break;
+		case 0x202:	/* memory => register */
+#ifdef VM_DEBUG_PRINT
+			printf("movimr %d, %d\n", OPRMEM(0), OPRREG(1));
+#endif
+			OPRREG(1) = OPRMEM(0);
+			break;
+		case 0x402:	/* memory => memory */
+#ifdef VM_DEBUG_PRINT
+			printf("movimm %d, %d\n", OPRMEM(0), OPRMEM(1));
+#endif
+			OPRMEM(1) = OPRMEM(0);
+			break;
+
+			/* push  */
+		case 0x3:	/*register*/
+#ifdef VM_DEBUG_PRINT
+			printf("pushr %d\n", OPRREG(0));
+#endif
+			VM_STACK_PUSH(OPRREG(0));
+			break;
+		case 0x203:	/*memory*/
+#ifdef VM_DEBUG_PRINT
+			printf("pushm %d\n", OPRMEM(0));
+#endif
+			VM_STACK_PUSH(OPRMEM(0));
+			break;
+
+
+			/* pop   */
+		case 0x4:/*register*/
+			VM_STACK_POP(OPRREG(0));
+#ifdef VM_DEBUG_PRINT
+			printf("popr %d\n", OPRREG(0));
+#endif
+			break;
+		case 0x204:/*memory*/
+			VM_STACK_POP(OPRMEM(0));
+#ifdef VM_DEBUG_PRINT
+			printf("popm %d\n", OPRMEM(0));
+#endif
+			break;
+
+
+			/* pushf */
+		case 0x5:/*register*/
+#ifdef VM_DEBUG_PRINT
+			printf("pushfr %d\n", vm->mem->FLAGS);
+#endif
+			VM_STACK_PUSH(vm->mem->FLAGS);
+			break;
+
+			/* popf  */
+		case 0x6:/*register*/
+			VM_STACK_POP(OPRREG(0));
+#ifdef VM_DEBUG_PRINT
+			printf("popfr %d\n", OPRREG(0));
+#endif
+			break;
+		case 0x206:/*memory*/
+			VM_STACK_POP(OPRMEM(0));
+#ifdef VM_DEBUG_PRINT
+			printf("popfm %d\n", OPRMEM(0));
+#endif
+			break;
+
+			/* inc   */
+		case 0x7:
+			++(OPRREG(0));
+#ifdef VM_DEBUG_PRINT
+			printf("incr %d\n", OPRREG(0));
+#endif
+			break;
+		case 0x207:
+			++(OPRMEM(0));
+#ifdef VM_DEBUG_PRINT
+			printf("incm %d\n", OPRMEM(0));
+#endif
+			break;
+
+			/* dec   */
+		case 0x8:
+			--(OPRREG(0));
+#ifdef VM_DEBUG_PRINT
+			printf("decr %d\n", OPRREG(0));
+#endif
+			break;
+		case 0x208:
+			--(OPRMEM(0));
+#ifdef VM_DEBUG_PRINT
+			printf("decm %d\n", OPRMEM(0));
+#endif
+			break;
+
+			/* addi   */
+		case 0x9: // reg => reg
+#ifdef VM_DEBUG_PRINT
+			printf("addirr %d, %d\n", OPRREG(0), OPRREG(1));
+#endif
+			OPRREG(1) += OPRREG(0);
+			break;
+		case 0x109: // reg => mem
+#ifdef VM_DEBUG_PRINT
+			printf("addirm %d, %d\n", OPRREG(0), OPRMEM(1));
+#endif
+			OPRMEM(1) += OPRREG(0);
+			break;
+		case 0x209: // mem => reg
+#ifdef VM_DEBUG_PRINT
+			printf("addimr %d, %d\n", OPRMEM(0), OPRREG(1));
+#endif
+			OPRREG(1) += OPRMEM(0);
+			break;
+		case 0x409:// mem => mem
+#ifdef VM_DEBUG_PRINT
+			printf("addimm %d, %d\n", OPRMEM(0), OPRMEM(1));
+#endif
+			OPRMEM(1) += OPRMEM(0);
+			break;
+
+			/* subi   */
+		case 0xA: // reg => reg
+#ifdef VM_DEBUG_PRINT
+			printf("subirr %d, %d\n", OPRREG(0), OPRREG(1));
+#endif
+			OPRREG(1) -= OPRREG(0);
+			break;
+		case 0x10A: // reg => mem
+#ifdef VM_DEBUG_PRINT
+			printf("subirm %d, %d\n", OPRREG(0), OPRMEM(1));
+#endif
+			OPRMEM(1) -= OPRREG(0);
+			break;
+		case 0x20A: // mem => reg
+#ifdef VM_DEBUG_PRINT
+			printf("subimr %d, %d\n", OPRMEM(0), OPRREG(1));
+#endif
+			OPRREG(1) -= OPRMEM(0);
+			break;
+		case 0x40A: // mem => mem
+#ifdef VM_DEBUG_PRINT
+			printf("subimm %d, %d\n", OPRMEM(0), OPRMEM(1));
+#endif
+			OPRMEM(1) -= OPRMEM(0);
+			break;
+
+			/* muli   */
+		case 0xB: // reg => reg
+#ifdef VM_DEBUG_PRINT
+			printf("mulirr %d, %d\n", OPRREG(0), OPRREG(1));
+#endif
+			OPRREG(1) *= OPRREG(0);
+			break;
+		case 0x10B: // reg => mem
+#ifdef VM_DEBUG_PRINT
+			printf("mulirm %d, %d\n", OPRREG(0), OPRMEM(1));
+#endif
+			OPRMEM(1) *= OPRREG(0);
+			break;
+		case 0x20B: // mem => reg
+#ifdef VM_DEBUG_PRINT
+			printf("mulimr %d, %d\n", OPRMEM(0), OPRREG(1));
+#endif
+			OPRREG(1) *= OPRMEM(0);
+			break;
+		case 0x40B: // mem => mem
+#ifdef VM_DEBUG_PRINT
+			printf("mulimm %d, %d\n", OPRMEM(0), OPRMEM(1));
+#endif
+			OPRMEM(1) *= OPRMEM(0);
+			break;
+
+			/* divi   */
+		case 0xC: // reg => reg
+#ifdef VM_DEBUG_PRINT
+			printf("divirr %d, %d\n", OPRREG(0), OPRREG(1));
+#endif
+			OPRREG(1) /= OPRREG(0);
+			break;
+		case 0x10C: // reg => mem
+#ifdef VM_DEBUG_PRINT
+			printf("divirm %d, %d\n", OPRREG(0), OPRMEM(1));
+#endif
+			OPRMEM(1) /= OPRREG(0);
+			break;
+		case 0x20C: // mem => reg
+#ifdef VM_DEBUG_PRINT
+			printf("divimr %d, %d\n", OPRMEM(0), OPRREG(1));
+#endif
+			OPRREG(1) /= OPRMEM(0);
+			break;
+		case 0x40C: // mem => mem
+#ifdef VM_DEBUG_PRINT
+			printf("divimm %d, %d\n", OPRMEM(0), OPRMEM(1));
+#endif
+			OPRMEM(1) /= OPRMEM(0);
+			break;
+
+			/* mod   */
+		case 0xD: // reg => reg
+#ifdef VM_DEBUG_PRINT
+			printf("modirr %d, %d\n", OPRREG(0), OPRREG(1));
+#endif
+			vm->mem->remainder = OPRREG(1) % OPRREG(0);
+			break;
+		case 0x10D: // reg => mem
+#ifdef VM_DEBUG_PRINT
+			printf("modirm %d, %d\n", OPRREG(0), OPRMEM(1));
+#endif
+			vm->mem->remainder = OPRMEM(1) % OPRREG(0);
+			break;
+		case 0x20D: // mem => reg
+#ifdef VM_DEBUG_PRINT
+			printf("modimr %d, %d\n", OPRMEM(0), OPRREG(1));
+#endif
+			vm->mem->remainder = OPRREG(1) % OPRMEM(0);
+			break;
+		case 0x40D: // mem => mem
+#ifdef VM_DEBUG_PRINT
+			printf("modimm %d, %d\n", OPRMEM(0), OPRMEM(1));
+#endif
+			vm->mem->remainder = OPRMEM(1) % OPRMEM(0);
+			break;
+
+			/* rem   */
+		case 0xE: // reg
+			OPRREG(0) = vm->mem->remainder;
+#ifdef VM_DEBUG_PRINT
+			printf("remr %d\n", OPRREG(0));
+#endif
+			break;
+		case 0x20E: // mem
+			OPRMEM(0) = vm->mem->remainder;
+#ifdef VM_DEBUG_PRINT
+			printf("remm %d\n", OPRMEM(0));
+#endif
+			break;
+
+			/* not   */
+		case 0xF: // reg
+			OPRREG(0) = ~OPRREG(0);
+#ifdef VM_DEBUG_PRINT
+			printf("notr %d\n", OPRREG(0));
+#endif
+			break;
+		case 0x20F: // mem
+			OPRMEM(0) = ~OPRMEM(0);
+#ifdef VM_DEBUG_PRINT
+			printf("notm %d\n", OPRMEM(0));
+#endif
+			break;
+
+			/* xor   */
+		case 0x10: // reg => reg
+			OPRREG(1) ^= OPRREG(0);
+#ifdef VM_DEBUG_PRINT
+			printf("xorrr %d, %d\n", OPRREG(0), OPRREG(1));
+#endif
+			break;
+		case 0x110: // reg => mem
+			OPRMEM(1) ^= OPRREG(0);
+#ifdef VM_DEBUG_PRINT
+			printf("xorrm %d, %d\n", OPRREG(0), OPRMEM(1));
+#endif
+			break;
+		case 0x210: // mem => reg
+			OPRREG(1) ^= OPRMEM(0);
+#ifdef VM_DEBUG_PRINT
+			printf("xormr %d, %d\n", OPRMEM(0), OPRREG(1));
+#endif
+			break;
+		case 0x410: // mem => mem
+			OPRMEM(1) ^= OPRMEM(0);
+#ifdef VM_DEBUG_PRINT
+			printf("xormm %d, %d\n", OPRMEM(0), OPRMEM(1));
+#endif
+			break;
+
+			/* or    */
+		case 0x11: // reg => reg
+			OPRREG(1) |= OPRREG(0);
+#ifdef VM_DEBUG_PRINT
+			printf("orrr %d, %d\n", OPRREG(0), OPRREG(1));
+#endif
+			break;
+		case 0x111: // reg => mem
+			OPRMEM(1) |= OPRREG(0);
+#ifdef VM_DEBUG_PRINT
+			printf("orrm %d, %d\n", OPRREG(0), OPRMEM(1));
+#endif
+			break;
+		case 0x211: // mem => reg
+			OPRREG(1) |= OPRMEM(0);
+#ifdef VM_DEBUG_PRINT
+			printf("ormr %d, %d\n", OPRMEM(0), OPRREG(1));
+#endif
+			break;
+		case 0x411: // mem => mem
+			OPRMEM(1) |= OPRMEM(0);
+#ifdef VM_DEBUG_PRINT
+			printf("ormm %d, %d\n", OPRMEM(0), OPRMEM(1));
+#endif
+			break;
+
+			/* and   */
+		case 0x12: // reg => reg
+			OPRREG(1) &= OPRREG(0);
+#ifdef VM_DEBUG_PRINT
+			printf("andrr %d, %d\n", OPRREG(0), OPRREG(1));
+#endif
+			break;
+		case 0x112: // reg => mem
+			OPRMEM(1) &= OPRREG(0);
+#ifdef VM_DEBUG_PRINT
+			printf("andrm %d, %d\n", OPRREG(0), OPRMEM(1));
+#endif
+			break;
+		case 0x212: // mem => reg
+			OPRREG(1) &= OPRMEM(0);
+#ifdef VM_DEBUG_PRINT
+			printf("andmr %d, %d\n", OPRMEM(0), OPRREG(1));
+#endif
+			break;
+		case 0x412: // mem => mem
+			OPRMEM(1) &= OPRMEM(0);
+#ifdef VM_DEBUG_PRINT
+			printf("andmm %d, %d\n", OPRMEM(0), OPRMEM(1));
+#endif
+			break;
+
+			/* shl   */
+		case 0x13: // reg => reg
+			OPRREG(1) <<= OPRREG(0);
+#ifdef VM_DEBUG_PRINT
+			printf("shlrr %d, %d\n", OPRREG(0), OPRREG(1));
+#endif
+			break;
+		case 0x113: // reg => mem
+			OPRMEM(1) <<= OPRREG(0);
+#ifdef VM_DEBUG_PRINT
+			printf("shlrm %d, %d\n", OPRREG(0), OPRMEM(1));
+#endif
+			break;
+		case 0x213: // mem => reg
+			OPRREG(1) <<= OPRMEM(0);
+#ifdef VM_DEBUG_PRINT
+			printf("shlmr %d, %d\n", OPRMEM(0), OPRREG(1));
+#endif
+			break;
+		case 0x413: // mem => mem
+			OPRMEM(1) <<= OPRMEM(0);
+#ifdef VM_DEBUG_PRINT
+			printf("shlmm %d, %d\n", OPRMEM(0), OPRMEM(1));
+#endif
+			break;
+
+			/* shr   */
+		case 0x14: // reg => reg
+			OPRREG(1) >>= OPRREG(0);
+#ifdef VM_DEBUG_PRINT
+			printf("shrrr %d, %d\n", OPRREG(0), OPRREG(1));
+#endif
+			break;
+		case 0x114: // reg => mem
+			OPRMEM(1) >>= OPRREG(0);
+#ifdef VM_DEBUG_PRINT
+			printf("shrrm %d, %d\n", OPRREG(0), OPRMEM(1));
+#endif
+			break;
+		case 0x214: // mem => reg
+			OPRREG(1) >>= OPRMEM(0);
+#ifdef VM_DEBUG_PRINT
+			printf("shrmr %d, %d\n", OPRMEM(0), OPRREG(1));
+#endif
+			break;
+		case 0x414: // mem => mem
+			OPRMEM(1) >>= OPRMEM(0);
+#ifdef VM_DEBUG_PRINT
+			printf("shrmm %d, %d\n", OPRMEM(0), OPRMEM(1));
+#endif
+			break;
+
+			/* cmpi   */
+		case 0x15: // reg, reg
+			vm->mem->FLAGS = ((OPRREG(1) == OPRREG(0)) | (OPRREG(1) > OPRREG(0)) << 1);
+#ifdef VM_DEBUG_PRINT
+			printf("cmpirr %d, %d : flags %d\n", OPRREG(0), OPRREG(1), vm->mem->FLAGS);
+#endif
+			break;
+		case 0x115: // reg, mem
+			vm->mem->FLAGS = ((OPRMEM(1) == OPRREG(0)) | (OPRMEM(1) > OPRREG(0)) << 1);
+#ifdef VM_DEBUG_PRINT
+			printf("cmpirm %d, %d : flags %d\n", OPRREG(0), OPRMEM(1), vm->mem->FLAGS);
+#endif
+			break;
+		case 0x215: // mem, reg
+			vm->mem->FLAGS = ((OPRREG(1) == OPRMEM(0)) | (OPRREG(1) > OPRMEM(0)) << 1);
+#ifdef VM_DEBUG_PRINT
+			printf("cmpimr %d, %d : flags %d\n", OPRMEM(0), OPRREG(1), vm->mem->FLAGS);
+#endif
+			break;
+		case 0x415: // mem, mem
+			vm->mem->FLAGS = ((OPRMEM(1) == OPRMEM(0)) | (OPRMEM(1) > OPRMEM(0)) << 1);
+#ifdef VM_DEBUG_PRINT
+			printf("cmpimm %d, %d : flags %d\n", OPRMEM(0), OPRMEM(1), vm->mem->FLAGS);
+#endif
+			break;
+
+			/* call	 */
+		case 0x417: // external function call
+			/*
+			* 외부 함수
+			* ex) call printf
+			*/
+#ifdef VM_DEBUG_PRINT
+			printf("call_ex eip %d\n", *instr_idx);
+#endif
+			call_external_func(vm, OPRREG(0));
+			break;
+		case 0x17: // internal function call
+			/*
+			* 내부 함수 직접 호출
+			* ex) call sum
+			*/
+			VM_STACK_PUSH(*inst_idx);
+#ifdef VM_DEBUG_PRINT
+			printf("call_in eip %d\n", *instr_idx);
+#endif
+			/* jmp	 */
+		case 0x16: // label 로 jump
+#ifdef VM_DEBUG_PRINT
+			printf("jmpr %d\n", OPRREG(0));
+#endif
+			*inst_idx = OPRREG(0) - 1;
+			break;
+
+		case 0x217: // indirect function call
+			/*
+			* 내부 함수 간접 호출. vtable 함수 호출시 사용
+			* ex) call (%eax)  #
+			*/
+			VM_STACK_PUSH(*inst_idx);
+			*inst_idx = OPRMEM(0) - 1;
+
+#ifdef VM_DEBUG_PRINT
+			printf("call_ind eip %d\n", *instr_idx);
+#endif
+			break;
+
+		case 0x216: // mem
+#ifdef VM_DEBUG_PRINT
+			printf("jmpm %d\n", OPRMEM(0));
+#endif
+			* inst_idx = OPRMEM(0) - 1;
+			break;
+
+			/* ret   */
+		case 0x18: // 
+#ifdef VM_DEBUG_PRINT
+			printf("ret eip : %d\n", *instr_idx);
+			// 테스트 할 때는 ret 을 만나면 함수가 종료 되도록 주석처리
+			VM_STACK_POP(*instr_idx);
+#else
+			VM_STACK_POP(*inst_idx);
+#endif
+			break;
+
+			/* je    */
+		case 0x19: // reg
+			*inst_idx = (vm->mem->FLAGS & 0x1) ? OPRREG(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jer label : %d, eip : %d, flags : %d \n", OPRREG(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+		case 0x219: // mem
+			*inst_idx = (vm->mem->FLAGS & 0x1) ? OPRMEM(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jem label : %d, eip : %d, flags : %d \n", OPRMEM(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+
+			/* jz    */
+		case 0x22: // jz
+			*inst_idx = (vm->mem->FLAGS & 0x1) ? OPRREG(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jzr label : %d, eip : %d, flags : %d \n", OPRREG(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+		case 0x222: // jz
+			*inst_idx = (vm->mem->FLAGS & 0x1) ? OPRMEM(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jzm label : %d, eip : %d, flags : %d \n", OPRMEM(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+
+			/* jne   */
+		case 0x1A: // reg
+			*inst_idx = (!(vm->mem->FLAGS & 0x1)) ? OPRREG(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jner label : %d, eip : %d, flags : %d \n", OPRREG(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+		case 0x21A: // mem
+			*inst_idx = (!(vm->mem->FLAGS & 0x1)) ? OPRMEM(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jnem label : %d, eip : %d, flags : %d \n", OPRMEM(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+
+			/* jnz   */
+		case 0x23: // jnz
+			*inst_idx = (!(vm->mem->FLAGS & 0x1)) ? OPRREG(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jnzr label : %d, eip : %d, flags : %d \n", OPRREG(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+		case 0x223: // jnz
+			*inst_idx = (!(vm->mem->FLAGS & 0x1)) ? OPRMEM(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jnzm label : %d, eip : %d, flags : %d \n", OPRMEM(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+
+			/* jg, ja */
+		case 0x2E: // ja reg
+		case 0x1B: // reg
+			*inst_idx = (vm->mem->FLAGS & 0x2) ? OPRREG(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jgr label : %d, eip : %d, flags : %d \n", OPRREG(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+		case 0x22E: // ja mem
+		case 0x21B: // mem
+			*inst_idx = (vm->mem->FLAGS & 0x2) ? OPRMEM(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jgm label : %d, eip : %d, flags : %d \n", OPRMEM(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+
+			/* jge, jae   */
+		case 0x2D: // jae reg
+		case 0x1C: // reg
+			*inst_idx = (vm->mem->FLAGS & 0x3) ? OPRREG(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jger label : %d, eip : %d, flags : %d \n", OPRREG(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+		case 0x22D: // jae mem
+		case 0x21C: // mem
+			*inst_idx = (vm->mem->FLAGS & 0x3) ? OPRMEM(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jgem label : %d, eip : %d, flags : %d \n", OPRMEM(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+
+			/* jl, jb */
+		case 0x2C: // jb reg
+		case 0x1D: // reg
+			*inst_idx = (!(vm->mem->FLAGS & 0x3)) ? OPRREG(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jlr label : %d, eip : %d, flags : %d \n", OPRREG(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+		case 0x22C: // jb mem
+		case 0x21D: // mem
+			*inst_idx = (!(vm->mem->FLAGS & 0x3)) ? OPRMEM(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jlm label : %d, eip : %d, flags : %d \n", OPRMEM(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+
+			/* jle, jbe */
+		case 0x2B: // jbe reg
+		case 0x1E: // reg
+			*inst_idx = (!(vm->mem->FLAGS & 0x2)) ? OPRREG(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jler labe1l : %d, eip : %d, flags : %d \n", OPRREG(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+		case 0x22B: // jbe mem
+		case 0x21E: // mem
+			*inst_idx = (!(vm->mem->FLAGS & 0x2)) ? OPRMEM(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jlem label : %d, eip : %d, flags : %d \n", OPRMEM(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+
+			/* leave */
+		case 0x1F:
+#ifdef VM_DEBUG_PRINT
+			printf("laeve esp : %d, ebp : %d\n", vm->mem->registers[ESP].i32, vm->mem->registers[EBP].i32);
+#endif
+			// mov %ebp, %esp
+			vm->mem->registers[ESP].i32 = vm->mem->registers[EBP].i32;
+			// pop %ebp
+			VM_STACK_POP(vm->mem->registers[EBP].i32);
+			break;
+
+			/* lea */
+		case 0x20: // 주소를 reg 에 넣음
+#ifdef VM_DEBUG_PRINT
+			printf("lear %d, %d\n", OPRMEMREF(0), OPRREG(1));
+#endif
+			OPRREG(1) = OPRMEMREF(0);
+			break;
+
+		case 0x220: // 주소를 reg 에 넣음
+#ifdef VM_DEBUG_PRINT
+			printf("leam %d, %d\n", OPRMEMREF(0), OPRREG(1));
+#endif
+			OPRREG(1) = OPRMEMREF(0);
+			break;
+
+			/* prn   */
+		case 0x21:
+#ifdef VM_DEBUG_PRINT
+			printf("prn %d\n", OPRREG(0));
+#endif
+			putchar(OPRREG(0));
+			break;
+
+			/* movf */
+		case 0x24:	/* register => register*/
+#ifdef VM_DEBUG_PRINT
+			printf("movfrr %f, %f\n", OPRSSEREG(0), OPRSSEREG(1));
+#endif
+			OPRSSEREG(1) = OPRSSEREG(0);
+			break;
+		case 0x124:	/* register => memory*/
+#ifdef VM_DEBUG_PRINT
+			printf("movfrm %f, %f\n", OPRSSEREG(0), OPRSSEMEM(1));
+#endif
+			OPRSSEMEM(1) = OPRSSEREG(0);
+			break;
+		case 0x224:	/* memory => register */
+#ifdef VM_DEBUG_PRINT
+			printf("movfmr %f, %f\n", OPRSSEMEM(0), OPRSSEREG(1));
+#endif
+			OPRSSEREG(1) = OPRSSEMEM(0);
+			break;
+		case 0x424:	/* memory => memory */
+#ifdef VM_DEBUG_PRINT
+			printf("movfmm %f, %f\n", OPRSSEMEM(0), OPRSSEMEM(1));
+#endif
+			OPRSSEMEM(1) = OPRSSEMEM(0);
+			break;
+
+
+			/* addf   */
+		case 0x25: // reg => reg
+#ifdef VM_DEBUG_PRINT
+			printf("addfrr %f, %f\n", OPRSSEREG(0), OPRSSEREG(1));
+#endif
+			OPRSSEREG(1) += OPRSSEREG(0);
+			break;
+		case 0x125: // reg => mem
+#ifdef VM_DEBUG_PRINT
+			printf("addfrm %d, %d\n", OPRSSEREG(0), OPRSSEMEM(1));
+#endif
+			OPRSSEMEM(1) += OPRSSEREG(0);
+			break;
+		case 0x225: // mem => reg
+#ifdef VM_DEBUG_PRINT
+			printf("addfmr %d, %d\n", OPRSSEMEM(0), OPRSSEREG(1));
+#endif
+			OPRSSEREG(1) += OPRSSEMEM(0);
+			break;
+		case 0x425:// mem => mem
+#ifdef VM_DEBUG_PRINT
+			printf("addfmm %d, %d\n", OPRSSEMEM(0), OPRSSEMEM(1));
+#endif
+			OPRSSEMEM(1) += OPRSSEMEM(0);
+			break;
+
+
+			/* subf   */
+		case 0x26: // reg => reg
+#ifdef VM_DEBUG_PRINT
+			printf("subfrr %d, %d\n", OPRSSEREG(0), OPRSSEREG(1));
+#endif
+			OPRSSEREG(1) -= OPRSSEREG(0);
+			break;
+		case 0x126: // reg => mem
+#ifdef VM_DEBUG_PRINT
+			printf("subfrm %d, %d\n", OPRSSEREG(0), OPRSSEMEM(1));
+#endif
+			OPRSSEMEM(1) -= OPRSSEREG(0);
+			break;
+		case 0x226: // mem => reg
+#ifdef VM_DEBUG_PRINT
+			printf("subfmr %d, %d\n", OPRSSEMEM(0), OPRSSEREG(1));
+#endif
+			OPRSSEREG(1) -= OPRSSEMEM(0);
+			break;
+		case 0x426: // mem => mem
+#ifdef VM_DEBUG_PRINT
+			printf("subfmm %d, %d\n", OPRSSEMEM(0), OPRSSEMEM(1));
+#endif
+			OPRSSEMEM(1) -= OPRSSEMEM(0);
+			break;
+
+
+			/* mulf   */
+		case 0x27: // reg => reg
+#ifdef VM_DEBUG_PRINT
+			printf("mulfrr %d, %d\n", OPRSSEREG(0), OPRSSEREG(1));
+#endif
+			OPRSSEREG(1) *= OPRSSEREG(0);
+			break;
+		case 0x127: // reg => mem
+#ifdef VM_DEBUG_PRINT
+			printf("mulfrm %d, %d\n", OPRSSEREG(0), OPRSSEMEM(1));
+#endif
+			OPRSSEMEM(1) *= OPRSSEREG(0);
+			break;
+		case 0x227: // mem => reg
+#ifdef VM_DEBUG_PRINT
+			printf("mulfmr %d, %d\n", OPRSSEMEM(0), OPRSSEREG(1));
+#endif
+			OPRSSEREG(1) *= OPRSSEMEM(0);
+			break;
+		case 0x427: // mem => mem
+#ifdef VM_DEBUG_PRINT
+			printf("mulfmm %d, %d\n", OPRSSEMEM(0), OPRSSEMEM(1));
+#endif
+			OPRSSEMEM(1) *= OPRSSEMEM(0);
+			break;
+
+
+			/* divf   */
+		case 0x28: // reg => reg
+#ifdef VM_DEBUG_PRINT
+			printf("divfrr %d, %d\n", OPRSSEREG(0), OPRSSEREG(1));
+#endif
+			OPRSSEREG(1) /= OPRSSEREG(0);
+			break;
+		case 0x128: // reg => mem
+#ifdef VM_DEBUG_PRINT
+			printf("divfrm %d, %d\n", OPRSSEREG(0), OPRSSEMEM(1));
+#endif
+			OPRSSEMEM(1) /= OPRSSEREG(0);
+			break;
+		case 0x228: // mem => reg
+#ifdef VM_DEBUG_PRINT
+			printf("divfmr %d, %d\n", OPRSSEMEM(0), OPRSSEREG(1));
+#endif
+			OPRSSEREG(1) /= OPRSSEMEM(0);
+			break;
+		case 0x428: // mem => mem
+#ifdef VM_DEBUG_PRINT
+			printf("divfmm %d, %d\n", OPRSSEMEM(0), OPRSSEMEM(1));
+#endif
+			OPRSSEMEM(1) /= OPRSSEMEM(0);
+			break;
+
+
+			/* neg   */
+		case 0x29: // reg
+			OPRREG(0) = ~OPRREG(0) + 1;
+#ifdef VM_DEBUG_PRINT
+			printf("negr %d\n", OPRREG(0));
+#endif
+			break;
+		case 0x229: // mem
+			OPRMEM(0) = ~OPRMEM(0) + 1;
+#ifdef VM_DEBUG_PRINT
+			printf("negm %d\n", OPRMEM(0));
+#endif
+			break;
+
+			/* cmpf   */
+		case 0x2A: // reg, reg
+			vm->mem->FLAGS = ((OPRSSEREG(1) == OPRSSEREG(0)) | (OPRSSEREG(1) > OPRSSEREG(0)) << 1);
+#ifdef VM_DEBUG_PRINT
+			printf("cmpfrr %d, %d : flags %d\n", OPRSSEREG(0), OPRSSEREG(1), vm->mem->FLAGS);
+#endif
+			break;
+		case 0x12A: // reg, mem
+			vm->mem->FLAGS = ((OPRSSEMEM(1) == OPRSSEREG(0)) | (OPRSSEMEM(1) > OPRSSEREG(0)) << 1);
+#ifdef VM_DEBUG_PRINT
+			printf("cmpfrm %d, %d : flags %d\n", OPRSSEREG(0), OPRSSEMEM(1), vm->mem->FLAGS);
+#endif
+			break;
+		case 0x22A: // mem, reg
+			vm->mem->FLAGS = ((OPRSSEREG(1) == OPRSSEMEM(0)) | (OPRSSEREG(1) > OPRSSEMEM(0)) << 1);
+#ifdef VM_DEBUG_PRINT
+			printf("cmpfmr %d, %d : flags %d\n", OPRSSEMEM(0), OPRSSEREG(1), vm->mem->FLAGS);
+#endif
+			break;
+		case 0x42A: // mem, mem
+			vm->mem->FLAGS = ((OPRSSEMEM(1) == OPRSSEMEM(0)) | (OPRSSEMEM(1) > OPRSSEMEM(0)) << 1);
+#ifdef VM_DEBUG_PRINT
+			printf("cmpfmm %d, %d : flags %d\n", OPRSSEMEM(0), OPRSSEMEM(1), vm->mem->FLAGS);
+#endif
+			break;
+
+			/* i2f */
+		case 0x2F:	/* register => register*/
+#ifdef VM_DEBUG_PRINT
+			printf("i2frr %d, %d\n", OPRREG(0), OPRSSEREG(1));
+#endif
+			OPRSSEREG(1) = (float)OPRREG(0);
+			break;
+		case 0x12F:	/* register => memory*/
+#ifdef VM_DEBUG_PRINT
+			printf("i2frm %d, %d\n", OPRREG(0), OPRSSEMEM(1));
+#endif
+			OPRSSEMEM(1) = (float)OPRREG(0);
+			break;
+		case 0x22F:	/* memory => register */
+#ifdef VM_DEBUG_PRINT
+			printf("i2fmr %d, %d\n", OPRMEM(0), OPRSSEREG(1));
+#endif
+			OPRSSEREG(1) = (float)OPRMEM(0);
+			break;
+		case 0x42F:	/* memory => memory */
+#ifdef VM_DEBUG_PRINT
+			printf("i2fmm %d, %d\n", OPRMEM(0), OPRSSEMEM(1));
+#endif
+			OPRSSEMEM(1) = (float)OPRMEM(0);
+			break;
+
+			/* f2i */
+		case 0x30:	/* register => register*/
+#ifdef VM_DEBUG_PRINT
+			printf("f2irr %d, %d\n", OPRSSEREG(0), OPRREG(1));
+#endif
+			OPRREG(1) = (int)OPRSSEREG(0);
+			break;
+		case 0x130:	/* register => memory*/
+#ifdef VM_DEBUG_PRINT
+			printf("f2irm %d, %d\n", OPRSSEREG(0), OPRMEM(1));
+#endif
+			OPRMEM(1) = (int)OPRSSEREG(0);
+			break;
+		case 0x230:	/* memory => register */
+#ifdef VM_DEBUG_PRINT
+			printf("f2imr %d, %d\n", OPRSSEMEM(0), OPRREG(1));
+#endif
+			OPRREG(1) = (int)OPRSSEMEM(0);
+			break;
+		case 0x430:	/* memory => memory */
+#ifdef VM_DEBUG_PRINT
+			printf("f2imm %d, %d\n", OPRSSEMEM(0), OPRMEM(1));
+#endif
+			OPRMEM(1) = (int)OPRSSEMEM(0);
+			break;
+
+			/* loc */
+		case 0x31:
+#ifdef VM_DEBUG_PRINT
+			printf("loc %d, %d, %d, %d\n", opr[0].scale_or_dbgfid, opr[0].disp_or_dbgline, opr[0].is_memref_or_dbgcol, opr[1].scale_or_dbgfid);
+#endif
+			break;
+
+		default:
+#ifdef VM_DEBUG_PRINT
+			assert(0 && "invalid opcode");
+			printf("inst : %s \n", dvm_opcode_map[vm->prog->instr[*instr_idx]]);
+#endif
+			break;
+		};
+
+#ifdef VM_DEBUG_PRINT
+		printf("eax : %d, ebx : %d, ecx : %d, edx : %d\n",
+			vm->mem->registers[EAX].i32,
+			vm->mem->registers[EBX].i32,
+			vm->mem->registers[ECX].i32,
+			vm->mem->registers[EDX].i32);
+		printf("esi : %d, edi : %d, esp : %d, ebp : %d\n",
+			vm->mem->registers[ESI].i32,
+			vm->mem->registers[EDI].i32,
+			vm->mem->registers[ESP].i32,
+			vm->mem->registers[EBP].i32);
+		printf("eip : %d, r08 : %d, r09 : %d, r10 : %d\n",
+			vm->mem->registers[EIP].i32,
+			vm->mem->registers[R08].i32,
+			vm->mem->registers[R09].i32,
+			vm->mem->registers[R10].i32);
+		printf("r11 : %d, r12 : %d, r13 : %d, r14 : %d\n",
+			vm->mem->registers[R11].i32,
+			vm->mem->registers[R12].i32,
+			vm->mem->registers[R13].i32,
+			vm->mem->registers[R14].i32);
+		printf("flg : %d\n", vm->mem->FLAGS);
+		printf("=======================================\n");
+#endif
+	}
+}
+
+/* 디버그용 실행 loop */
+static void dvm_debug_run_loop(dvm_ctx* vm, dvm_debug_loc_info* loc_info, int debug_option, int call_depth) {
+	int* inst_idx = &vm->mem->registers[EIP].i32; // eip
+	//*inst_idx = vm->prog->start;
+
+	/*
+	상황 1 : 레지스터 => 레지스터
+	상황 2 : 레지스터 => 메모리
+	상황 3 : 메모리 => 레지스터
+	상황 4 : 메모리 => 메모리
+	*/
+	dvm_operand* opr;
+
+	int debug_exit = 0; /* 디버그 exit 여부 */
+	/*inst operand[0], operand[1]*/
+	for (; vm->prog->instr[*inst_idx] != -0x1; ++(*inst_idx)) {
+		debug_exit = 0;
+		opr = vm->prog->operands[*inst_idx];
+		switch (vm->prog->instr[*inst_idx]) {
+		case 0x0:/* nop */
+			break;
+		case 0x1:/* int : interupt (unimplemented) */
+			break;
+
+			/* movi */
+		case 0x2:	/* register => register*/
+#ifdef VM_DEBUG_PRINT
+			printf("movirr %d, %d\n", OPRREG(0), OPRREG(1));
+#endif
+			OPRREG(1) = OPRREG(0);
+			break;
+		case 0x102:	/* register => memory*/
+#ifdef VM_DEBUG_PRINT
+			printf("movirm %d, %d\n", OPRREG(0), OPRMEM(1));
+#endif
+			OPRMEM(1) = OPRREG(0);
+			break;
+		case 0x202:	/* memory => register */
+#ifdef VM_DEBUG_PRINT
+			printf("movimr %d, %d\n", OPRMEM(0), OPRREG(1));
+#endif
+			OPRREG(1) = OPRMEM(0);
+			break;
+		case 0x402:	/* memory => memory */
+#ifdef VM_DEBUG_PRINT
+			printf("movimm %d, %d\n", OPRMEM(0), OPRMEM(1));
+#endif
+			OPRMEM(1) = OPRMEM(0);
+			break;
+
+			/* push  */
+		case 0x3:	/*register*/
+#ifdef VM_DEBUG_PRINT
+			printf("pushr %d\n", OPRREG(0));
+#endif
+			VM_STACK_PUSH(OPRREG(0));
+			break;
+		case 0x203:	/*memory*/
+#ifdef VM_DEBUG_PRINT
+			printf("pushm %d\n", OPRMEM(0));
+#endif
+			VM_STACK_PUSH(OPRMEM(0));
+			break;
+
+
+			/* pop   */
+		case 0x4:/*register*/
+			VM_STACK_POP(OPRREG(0));
+#ifdef VM_DEBUG_PRINT
+			printf("popr %d\n", OPRREG(0));
+#endif
+			break;
+		case 0x204:/*memory*/
+			VM_STACK_POP(OPRMEM(0));
+#ifdef VM_DEBUG_PRINT
+			printf("popm %d\n", OPRMEM(0));
+#endif
+			break;
+
+
+			/* pushf */
+		case 0x5:/*register*/
+#ifdef VM_DEBUG_PRINT
+			printf("pushfr %d\n", vm->mem->FLAGS);
+#endif
+			VM_STACK_PUSH(vm->mem->FLAGS);
+			break;
+
+			/* popf  */
+		case 0x6:/*register*/
+			VM_STACK_POP(OPRREG(0));
+#ifdef VM_DEBUG_PRINT
+			printf("popfr %d\n", OPRREG(0));
+#endif
+			break;
+		case 0x206:/*memory*/
+			VM_STACK_POP(OPRMEM(0));
+#ifdef VM_DEBUG_PRINT
+			printf("popfm %d\n", OPRMEM(0));
+#endif
+			break;
+
+			/* inc   */
+		case 0x7:
+			++(OPRREG(0));
+#ifdef VM_DEBUG_PRINT
+			printf("incr %d\n", OPRREG(0));
+#endif
+			break;
+		case 0x207:
+			++(OPRMEM(0));
+#ifdef VM_DEBUG_PRINT
+			printf("incm %d\n", OPRMEM(0));
+#endif
+			break;
+
+			/* dec   */
+		case 0x8:
+			--(OPRREG(0));
+#ifdef VM_DEBUG_PRINT
+			printf("decr %d\n", OPRREG(0));
+#endif
+			break;
+		case 0x208:
+			--(OPRMEM(0));
+#ifdef VM_DEBUG_PRINT
+			printf("decm %d\n", OPRMEM(0));
+#endif
+			break;
+
+			/* addi   */
+		case 0x9: // reg => reg
+#ifdef VM_DEBUG_PRINT
+			printf("addirr %d, %d\n", OPRREG(0), OPRREG(1));
+#endif
+			OPRREG(1) += OPRREG(0);
+			break;
+		case 0x109: // reg => mem
+#ifdef VM_DEBUG_PRINT
+			printf("addirm %d, %d\n", OPRREG(0), OPRMEM(1));
+#endif
+			OPRMEM(1) += OPRREG(0);
+			break;
+		case 0x209: // mem => reg
+#ifdef VM_DEBUG_PRINT
+			printf("addimr %d, %d\n", OPRMEM(0), OPRREG(1));
+#endif
+			OPRREG(1) += OPRMEM(0);
+			break;
+		case 0x409:// mem => mem
+#ifdef VM_DEBUG_PRINT
+			printf("addimm %d, %d\n", OPRMEM(0), OPRMEM(1));
+#endif
+			OPRMEM(1) += OPRMEM(0);
+			break;
+
+			/* subi   */
+		case 0xA: // reg => reg
+#ifdef VM_DEBUG_PRINT
+			printf("subirr %d, %d\n", OPRREG(0), OPRREG(1));
+#endif
+			OPRREG(1) -= OPRREG(0);
+			break;
+		case 0x10A: // reg => mem
+#ifdef VM_DEBUG_PRINT
+			printf("subirm %d, %d\n", OPRREG(0), OPRMEM(1));
+#endif
+			OPRMEM(1) -= OPRREG(0);
+			break;
+		case 0x20A: // mem => reg
+#ifdef VM_DEBUG_PRINT
+			printf("subimr %d, %d\n", OPRMEM(0), OPRREG(1));
+#endif
+			OPRREG(1) -= OPRMEM(0);
+			break;
+		case 0x40A: // mem => mem
+#ifdef VM_DEBUG_PRINT
+			printf("subimm %d, %d\n", OPRMEM(0), OPRMEM(1));
+#endif
+			OPRMEM(1) -= OPRMEM(0);
+			break;
+
+			/* muli   */
+		case 0xB: // reg => reg
+#ifdef VM_DEBUG_PRINT
+			printf("mulirr %d, %d\n", OPRREG(0), OPRREG(1));
+#endif
+			OPRREG(1) *= OPRREG(0);
+			break;
+		case 0x10B: // reg => mem
+#ifdef VM_DEBUG_PRINT
+			printf("mulirm %d, %d\n", OPRREG(0), OPRMEM(1));
+#endif
+			OPRMEM(1) *= OPRREG(0);
+			break;
+		case 0x20B: // mem => reg
+#ifdef VM_DEBUG_PRINT
+			printf("mulimr %d, %d\n", OPRMEM(0), OPRREG(1));
+#endif
+			OPRREG(1) *= OPRMEM(0);
+			break;
+		case 0x40B: // mem => mem
+#ifdef VM_DEBUG_PRINT
+			printf("mulimm %d, %d\n", OPRMEM(0), OPRMEM(1));
+#endif
+			OPRMEM(1) *= OPRMEM(0);
+			break;
+
+			/* divi   */
+		case 0xC: // reg => reg
+#ifdef VM_DEBUG_PRINT
+			printf("divirr %d, %d\n", OPRREG(0), OPRREG(1));
+#endif
+			OPRREG(1) /= OPRREG(0);
+			break;
+		case 0x10C: // reg => mem
+#ifdef VM_DEBUG_PRINT
+			printf("divirm %d, %d\n", OPRREG(0), OPRMEM(1));
+#endif
+			OPRMEM(1) /= OPRREG(0);
+			break;
+		case 0x20C: // mem => reg
+#ifdef VM_DEBUG_PRINT
+			printf("divimr %d, %d\n", OPRMEM(0), OPRREG(1));
+#endif
+			OPRREG(1) /= OPRMEM(0);
+			break;
+		case 0x40C: // mem => mem
+#ifdef VM_DEBUG_PRINT
+			printf("divimm %d, %d\n", OPRMEM(0), OPRMEM(1));
+#endif
+			OPRMEM(1) /= OPRMEM(0);
+			break;
+
+			/* mod   */
+		case 0xD: // reg => reg
+#ifdef VM_DEBUG_PRINT
+			printf("modirr %d, %d\n", OPRREG(0), OPRREG(1));
+#endif
+			vm->mem->remainder = OPRREG(1) % OPRREG(0);
+			break;
+		case 0x10D: // reg => mem
+#ifdef VM_DEBUG_PRINT
+			printf("modirm %d, %d\n", OPRREG(0), OPRMEM(1));
+#endif
+			vm->mem->remainder = OPRMEM(1) % OPRREG(0);
+			break;
+		case 0x20D: // mem => reg
+#ifdef VM_DEBUG_PRINT
+			printf("modimr %d, %d\n", OPRMEM(0), OPRREG(1));
+#endif
+			vm->mem->remainder = OPRREG(1) % OPRMEM(0);
+			break;
+		case 0x40D: // mem => mem
+#ifdef VM_DEBUG_PRINT
+			printf("modimm %d, %d\n", OPRMEM(0), OPRMEM(1));
+#endif
+			vm->mem->remainder = OPRMEM(1) % OPRMEM(0);
+			break;
+
+			/* rem   */
+		case 0xE: // reg
+			OPRREG(0) = vm->mem->remainder;
+#ifdef VM_DEBUG_PRINT
+			printf("remr %d\n", OPRREG(0));
+#endif
+			break;
+		case 0x20E: // mem
+			OPRMEM(0) = vm->mem->remainder;
+#ifdef VM_DEBUG_PRINT
+			printf("remm %d\n", OPRMEM(0));
+#endif
+			break;
+
+			/* not   */
+		case 0xF: // reg
+			OPRREG(0) = ~OPRREG(0);
+#ifdef VM_DEBUG_PRINT
+			printf("notr %d\n", OPRREG(0));
+#endif
+			break;
+		case 0x20F: // mem
+			OPRMEM(0) = ~OPRMEM(0);
+#ifdef VM_DEBUG_PRINT
+			printf("notm %d\n", OPRMEM(0));
+#endif
+			break;
+
+			/* xor   */
+		case 0x10: // reg => reg
+			OPRREG(1) ^= OPRREG(0);
+#ifdef VM_DEBUG_PRINT
+			printf("xorrr %d, %d\n", OPRREG(0), OPRREG(1));
+#endif
+			break;
+		case 0x110: // reg => mem
+			OPRMEM(1) ^= OPRREG(0);
+#ifdef VM_DEBUG_PRINT
+			printf("xorrm %d, %d\n", OPRREG(0), OPRMEM(1));
+#endif
+			break;
+		case 0x210: // mem => reg
+			OPRREG(1) ^= OPRMEM(0);
+#ifdef VM_DEBUG_PRINT
+			printf("xormr %d, %d\n", OPRMEM(0), OPRREG(1));
+#endif
+			break;
+		case 0x410: // mem => mem
+			OPRMEM(1) ^= OPRMEM(0);
+#ifdef VM_DEBUG_PRINT
+			printf("xormm %d, %d\n", OPRMEM(0), OPRMEM(1));
+#endif
+			break;
+
+			/* or    */
+		case 0x11: // reg => reg
+			OPRREG(1) |= OPRREG(0);
+#ifdef VM_DEBUG_PRINT
+			printf("orrr %d, %d\n", OPRREG(0), OPRREG(1));
+#endif
+			break;
+		case 0x111: // reg => mem
+			OPRMEM(1) |= OPRREG(0);
+#ifdef VM_DEBUG_PRINT
+			printf("orrm %d, %d\n", OPRREG(0), OPRMEM(1));
+#endif
+			break;
+		case 0x211: // mem => reg
+			OPRREG(1) |= OPRMEM(0);
+#ifdef VM_DEBUG_PRINT
+			printf("ormr %d, %d\n", OPRMEM(0), OPRREG(1));
+#endif
+			break;
+		case 0x411: // mem => mem
+			OPRMEM(1) |= OPRMEM(0);
+#ifdef VM_DEBUG_PRINT
+			printf("ormm %d, %d\n", OPRMEM(0), OPRMEM(1));
+#endif
+			break;
+
+			/* and   */
+		case 0x12: // reg => reg
+			OPRREG(1) &= OPRREG(0);
+#ifdef VM_DEBUG_PRINT
+			printf("andrr %d, %d\n", OPRREG(0), OPRREG(1));
+#endif
+			break;
+		case 0x112: // reg => mem
+			OPRMEM(1) &= OPRREG(0);
+#ifdef VM_DEBUG_PRINT
+			printf("andrm %d, %d\n", OPRREG(0), OPRMEM(1));
+#endif
+			break;
+		case 0x212: // mem => reg
+			OPRREG(1) &= OPRMEM(0);
+#ifdef VM_DEBUG_PRINT
+			printf("andmr %d, %d\n", OPRMEM(0), OPRREG(1));
+#endif
+			break;
+		case 0x412: // mem => mem
+			OPRMEM(1) &= OPRMEM(0);
+#ifdef VM_DEBUG_PRINT
+			printf("andmm %d, %d\n", OPRMEM(0), OPRMEM(1));
+#endif
+			break;
+
+			/* shl   */
+		case 0x13: // reg => reg
+			OPRREG(1) <<= OPRREG(0);
+#ifdef VM_DEBUG_PRINT
+			printf("shlrr %d, %d\n", OPRREG(0), OPRREG(1));
+#endif
+			break;
+		case 0x113: // reg => mem
+			OPRMEM(1) <<= OPRREG(0);
+#ifdef VM_DEBUG_PRINT
+			printf("shlrm %d, %d\n", OPRREG(0), OPRMEM(1));
+#endif
+			break;
+		case 0x213: // mem => reg
+			OPRREG(1) <<= OPRMEM(0);
+#ifdef VM_DEBUG_PRINT
+			printf("shlmr %d, %d\n", OPRMEM(0), OPRREG(1));
+#endif
+			break;
+		case 0x413: // mem => mem
+			OPRMEM(1) <<= OPRMEM(0);
+#ifdef VM_DEBUG_PRINT
+			printf("shlmm %d, %d\n", OPRMEM(0), OPRMEM(1));
+#endif
+			break;
+
+			/* shr   */
+		case 0x14: // reg => reg
+			OPRREG(1) >>= OPRREG(0);
+#ifdef VM_DEBUG_PRINT
+			printf("shrrr %d, %d\n", OPRREG(0), OPRREG(1));
+#endif
+			break;
+		case 0x114: // reg => mem
+			OPRMEM(1) >>= OPRREG(0);
+#ifdef VM_DEBUG_PRINT
+			printf("shrrm %d, %d\n", OPRREG(0), OPRMEM(1));
+#endif
+			break;
+		case 0x214: // mem => reg
+			OPRREG(1) >>= OPRMEM(0);
+#ifdef VM_DEBUG_PRINT
+			printf("shrmr %d, %d\n", OPRMEM(0), OPRREG(1));
+#endif
+			break;
+		case 0x414: // mem => mem
+			OPRMEM(1) >>= OPRMEM(0);
+#ifdef VM_DEBUG_PRINT
+			printf("shrmm %d, %d\n", OPRMEM(0), OPRMEM(1));
+#endif
+			break;
+
+			/* cmpi   */
+		case 0x15: // reg, reg
+			vm->mem->FLAGS = ((OPRREG(1) == OPRREG(0)) | (OPRREG(1) > OPRREG(0)) << 1);
+#ifdef VM_DEBUG_PRINT
+			printf("cmpirr %d, %d : flags %d\n", OPRREG(0), OPRREG(1), vm->mem->FLAGS);
+#endif
+			break;
+		case 0x115: // reg, mem
+			vm->mem->FLAGS = ((OPRMEM(1) == OPRREG(0)) | (OPRMEM(1) > OPRREG(0)) << 1);
+#ifdef VM_DEBUG_PRINT
+			printf("cmpirm %d, %d : flags %d\n", OPRREG(0), OPRMEM(1), vm->mem->FLAGS);
+#endif
+			break;
+		case 0x215: // mem, reg
+			vm->mem->FLAGS = ((OPRREG(1) == OPRMEM(0)) | (OPRREG(1) > OPRMEM(0)) << 1);
+#ifdef VM_DEBUG_PRINT
+			printf("cmpimr %d, %d : flags %d\n", OPRMEM(0), OPRREG(1), vm->mem->FLAGS);
+#endif
+			break;
+		case 0x415: // mem, mem
+			vm->mem->FLAGS = ((OPRMEM(1) == OPRMEM(0)) | (OPRMEM(1) > OPRMEM(0)) << 1);
+#ifdef VM_DEBUG_PRINT
+			printf("cmpimm %d, %d : flags %d\n", OPRMEM(0), OPRMEM(1), vm->mem->FLAGS);
+#endif
+			break;
+
+			/* call	 */
+		case 0x417:
+			/* 외부 함수
+			* ex) call printf
+			*/
+#ifdef VM_DEBUG_PRINT
+			printf("call_ex eip %d\n", *instr_idx);
+#endif
+			call_external_func(vm, OPRREG(0));
+			break;
+		case 0x17:
+			/* 내부 함수 직접 호출
+			* ex) call sum
+			*/
+			VM_STACK_PUSH(*inst_idx);
+			istack_push(vm->debug->call_stack, OPRREG(0)); /* 디버그용 호출 스택 정보 저장 */
+#ifdef VM_DEBUG_PRINT
+			printf("call_in eip %d\n", *instr_idx);
+#endif
+			/* jmp	 */
+		case 0x16: // label 로 jump
+#ifdef VM_DEBUG_PRINT
+			printf("jmpr %d\n", OPRREG(0));
+#endif
+			*inst_idx = OPRREG(0) - 1;
+			break;
+
+		case 0x217: // indirect function call
+			/*
+			* 내부 함수 간접 호출. vtable 함수 호출시 사용
+			* ex) call (%eax)  #
+			*/
+			VM_STACK_PUSH(*inst_idx);
+			*inst_idx = OPRMEM(0) - 1;
+			istack_push(vm->debug->call_stack, OPRMEM(0)); /* 디버그용 호출 스택 정보 저장 */
+#ifdef VM_DEBUG_PRINT
+			printf("call_ind eip %d\n", *instr_idx);
+#endif
+			break;
+			
+		case 0x216: /* jmp mem */
+#ifdef VM_DEBUG_PRINT
+			printf("jmpm %d\n", OPRMEM(0));
+#endif
+			*inst_idx = OPRMEM(0) - 1;
+			break;
+
+			/* ret  */
+		case 0x18: // 
+#ifdef VM_DEBUG_PRINT
+			printf("ret eip : %d\n", *instr_idx);
+			// 테스트 할 때는 ret 을 만나면 함수가 종료 되도록 주석처리
+			VM_STACK_POP(*instr_idx);
+#else
+			VM_STACK_POP(*inst_idx);
+			istack_pop(vm->debug->call_stack);
+#endif
+			break;
+
+			/* je    */
+		case 0x19: // reg
+			*inst_idx = (vm->mem->FLAGS & 0x1) ? OPRREG(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jer label : %d, eip : %d, flags : %d \n", OPRREG(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+		case 0x219: // mem
+			*inst_idx = (vm->mem->FLAGS & 0x1) ? OPRMEM(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jem label : %d, eip : %d, flags : %d \n", OPRMEM(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+
+			/* jz    */
+		case 0x22: // jz
+			*inst_idx = (vm->mem->FLAGS & 0x1) ? OPRREG(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jzr label : %d, eip : %d, flags : %d \n", OPRREG(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+		case 0x222: // jz
+			*inst_idx = (vm->mem->FLAGS & 0x1) ? OPRMEM(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jzm label : %d, eip : %d, flags : %d \n", OPRMEM(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+
+			/* jne   */
+		case 0x1A: // reg
+			*inst_idx = (!(vm->mem->FLAGS & 0x1)) ? OPRREG(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jner label : %d, eip : %d, flags : %d \n", OPRREG(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+		case 0x21A: // mem
+			*inst_idx = (!(vm->mem->FLAGS & 0x1)) ? OPRMEM(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jnem label : %d, eip : %d, flags : %d \n", OPRMEM(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+
+			/* jnz   */
+		case 0x23: // jnz
+			*inst_idx = (!(vm->mem->FLAGS & 0x1)) ? OPRREG(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jnzr label : %d, eip : %d, flags : %d \n", OPRREG(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+		case 0x223: // jnz
+			*inst_idx = (!(vm->mem->FLAGS & 0x1)) ? OPRMEM(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jnzm label : %d, eip : %d, flags : %d \n", OPRMEM(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+
+			/* jg, ja */
+		case 0x2E: // ja reg
+		case 0x1B: // reg
+			*inst_idx = (vm->mem->FLAGS & 0x2) ? OPRREG(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jgr label : %d, eip : %d, flags : %d \n", OPRREG(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+		case 0x22E: // ja mem
+		case 0x21B: // mem
+			*inst_idx = (vm->mem->FLAGS & 0x2) ? OPRMEM(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jgm label : %d, eip : %d, flags : %d \n", OPRMEM(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+
+			/* jge, jae   */
+		case 0x2D: // jae reg
+		case 0x1C: // reg
+			*inst_idx = (vm->mem->FLAGS & 0x3) ? OPRREG(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jger label : %d, eip : %d, flags : %d \n", OPRREG(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+		case 0x22D: // jae mem
+		case 0x21C: // mem
+			*inst_idx = (vm->mem->FLAGS & 0x3) ? OPRMEM(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jgem label : %d, eip : %d, flags : %d \n", OPRMEM(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+
+			/* jl, jb */
+		case 0x2C: // jb reg
+		case 0x1D: // reg
+			*inst_idx = (!(vm->mem->FLAGS & 0x3)) ? OPRREG(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jlr label : %d, eip : %d, flags : %d \n", OPRREG(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+		case 0x22C: // jb mem
+		case 0x21D: // mem
+			*inst_idx = (!(vm->mem->FLAGS & 0x3)) ? OPRMEM(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jlm label : %d, eip : %d, flags : %d \n", OPRMEM(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+
+			/* jle, jbe */
+		case 0x2B: // jbe reg
+		case 0x1E: // reg
+			*inst_idx = (!(vm->mem->FLAGS & 0x2)) ? OPRREG(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jler labe1l : %d, eip : %d, flags : %d \n", OPRREG(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+		case 0x22B: // jbe mem
+		case 0x21E: // mem
+			*inst_idx = (!(vm->mem->FLAGS & 0x2)) ? OPRMEM(0) - 1 : *inst_idx;
+#ifdef VM_DEBUG_PRINT
+			printf("jlem label : %d, eip : %d, flags : %d \n", OPRMEM(0), *instr_idx, vm->mem->FLAGS);
+#endif
+			break;
+
+			/* leave */
+		case 0x1F:
+#ifdef VM_DEBUG_PRINT
+			printf("laeve esp : %d, ebp : %d\n", vm->mem->registers[ESP].i32, vm->mem->registers[EBP].i32);
+#endif
+			// mov %ebp, %esp
+			vm->mem->registers[ESP].i32 = vm->mem->registers[EBP].i32;
+			// pop %ebp
+			VM_STACK_POP(vm->mem->registers[EBP].i32);
+			break;
+
+			/* lea */
+		case 0x20: // 주소를 reg 에 넣음
+#ifdef VM_DEBUG_PRINT
+			printf("lear %d, %d\n", OPRMEMREF(0), OPRREG(1));
+#endif
+			OPRREG(1) = OPRMEMREF(0);
+			break;
+
+		case 0x220: // 주소를 reg 에 넣음
+#ifdef VM_DEBUG_PRINT
+			printf("leam %d, %d\n", OPRMEMREF(0), OPRREG(1));
+#endif
+			OPRREG(1) = OPRMEMREF(0);
+			break;
+
+			/* prn   */
+		case 0x21:
+#ifdef VM_DEBUG_PRINT
+			printf("prn %d\n", OPRREG(0));
+#endif
+			putchar(OPRREG(0));
+			break;
+
+			/* movf */
+		case 0x24:	/* register => register*/
+#ifdef VM_DEBUG_PRINT
+			printf("movfrr %f, %f\n", OPRSSEREG(0), OPRSSEREG(1));
+#endif
+			OPRSSEREG(1) = OPRSSEREG(0);
+			break;
+		case 0x124:	/* register => memory*/
+#ifdef VM_DEBUG_PRINT
+			printf("movfrm %f, %f\n", OPRSSEREG(0), OPRSSEMEM(1));
+#endif
+			OPRSSEMEM(1) = OPRSSEREG(0);
+			break;
+		case 0x224:	/* memory => register */
+#ifdef VM_DEBUG_PRINT
+			printf("movfmr %f, %f\n", OPRSSEMEM(0), OPRSSEREG(1));
+#endif
+			OPRSSEREG(1) = OPRSSEMEM(0);
+			break;
+		case 0x424:	/* memory => memory */
+#ifdef VM_DEBUG_PRINT
+			printf("movfmm %f, %f\n", OPRSSEMEM(0), OPRSSEMEM(1));
+#endif
+			OPRSSEMEM(1) = OPRSSEMEM(0);
+			break;
+
+
+			/* addf   */
+		case 0x25: // reg => reg
+#ifdef VM_DEBUG_PRINT
+			printf("addfrr %f, %f\n", OPRSSEREG(0), OPRSSEREG(1));
+#endif
+			OPRSSEREG(1) += OPRSSEREG(0);
+			break;
+		case 0x125: // reg => mem
+#ifdef VM_DEBUG_PRINT
+			printf("addfrm %d, %d\n", OPRSSEREG(0), OPRSSEMEM(1));
+#endif
+			OPRSSEMEM(1) += OPRSSEREG(0);
+			break;
+		case 0x225: // mem => reg
+#ifdef VM_DEBUG_PRINT
+			printf("addfmr %d, %d\n", OPRSSEMEM(0), OPRSSEREG(1));
+#endif
+			OPRSSEREG(1) += OPRSSEMEM(0);
+			break;
+		case 0x425:// mem => mem
+#ifdef VM_DEBUG_PRINT
+			printf("addfmm %d, %d\n", OPRSSEMEM(0), OPRSSEMEM(1));
+#endif
+			OPRSSEMEM(1) += OPRSSEMEM(0);
+			break;
+
+
+			/* subf   */
+		case 0x26: // reg => reg
+#ifdef VM_DEBUG_PRINT
+			printf("subfrr %d, %d\n", OPRSSEREG(0), OPRSSEREG(1));
+#endif
+			OPRSSEREG(1) -= OPRSSEREG(0);
+			break;
+		case 0x126: // reg => mem
+#ifdef VM_DEBUG_PRINT
+			printf("subfrm %d, %d\n", OPRSSEREG(0), OPRSSEMEM(1));
+#endif
+			OPRSSEMEM(1) -= OPRSSEREG(0);
+			break;
+		case 0x226: // mem => reg
+#ifdef VM_DEBUG_PRINT
+			printf("subfmr %d, %d\n", OPRSSEMEM(0), OPRSSEREG(1));
+#endif
+			OPRSSEREG(1) -= OPRSSEMEM(0);
+			break;
+		case 0x426: // mem => mem
+#ifdef VM_DEBUG_PRINT
+			printf("subfmm %d, %d\n", OPRSSEMEM(0), OPRSSEMEM(1));
+#endif
+			OPRSSEMEM(1) -= OPRSSEMEM(0);
+			break;
+
+
+			/* mulf   */
+		case 0x27: // reg => reg
+#ifdef VM_DEBUG_PRINT
+			printf("mulfrr %d, %d\n", OPRSSEREG(0), OPRSSEREG(1));
+#endif
+			OPRSSEREG(1) *= OPRSSEREG(0);
+			break;
+		case 0x127: // reg => mem
+#ifdef VM_DEBUG_PRINT
+			printf("mulfrm %d, %d\n", OPRSSEREG(0), OPRSSEMEM(1));
+#endif
+			OPRSSEMEM(1) *= OPRSSEREG(0);
+			break;
+		case 0x227: // mem => reg
+#ifdef VM_DEBUG_PRINT
+			printf("mulfmr %d, %d\n", OPRSSEMEM(0), OPRSSEREG(1));
+#endif
+			OPRSSEREG(1) *= OPRSSEMEM(0);
+			break;
+		case 0x427: // mem => mem
+#ifdef VM_DEBUG_PRINT
+			printf("mulfmm %d, %d\n", OPRSSEMEM(0), OPRSSEMEM(1));
+#endif
+			OPRSSEMEM(1) *= OPRSSEMEM(0);
+			break;
+
+
+			/* divf   */
+		case 0x28: // reg => reg
+#ifdef VM_DEBUG_PRINT
+			printf("divfrr %d, %d\n", OPRSSEREG(0), OPRSSEREG(1));
+#endif
+			OPRSSEREG(1) /= OPRSSEREG(0);
+			break;
+		case 0x128: // reg => mem
+#ifdef VM_DEBUG_PRINT
+			printf("divfrm %d, %d\n", OPRSSEREG(0), OPRSSEMEM(1));
+#endif
+			OPRSSEMEM(1) /= OPRSSEREG(0);
+			break;
+		case 0x228: // mem => reg
+#ifdef VM_DEBUG_PRINT
+			printf("divfmr %d, %d\n", OPRSSEMEM(0), OPRSSEREG(1));
+#endif
+			OPRSSEREG(1) /= OPRSSEMEM(0);
+			break;
+		case 0x428: // mem => mem
+#ifdef VM_DEBUG_PRINT
+			printf("divfmm %d, %d\n", OPRSSEMEM(0), OPRSSEMEM(1));
+#endif
+			OPRSSEMEM(1) /= OPRSSEMEM(0);
+			break;
+
+
+			/* neg   */
+		case 0x29: // reg
+			OPRREG(0) = ~OPRREG(0) + 1;
+#ifdef VM_DEBUG_PRINT
+			printf("negr %d\n", OPRREG(0));
+#endif
+			break;
+		case 0x229: // mem
+			OPRMEM(0) = ~OPRMEM(0) + 1;
+#ifdef VM_DEBUG_PRINT
+			printf("negm %d\n", OPRMEM(0));
+#endif
+			break;
+
+			/* cmpf   */
+		case 0x2A: // reg, reg
+			vm->mem->FLAGS = ((OPRSSEREG(1) == OPRSSEREG(0)) | (OPRSSEREG(1) > OPRSSEREG(0)) << 1);
+#ifdef VM_DEBUG_PRINT
+			printf("cmpfrr %d, %d : flags %d\n", OPRSSEREG(0), OPRSSEREG(1), vm->mem->FLAGS);
+#endif
+			break;
+		case 0x12A: // reg, mem
+			vm->mem->FLAGS = ((OPRSSEMEM(1) == OPRSSEREG(0)) | (OPRSSEMEM(1) > OPRSSEREG(0)) << 1);
+#ifdef VM_DEBUG_PRINT
+			printf("cmpfrm %d, %d : flags %d\n", OPRSSEREG(0), OPRSSEMEM(1), vm->mem->FLAGS);
+#endif
+			break;
+		case 0x22A: // mem, reg
+			vm->mem->FLAGS = ((OPRSSEREG(1) == OPRSSEMEM(0)) | (OPRSSEREG(1) > OPRSSEMEM(0)) << 1);
+#ifdef VM_DEBUG_PRINT
+			printf("cmpfmr %d, %d : flags %d\n", OPRSSEMEM(0), OPRSSEREG(1), vm->mem->FLAGS);
+#endif
+			break;
+		case 0x42A: // mem, mem
+			vm->mem->FLAGS = ((OPRSSEMEM(1) == OPRSSEMEM(0)) | (OPRSSEMEM(1) > OPRSSEMEM(0)) << 1);
+#ifdef VM_DEBUG_PRINT
+			printf("cmpfmm %d, %d : flags %d\n", OPRSSEMEM(0), OPRSSEMEM(1), vm->mem->FLAGS);
+#endif
+			break;
+
+			/* i2f */
+		case 0x2F:	/* register => register*/
+#ifdef VM_DEBUG_PRINT
+			printf("i2frr %d, %d\n", OPRREG(0), OPRSSEREG(1));
+#endif
+			OPRSSEREG(1) = (float)OPRREG(0);
+			break;
+		case 0x12F:	/* register => memory*/
+#ifdef VM_DEBUG_PRINT
+			printf("i2frm %d, %d\n", OPRREG(0), OPRSSEMEM(1));
+#endif
+			OPRSSEMEM(1) = (float)OPRREG(0);
+			break;
+		case 0x22F:	/* memory => register */
+#ifdef VM_DEBUG_PRINT
+			printf("i2fmr %d, %d\n", OPRMEM(0), OPRSSEREG(1));
+#endif
+			OPRSSEREG(1) = (float)OPRMEM(0);
+			break;
+		case 0x42F:	/* memory => memory */
+#ifdef VM_DEBUG_PRINT
+			printf("i2fmm %d, %d\n", OPRMEM(0), OPRSSEMEM(1));
+#endif
+			OPRSSEMEM(1) = (float)OPRMEM(0);
+			break;
+
+			/* f2i */
+		case 0x30:	/* register => register*/
+#ifdef VM_DEBUG_PRINT
+			printf("f2irr %d, %d\n", OPRSSEREG(0), OPRREG(1));
+#endif
+			OPRREG(1) = (int)OPRSSEREG(0);
+			break;
+		case 0x130:	/* register => memory*/
+#ifdef VM_DEBUG_PRINT
+			printf("f2irm %d, %d\n", OPRSSEREG(0), OPRMEM(1));
+#endif
+			OPRMEM(1) = (int)OPRSSEREG(0);
+			break;
+		case 0x230:	/* memory => register */
+#ifdef VM_DEBUG_PRINT
+			printf("f2imr %d, %d\n", OPRSSEMEM(0), OPRREG(1));
+#endif
+			OPRREG(1) = (int)OPRSSEMEM(0);
+			break;
+		case 0x430:	/* memory => memory */
+#ifdef VM_DEBUG_PRINT
+			printf("f2imm %d, %d\n", OPRSSEMEM(0), OPRMEM(1));
+#endif
+			OPRMEM(1) = (int)OPRSSEMEM(0);
+			break;
+
+			/* loc */
+		case 0x31:
+#ifdef VM_DEBUG_PRINT
+			printf("loc %d, %d, %d, %d\n", opr[0].scale_or_dbgfid, opr[0].disp_or_dbgline, opr[0].is_memref_or_dbgcol, opr[1].scale_or_dbgfid);
+#endif
+			if (debug_option == DEBUG_RUN_STEP_OVER) {
+				/* debug option 이 step over 일 경우에는 파라미터 loc_info 에 이전에 멈췄던 지점의 loc_info 가 들어있음. */
+				if (loc_info && 
+					loc_info->file_id == opr[0].scale_or_dbgfid && 
+					loc_info->func_id == opr[1].scale_or_dbgfid &&
+					call_depth == vm->debug->call_stack->top) {
+					/* 1. 동일한 파일과 함수 그리고 호출스택 깊이를 가지고 있으면서 line 번호만 다르면 멈춘다.	*/
+					debug_exit = 1;
+				}
+
+				if (call_depth > vm->debug->call_stack->top) {
+					/* 2. 함수가 끝나서 상위 함수로 실행점이 이동하였을 경우 멈춘다. */
+					debug_exit = 1;
+				}
+			}
+
+			if (dvm_debug_is_break_point(vm->debug, opr[0].scale_or_dbgfid, opr[0].disp_or_dbgline)) {
+				/* 3. Break Point 를 만나면 멈춘다. */
+				debug_exit = 1;
+			}
+
+			if (debug_option == DEBUG_RUN_STEP_INTO) {
+				/* 4. Step Into 의 경우 무조건 다음 loc 지점에서 멈춘다. */
+				debug_exit = 1;
+			}
+
+			if (debug_exit) {
+				if (loc_info) {
+					loc_info->file_id = opr[0].scale_or_dbgfid;
+					loc_info->line = opr[0].disp_or_dbgline;
+					loc_info->col = opr[0].is_memref_or_dbgcol;
+					loc_info->func_id = opr[1].scale_or_dbgfid;
+					return;
+				}
+			}
+
+			break;
+
+		default:
+#ifdef VM_DEBUG_PRINT
+			assert(0 && "invalid opcode");
+			printf("inst : %s \n", dvm_opcode_map[vm->prog->instr[*instr_idx]]);
+#endif
+			break;
+		};
+
+#ifdef VM_DEBUG_PRINT
+		printf("eax : %d, ebx : %d, ecx : %d, edx : %d\n",
+			vm->mem->registers[EAX].i32,
+			vm->mem->registers[EBX].i32,
+			vm->mem->registers[ECX].i32,
+			vm->mem->registers[EDX].i32);
+		printf("esi : %d, edi : %d, esp : %d, ebp : %d\n",
+			vm->mem->registers[ESI].i32,
+			vm->mem->registers[EDI].i32,
+			vm->mem->registers[ESP].i32,
+			vm->mem->registers[EBP].i32);
+		printf("eip : %d, r08 : %d, r09 : %d, r10 : %d\n",
+			vm->mem->registers[EIP].i32,
+			vm->mem->registers[R08].i32,
+			vm->mem->registers[R09].i32,
+			vm->mem->registers[R10].i32);
+		printf("r11 : %d, r12 : %d, r13 : %d, r14 : %d\n",
+			vm->mem->registers[R11].i32,
+			vm->mem->registers[R12].i32,
+			vm->mem->registers[R13].i32,
+			vm->mem->registers[R14].i32);
+		printf("flg : %d\n", vm->mem->FLAGS);
+		printf("=======================================\n");
+#endif
+	}
+}
+
+void dvm_run(dvm_ctx* vm) {
+	dvm_reset_stack(vm);
+	dvm_mem_set_inst_ptr(vm->mem, vm->prog->start); /* 실행 위치를 main() 함수로 설정 */
+	if (vm->debug) /* 디버그 모드 일 때는 main 함수를 call stack 의 첫번째로 넣음 */
+		istack_push(vm->debug->call_stack, vm->prog->start);
+	dvm_run_loop(vm);
+
+	if (verbose)
+		printf("done! \n");
+}
+
+int dvm_debug_run(dvm_ctx* vm, dvm_debug_loc_info* loc_info, int run_option, int call_depth) {
+	dvm_debug_run_loop(vm, loc_info, run_option, call_depth);
+	return dvm_mem_get_inst_ptr(vm->mem);
+}
+
+
+void dvm_vm_destroy(struct dvm_ctx *vm)
+{
+	if (vm && vm->mem)
+		dvm_mem_destroy(vm->mem);
+	if (vm && vm->prog)
+		dvm_prog_destroy(vm->prog);
+	if (vm && vm->debug)
+		dvm_debug_destroy(vm->debug);
+	if (vm)
+		free(vm);
+}

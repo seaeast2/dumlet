@@ -1,0 +1,271 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="리소스 파일">
+      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
+      <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
+    </Filter>
+    <Filter Include="frontend">
+      <UniqueIdentifier>{fd508f22-8940-4209-b83d-e5daa629a970}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ast">
+      <UniqueIdentifier>{cd54688d-8e9b-475f-8943-bd4b228e0065}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ast\type">
+      <UniqueIdentifier>{956d1557-78d7-4e31-83a4-534a2f39d83d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="main">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    </Filter>
+    <Filter Include="utils">
+      <UniqueIdentifier>{494a865d-6270-46ad-af5b-2b13d5c087bd}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="sema">
+      <UniqueIdentifier>{2179732b-9c4b-4337-8080-db96519622f3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="qbe_ir">
+      <UniqueIdentifier>{a6ce971f-c08f-4c1b-af11-a5a35a88b3a0}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Decl.h">
+      <Filter>ast</Filter>
+    </ClInclude>
+    <ClInclude Include="ASTContext.h">
+      <Filter>ast</Filter>
+    </ClInclude>
+    <ClInclude Include="Type.h">
+      <Filter>ast\type</Filter>
+    </ClInclude>
+    <ClInclude Include="utils.h">
+      <Filter>utils</Filter>
+    </ClInclude>
+    <ClInclude Include="Sema.h">
+      <Filter>sema</Filter>
+    </ClInclude>
+    <ClInclude Include="Expr.h">
+      <Filter>ast</Filter>
+    </ClInclude>
+    <ClInclude Include="Stmt.h">
+      <Filter>ast</Filter>
+    </ClInclude>
+    <ClInclude Include="Scope.h">
+      <Filter>sema</Filter>
+    </ClInclude>
+    <ClInclude Include="ASTVisitor.h">
+      <Filter>ast</Filter>
+    </ClInclude>
+    <ClInclude Include="ASTNode.h">
+      <Filter>ast</Filter>
+    </ClInclude>
+    <ClInclude Include="LocalResolver.h">
+      <Filter>sema</Filter>
+    </ClInclude>
+    <ClInclude Include="Common.h">
+      <Filter>utils</Filter>
+    </ClInclude>
+    <ClInclude Include="enums.h">
+      <Filter>utils</Filter>
+    </ClInclude>
+    <ClInclude Include="ASTPrinter.h">
+      <Filter>ast</Filter>
+    </ClInclude>
+    <ClInclude Include="ScopeStack.h">
+      <Filter>sema</Filter>
+    </ClInclude>
+    <ClInclude Include="Visitor.h">
+      <Filter>sema</Filter>
+    </ClInclude>
+    <ClInclude Include="TypeResolver.h">
+      <Filter>sema</Filter>
+    </ClInclude>
+    <ClInclude Include="ValueEvaluator.h">
+      <Filter>sema</Filter>
+    </ClInclude>
+    <ClInclude Include="SemanticChecker.h">
+      <Filter>sema</Filter>
+    </ClInclude>
+    <ClInclude Include="TypeChecker.h">
+      <Filter>sema</Filter>
+    </ClInclude>
+    <ClInclude Include="TypeEvaluator.h">
+      <Filter>sema</Filter>
+    </ClInclude>
+    <ClInclude Include="stdafx.h">
+      <Filter>utils</Filter>
+    </ClInclude>
+    <ClInclude Include="QBEIRGen.h">
+      <Filter>qbe_ir</Filter>
+    </ClInclude>
+    <ClInclude Include="QIRPrinter.h">
+      <Filter>qbe_ir</Filter>
+    </ClInclude>
+    <ClInclude Include="DumletExceptions.h">
+      <Filter>sema</Filter>
+    </ClInclude>
+    <ClInclude Include="Generics.h">
+      <Filter>ast</Filter>
+    </ClInclude>
+    <ClInclude Include="TypeReplacer.h">
+      <Filter>ast</Filter>
+    </ClInclude>
+    <ClInclude Include="ClosureResolver.h">
+      <Filter>sema</Filter>
+    </ClInclude>
+    <ClInclude Include="DebugObjWriter.h">
+      <Filter>qbe_ir</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="main.cpp">
+      <Filter>main</Filter>
+    </ClCompile>
+    <ClCompile Include="ASTContext.cpp">
+      <Filter>ast</Filter>
+    </ClCompile>
+    <ClCompile Include="Type.cpp">
+      <Filter>ast\type</Filter>
+    </ClCompile>
+    <ClCompile Include="Decl.cpp">
+      <Filter>ast</Filter>
+    </ClCompile>
+    <ClCompile Include="utils.cpp">
+      <Filter>utils</Filter>
+    </ClCompile>
+    <ClCompile Include="Sema.cpp">
+      <Filter>sema</Filter>
+    </ClCompile>
+    <ClCompile Include="LocalResolver.cpp">
+      <Filter>sema</Filter>
+    </ClCompile>
+    <ClCompile Include="Scope.cpp">
+      <Filter>sema</Filter>
+    </ClCompile>
+    <ClCompile Include="ASTNode.cpp">
+      <Filter>ast</Filter>
+    </ClCompile>
+    <ClCompile Include="Expr.cpp">
+      <Filter>ast</Filter>
+    </ClCompile>
+    <ClCompile Include="Stmt.cpp">
+      <Filter>ast</Filter>
+    </ClCompile>
+    <ClCompile Include="ASTPrinter.cpp">
+      <Filter>ast</Filter>
+    </ClCompile>
+    <ClCompile Include="ScopeStack.cpp">
+      <Filter>sema</Filter>
+    </ClCompile>
+    <ClCompile Include="Visitor.cpp">
+      <Filter>sema</Filter>
+    </ClCompile>
+    <ClCompile Include="TypeResolver.cpp">
+      <Filter>sema</Filter>
+    </ClCompile>
+    <ClCompile Include="ValueEvaluator.cpp">
+      <Filter>sema</Filter>
+    </ClCompile>
+    <ClCompile Include="SemanticChecker.cpp">
+      <Filter>sema</Filter>
+    </ClCompile>
+    <ClCompile Include="TypeChecker.cpp">
+      <Filter>sema</Filter>
+    </ClCompile>
+    <ClCompile Include="TypeEvaluator.cpp">
+      <Filter>sema</Filter>
+    </ClCompile>
+    <ClCompile Include="enums.cpp">
+      <Filter>utils</Filter>
+    </ClCompile>
+    <ClCompile Include="QBEIRGen.cpp">
+      <Filter>qbe_ir</Filter>
+    </ClCompile>
+    <ClCompile Include="QIRPrinter.cpp">
+      <Filter>qbe_ir</Filter>
+    </ClCompile>
+    <ClCompile Include="stdafx.cpp">
+      <Filter>utils</Filter>
+    </ClCompile>
+    <ClCompile Include="DumletExceptions.cpp">
+      <Filter>sema</Filter>
+    </ClCompile>
+    <ClCompile Include="Generics.cpp">
+      <Filter>ast</Filter>
+    </ClCompile>
+    <ClCompile Include="TypeReplacer.cpp">
+      <Filter>ast</Filter>
+    </ClCompile>
+    <ClCompile Include="ClosureResolver.cpp">
+      <Filter>sema</Filter>
+    </ClCompile>
+    <ClCompile Include="DebugObjWriter.cpp">
+      <Filter>qbe_ir</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="frontend\AstBuilder.h">
+      <Filter>frontend</Filter>
+    </ClInclude>
+    <ClCompile Include="frontend\AstDump.cpp">
+      <Filter>frontend</Filter>
+    </ClCompile>
+    <ClInclude Include="frontend\AstDump.h">
+      <Filter>frontend</Filter>
+    </ClInclude>
+    <ClCompile Include="frontend\Diagnostic.cpp">
+      <Filter>frontend</Filter>
+    </ClCompile>
+    <ClInclude Include="frontend\Diagnostic.h">
+      <Filter>frontend</Filter>
+    </ClInclude>
+    <ClCompile Include="frontend\FrontendSession.cpp">
+      <Filter>frontend</Filter>
+    </ClCompile>
+    <ClInclude Include="frontend\FrontendSession.h">
+      <Filter>frontend</Filter>
+    </ClInclude>
+    <ClCompile Include="frontend\Lexer.cpp">
+      <Filter>frontend</Filter>
+    </ClCompile>
+    <ClInclude Include="frontend\Lexer.h">
+      <Filter>frontend</Filter>
+    </ClInclude>
+    <ClCompile Include="frontend\ParseDecl.cpp">
+      <Filter>frontend</Filter>
+    </ClCompile>
+    <ClInclude Include="frontend\ParseDecl.inc">
+      <Filter>frontend</Filter>
+    </ClInclude>
+    <ClCompile Include="frontend\ParseExpr.cpp">
+      <Filter>frontend</Filter>
+    </ClCompile>
+    <ClInclude Include="frontend\ParseExpr.inc">
+      <Filter>frontend</Filter>
+    </ClInclude>
+    <ClCompile Include="frontend\ParseStmt.cpp">
+      <Filter>frontend</Filter>
+    </ClCompile>
+    <ClCompile Include="frontend\ParseType.cpp">
+      <Filter>frontend</Filter>
+    </ClCompile>
+    <ClCompile Include="frontend\Parser.cpp">
+      <Filter>frontend</Filter>
+    </ClCompile>
+    <ClInclude Include="frontend\Parser.h">
+      <Filter>frontend</Filter>
+    </ClInclude>
+    <ClCompile Include="frontend\SourceManager.cpp">
+      <Filter>frontend</Filter>
+    </ClCompile>
+    <ClInclude Include="frontend\SourceManager.h">
+      <Filter>frontend</Filter>
+    </ClInclude>
+    <ClInclude Include="frontend\Token.h">
+      <Filter>frontend</Filter>
+    </ClInclude>
+    <ClInclude Include="frontend\TokenCursor.h">
+      <Filter>frontend</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>

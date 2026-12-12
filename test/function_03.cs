@@ -1,0 +1,55 @@
+// external functions
+void printf(string s, int a); 
+
+
+
+class AA
+{
+    int a;
+    
+    AA()
+    {
+        a = 77;
+    }
+    
+    AA poo()
+    {
+        printf("poo%d", 0);
+        return new AA();
+    }
+};
+
+class BB
+{
+    AA aa;
+    
+    BB()
+    {
+        aa = new AA();
+    }
+    ~BB()
+    {
+        delete aa;
+    }
+    
+    AA foo()
+    {
+        printf("foo%d", 0);
+        return aa;
+    }    
+};
+
+int main() {
+    BB bb = new BB();
+    
+    int a = bb.foo().poo().a;
+    printf("%d", a);
+    
+    return 0; 
+}
+
+/*
+>>>
+foo0poo077
+<<<
+*/

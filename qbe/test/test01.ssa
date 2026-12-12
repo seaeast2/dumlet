@@ -1,0 +1,27 @@
+
+
+export function w $sum(w %t0, w %t1) {
+@l0
+  %a =w alloc4 4
+  storew %t0, %a
+  %b =w alloc4 4
+  storew %t1, %b
+  %t2 =w loadw %a
+  %t3 =w loadw %b
+  %t4 =w add %t2, %t3
+  ret %t4
+}
+export function w $main() {
+@l1
+  %x =l alloc4 4
+  %y =l alloc4 4
+  %z =l alloc4 4
+  storew 10, %x
+  storew 20, %y
+  %t4 =w loadw %x
+  %t5 =w loadw %y
+  %t3 =w call $sum(w %t4,w %t5)
+  storew %t3, %z
+  ret 0
+}
+

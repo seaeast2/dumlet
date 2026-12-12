@@ -1,0 +1,155 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="리소스 파일">
+      <UniqueIdentifier>{67DA6AB6-F800-4c08-8B7A-83BB121AAD01}</UniqueIdentifier>
+      <Extensions>rc;ico;cur;bmp;dlg;rc2;rct;bin;rgs;gif;jpg;jpeg;jpe;resx;tiff;tif;png;wav;mfcribbon-ms</Extensions>
+    </Filter>
+    <Filter Include="src">
+      <UniqueIdentifier>{4FC737F1-C7A5-4376-A066-2A32D752A2FF}</UniqueIdentifier>
+      <Extensions>cpp;c;cc;cxx;c++;cppm;ixx;def;odl;idl;hpj;bat;asm;asmx</Extensions>
+    </Filter>
+    <Filter Include="amd64">
+      <UniqueIdentifier>{ace23f92-8515-4423-9925-1594cc01e70a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="include">
+      <UniqueIdentifier>{ad803373-2ad0-4b7a-858b-c575004428f3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="arm64">
+      <UniqueIdentifier>{1cf66b77-5ba5-43ed-a82c-c97b66b19e8e}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="dvm32">
+      <UniqueIdentifier>{a96ebc5e-226c-4cb8-a3dc-cb3ece1bc1b4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="rv64">
+      <UniqueIdentifier>{c2a24f9e-cdf4-4829-8633-a76819a07ca1}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="abi.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="alias.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="cfg.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="copy.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="emit.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="fold.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="live.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="load.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="main.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="mem.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="parse.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="rega.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="simpl.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="spill.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="ssa.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="util.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="getopt.c">
+      <Filter>src</Filter>
+    </ClCompile>
+    <ClCompile Include="amd64\emit_amd64.c">
+      <Filter>amd64</Filter>
+    </ClCompile>
+    <ClCompile Include="amd64\isel_amd64.c">
+      <Filter>amd64</Filter>
+    </ClCompile>
+    <ClCompile Include="amd64\sysv_amd64.c">
+      <Filter>amd64</Filter>
+    </ClCompile>
+    <ClCompile Include="amd64\targ_amd64.c">
+      <Filter>amd64</Filter>
+    </ClCompile>
+    <ClCompile Include="arm64\abi_arm64.c">
+      <Filter>arm64</Filter>
+    </ClCompile>
+    <ClCompile Include="arm64\emit_arm64.c">
+      <Filter>arm64</Filter>
+    </ClCompile>
+    <ClCompile Include="arm64\isel_arm64.c">
+      <Filter>arm64</Filter>
+    </ClCompile>
+    <ClCompile Include="arm64\targ_arm64.c">
+      <Filter>arm64</Filter>
+    </ClCompile>
+    <ClCompile Include="rv64\abi_rv64.c">
+      <Filter>rv64</Filter>
+    </ClCompile>
+    <ClCompile Include="rv64\emit_rv64.c">
+      <Filter>rv64</Filter>
+    </ClCompile>
+    <ClCompile Include="rv64\isel_rv64.c">
+      <Filter>rv64</Filter>
+    </ClCompile>
+    <ClCompile Include="rv64\targ_rv64.c">
+      <Filter>rv64</Filter>
+    </ClCompile>
+    <ClCompile Include="dvm32\emit_dvm32.c">
+      <Filter>dvm32</Filter>
+    </ClCompile>
+    <ClCompile Include="dvm32\isel_dvm32.c">
+      <Filter>dvm32</Filter>
+    </ClCompile>
+    <ClCompile Include="dvm32\targ_dvm32.c">
+      <Filter>dvm32</Filter>
+    </ClCompile>
+    <ClCompile Include="dvm32\abi_dvm32.c">
+      <Filter>dvm32</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="amd64\all_amd64.h">
+      <Filter>amd64</Filter>
+    </ClInclude>
+    <ClInclude Include="getopt.h">
+      <Filter>include</Filter>
+    </ClInclude>
+    <ClInclude Include="all.h">
+      <Filter>include</Filter>
+    </ClInclude>
+    <ClInclude Include="ops.h">
+      <Filter>include</Filter>
+    </ClInclude>
+    <ClInclude Include="config.h">
+      <Filter>include</Filter>
+    </ClInclude>
+    <ClInclude Include="arm64\all_arm64.h">
+      <Filter>arm64</Filter>
+    </ClInclude>
+    <ClInclude Include="rv64\all_rv64.h">
+      <Filter>rv64</Filter>
+    </ClInclude>
+    <ClInclude Include="dvm32\all_dvm32.h">
+      <Filter>dvm32</Filter>
+    </ClInclude>
+  </ItemGroup>
+</Project>
