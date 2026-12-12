@@ -1,0 +1,33 @@
+import refcnt;
+void printf(string format, int n);
+
+class Cell {
+    int id;
+    Cell(int n) { id = n; }
+    ~Cell() { printf("D%d", id); }
+}
+Cell current;
+
+Cell replace() {
+    current = new Cell(2);
+    clearmem();
+    printf("R%d", refcnt(current));
+    return new Cell(3);
+}
+
+int main() {
+    current = new Cell(1);
+    current = replace();
+    clearmem();
+    printf("V%d", current.id);
+    current = null;
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>D1R1D2V3D3<<< */

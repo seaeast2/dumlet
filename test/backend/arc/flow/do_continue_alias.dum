@@ -1,0 +1,29 @@
+import refcnt;
+void printf(string format, int n);
+
+class Trace {
+    int id;
+    Trace(int n) { id = n; }
+    ~Trace() { printf("D%d", id); }
+}
+
+int main() {
+    Trace owner = new Trace(24);
+    int i = 0;
+    do {
+        Trace copy = owner;
+        i++;
+        printf("R%d", refcnt(copy));
+        continue;
+    } while (i < 2);
+    printf("R%d", refcnt(owner));
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>R2R2R1D24<<< */

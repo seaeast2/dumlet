@@ -8,7 +8,35 @@ from pathlib import Path
 
 import generate
 import integration
-from compare import TESTS, ROOT, collect, compare, save
+from compare import TESTS, ROOT, collect, compare, run, save
+
+
+def arc(build, out, jobs):
+    """Run both ARC configurations and require the allocation monitor."""
+    out.mkdir(parents=True)
+    tests = TESTS / "backend/arc"
+    probe = TESTS / "tmp/arc-probe" / build.name / "probe.exe"
+    if not probe.is_file():
+        raise FileNotFoundError(f"run test/backend/arc/build_probe.cmd {build.name} first")
+    checks = [
+        ("units", [probe, "--self-test"]),
+        ("lifetime", [sys.executable, tests / "run.py", "--bin", build, "--probe",
+                      "--modes", "default", "2-linear", "--out", out / "lifetime",
+                      "--jobs", str(jobs)]),
+        ("conditions", [sys.executable, tests / "conditions.py", "--bin", build,
+                        "--out", out / "conditions"]),
+        ("closure-compile", [build / "dumlet.exe", "--verify-ir", "-I", TESTS / "lib",
+                             tests / "calls/call_closure_receiver.dum", "-o", out / "closure.vm"]),
+        ("closure-off", [build / "dvm.exe", out / "closure.vm"]),
+    ]
+    for name, command in checks:
+        result = run(out, name, command, timeout=900)
+        save(out / (name + ".json"), result)
+        if (result["error"] or result["exitCode"]
+                or name == "units" and result["stdout"].strip() != "ARC_VM_OK"
+                or name == "closure-off" and result["stdout"] != "V12E0"):
+            raise RuntimeError(f"{build.name} ARC {name} failed, see {out}")
+    print(build.name, "ARC lifetime, heap, VM and conditions OK", flush=True)
 
 
 def frontend(build, out, snapshots):
@@ -31,6 +59,7 @@ def frontend(build, out, snapshots):
 
 def matrix(build, out, baseline, modes, jobs, snapshots=None):
     start = time.monotonic()
+    arc(build, out / "arc", jobs)
     grammar = [sys.executable, TESTS / "grammar/run.py", build / "dumlet.exe"]
     proc = subprocess.run(grammar, cwd=ROOT, capture_output=True, timeout=900)
     (out / "grammar.stdout").write_bytes(proc.stdout)

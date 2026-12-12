@@ -437,6 +437,9 @@ std::any dumlet::Visitor::Visit(CaseNode* node)
 		if (stmt)
 			Visit(stmt);
 	}
+	for (auto action : node->GetFinalizeActions())
+		Visit(action);
+
 	return std::any(); 
 }
 
@@ -492,7 +495,9 @@ std::any dumlet::Visitor::Visit(ForNode* node)
 	// TODO : foreach 형태의 for 일 때도 순회 하도록 적용
 	if (node->GetBody())
 		Visit(node->GetBody());
-	
+	for (auto action : node->GetFinalizeActions())
+		Visit(action);
+
 	return std::any(); 
 }
 

@@ -103,7 +103,7 @@ struct Program {
     std::vector<FunctionDecl*> bodies;
     std::vector<Thunk> thunks;
     std::vector<DebugFunction> debugFunctions;
-    SymbolId allocate, release, vtnum, incref, decref;
+    SymbolId allocate, release, vtnum, incref, decref, pin, unpin, registerArray, beginDelete, refcnt;
 
     Program(Sema& sema, bool debug);
     void declare(FunctionDecl* fd);
@@ -116,12 +116,13 @@ struct Program {
     }
 };
 
-// A place records storage, not the value stored there. Calls intentionally
-// materialize these operands only after evaluating every argument expression.
+// A place records storage, not the value stored there. The owner is the
+// allocation containing a field or element, even for interior row addresses.
 struct Place {
     T type;
     std::variant<SlotId, ValueId> location;
     ArrayType* array = nullptr; // fixed shape of a field or global, if known
+    ValueId owner{};
 };
 using Operand = std::variant<ValueId, Place>;
 
@@ -132,11 +133,15 @@ struct Body {
     IRBuilder b;
     DebugFunction* debug = nullptr;
     std::map<VarDecl*, SlotId> slots;
+    // Only locals passed to the low-level setref/decref API need to
+    // distinguish the readable pointer from the reference still owned.
+    std::map<SlotId, SlotId> manualOwners;
     // Keep byte strides in hidden local slots, never in the heap object.
     // Each array reference value carries the snapshot taken on its load.
     std::map<SlotId, std::vector<SlotId>> strideSlots;
     std::map<ValueId, std::vector<ValueId>> strides;
     std::map<ValueId, ArrayType*> allocations;
+    std::map<ValueId, ValueId> rows;
     std::set<ValueId> nulls;
     std::vector<BlockId> breaks, continues;
 
@@ -149,9 +154,12 @@ struct Body {
     void selection(SwitchNode* node);
     void finalize(const std::vector<StmtNode*>& list);
     void destroy(DeleteOpNode* node);
+    SlotId manualSlot(FuncCallNode* call);
 
     ValueId read(const Place& place);
     void write(const Place& place, ValueId value);
+    void pin(ValueId object);
+    void unpin(ValueId object);
     void reserveStrides(SlotId slot, size_t count);
     ValueId offset(ValueId base, int displacement);
     ValueId receiver();
@@ -169,8 +177,7 @@ struct Body {
     void condition(ExprNode* node, BlockId yes, BlockId no);
     ValueId choice(ExprNode* test, ExprNode* yes = nullptr, ExprNode* no = nullptr);
     ValueId call(FuncCallNode* node);
-    std::vector<ValueId> arguments(ExprListNode* list, ValueId self, const Signature& target,
-                                   bool operatorCall = false);
+    std::vector<ValueId> arguments(ExprListNode* list, ValueId self, FunctionDecl* target);
     ValueId create(NewOpNode* node);
     void initialize(ArrayType* type, ExprListNode* items, ValueId base,
                     const std::vector<ValueId>& steps, int depth);
@@ -197,6 +204,13 @@ Program::Program(Sema& sema, bool debug) : context(*sema.context_), debug(debug)
     vtnum = module.declareFunction("vtnum", {T::I32, {T::Ptr}});
     incref = module.declareFunction("incref", {T::Void, {T::Ptr}});
     decref = module.declareFunction("decref", {T::Void, {T::Ptr}});
+    if (context.arc_enabled()) {
+        pin = module.declareFunction("arc_pin", {T::Void, {T::Ptr}});
+        unpin = module.declareFunction("arc_unpin", {T::Void, {T::Ptr}});
+        registerArray = module.declareFunction("arc_array", {T::Void, {T::Ptr, T::I32}});
+        beginDelete = module.declareFunction("arc_delete", {T::I32, {T::Ptr}});
+        refcnt = module.declareFunction("refcnt", {T::I32, {T::Ptr}});
+    }
 
     for (auto* var : context.GetVarDecls())
         globals[var] = module.declareData("glo_" + var->GetName());
@@ -363,6 +377,20 @@ void Body::local(VarDecl* var, ValueId initial) {
     b.store(slot, initial);
 }
 
+SlotId Body::manualSlot(FuncCallNode* call) {
+    if (!program.context.arc_enabled() || !call || !call->GetArgs()) return {};
+    auto* target = call->GetFuncDecl();
+    if (!target || !target->IsIntrinsic() || call->GetArgs()->GetExprs().size() != 1) return {};
+    auto name = target->GetName();
+    if (name != "setref" && name != "decref" && name != "incref") return {};
+    auto* arg = call->GetArgs()->GetExprs().front();
+    while (auto* cast = dynamic_cast<CastNode*>(arg)) arg = cast->GetExpr();
+    auto* local = dynamic_cast<VariableNode*>(arg);
+    if (!local) return {};
+    auto it = slots.find(local->GetVarDecl());
+    return it == slots.end() ? SlotId{} : it->second;
+}
+
 // Slot declarations are collected once at entry. Initializer statements
 // remain in their lexical blocks, including loop bodies.
 void Body::locals(StmtNode* node) {
@@ -388,6 +416,16 @@ void Body::locals(StmtNode* node) {
         for (auto* stmt : group->GetStmts()) locals(stmt);
     } else if (auto* label = dynamic_cast<LabelNode*>(node)) {
         locals(label->GetStmt());
+    } else if (auto* list = dynamic_cast<StmtListNode*>(node)) {
+        for (auto* stmt : list->GetStmts()) locals(stmt);
+    } else if (auto* expr = dynamic_cast<ExprStmtNode*>(node)) {
+        auto* call = dynamic_cast<FuncCallNode*>(expr->GetExpr());
+        auto slot = manualSlot(call);
+        if (slot && call->GetFuncDecl()->GetName() != "incref" && !manualOwners.count(slot)) {
+            auto owner = b.slot(T::Ptr);
+            b.store(owner, b.load(slot));
+            manualOwners[slot] = owner;
+        }
     }
 }
 
@@ -428,7 +466,12 @@ void Body::statement(StmtNode* node) {
         }
         if (result) result = convert(result, expected);
         if (strides.count(result)) error(b.span, "cannot return a multidimensional array without its strides");
+        // Finalizers may call user code, including clearmem(). After the
+        // unpin there is no collection point until the caller resumes.
+        bool protect = result && source->GetReturnType()->IsObjectTy();
+        if (protect) pin(result);
         finalize(ret->GetFinalizeActions());
+        if (protect) unpin(result);
         b.ret(result);
     } else if (auto* jump = dynamic_cast<BreakNode*>(node)) {
         if (breaks.empty()) error(b.span, "A break requires an enclosing loop or switch.");
@@ -439,6 +482,12 @@ void Body::statement(StmtNode* node) {
         finalize(next->GetFinalizeActions());
         b.jump(continues.back());
     } else if (auto* branch = dynamic_cast<IfNode*>(node)) {
+        if (branch->IsArcDeleteGuard()) {
+            // ParseDelete keeps the historical guard in the syntax tree.
+            // The VM checks ownership after evaluating the target once.
+            statement(branch->GetThenBody());
+            return;
+        }
         auto yes = b.block(), no = b.block();
         condition(branch->GetCond(), yes, no);
         b.at(yes);
@@ -457,6 +506,7 @@ void Body::statement(StmtNode* node) {
     } else if (auto* stmt = dynamic_cast<ForNode*>(node)) {
         for (auto* init : stmt->GetInitExprs()) expression(init);
         loop(stmt->GetCond(), stmt->GetBody(), stmt->GetInc(), false);
+        finalize(stmt->GetFinalizeActions());
     } else if (auto* stmt = dynamic_cast<WhileNode*>(node)) {
         loop(stmt->GetCond(), stmt->GetBody(), nullptr, false);
     } else if (auto* stmt = dynamic_cast<DoWhileNode*>(node)) {
@@ -465,6 +515,7 @@ void Body::statement(StmtNode* node) {
         selection(sw);
     } else if (auto* group = dynamic_cast<CaseNode*>(node)) {
         statements(group->GetStmts());
+        if (!b.terminated()) finalize(group->GetFinalizeActions());
     } else if (auto* label = dynamic_cast<LabelNode*>(node)) {
         statement(label->GetStmt());
     } else if (auto* del = dynamic_cast<DeleteOpNode*>(node)) {
@@ -537,6 +588,14 @@ void Body::reserveStrides(SlotId slot, size_t count) {
     for (size_t i = 0; i < count; ++i) shape.push_back(b.slot(T::I32));
 }
 
+void Body::pin(ValueId object) {
+    if (object && program.context.arc_enabled()) b.call(program.pin, {object});
+}
+
+void Body::unpin(ValueId object) {
+    if (object && program.context.arc_enabled()) b.call(program.unpin, {object});
+}
+
 ValueId Body::read(const Place& place) {
     if (auto slot = std::get_if<SlotId>(&place.location)) {
         auto pointer = b.load(*slot);
@@ -563,7 +622,11 @@ void Body::write(const Place& place, ValueId val) {
             place.array->GetStep(1) <= 0)
             error(b.span, "cannot store a multidimensional array without its strides");
     }
-    if (slot) b.store(*slot, val);
+    if (slot) {
+        b.store(*slot, val);
+        if (auto it = manualOwners.find(*slot); it != manualOwners.end())
+            b.store(it->second, val);
+    }
     else b.emit(Op::Store, T::Void, {std::get<ValueId>(place.location), val});
 }
 
@@ -590,7 +653,7 @@ Place Body::field(ValueId object, VarDecl* var) {
     int displacement = owner->GetFieldOffset(var->GetName());
     if (displacement < 0) error(b.span, "invalid field offset for " + var->GetName());
     return {typeOf(var->GetType(), b.span), offset(object, displacement),
-            dynamic_cast<ArrayType*>(var->GetType())};
+            dynamic_cast<ArrayType*>(var->GetType()), object};
 }
 
 Operand Body::reference(LHSNode* node) {
@@ -607,7 +670,10 @@ Operand Body::reference(LHSNode* node) {
         auto* type = dynamic_cast<ArrayType*>(var->GetType());
         if (!type) error(b.span, "expected array reference");
         auto base = value(array->GetNameExpr());
+        auto owner = rows.count(base) ? rows.at(base) : base;
+        pin(owner);
         auto index = value(array->GetIndexExpr());
+        unpin(owner);
         int dim = array->GetDimension();
         auto shape = strides.find(base);
         ValueId stride;
@@ -621,8 +687,11 @@ Operand Body::reference(LHSNode* node) {
         auto address = b.emit(Op::PtrAdd, T::Ptr, {base, b.emit(Op::Mul, T::I32, {index, stride})});
         if (shape != strides.end() && shape->second.size() > 1)
             strides[address].assign(shape->second.begin() + 1, shape->second.end());
-        if (dim < type->GetDimension()) return address;
-        return Place{typeOf(type->GetOriginTy(), b.span), address};
+        if (dim < type->GetDimension()) {
+            rows[address] = owner;
+            return address;
+        }
+        return Place{typeOf(type->GetOriginTy(), b.span), address, nullptr, owner};
     }
     if (auto* member = dynamic_cast<MemberRefNode*>(node))
         return field(value(member->GetParentExpr()), var);
@@ -680,20 +749,29 @@ Operand Body::expression(ExprNode* expr) {
         auto* assign = static_cast<AssignNode*>(expr);
         auto target = place(assign->GetLHS());
         bool arc = program.context.arc_enabled() && assign->DoArc();
-        if (arc) b.call(program.decref, {read(target)});
+        pin(target.owner);
         auto rhs = convert(value(assign->GetRHS()), target.type);
-        if (arc && assign->GetRHS()->GetNodeKind() != Kind::eNullLiteralNode)
-            b.call(program.incref, {rhs});
+        if (arc) b.call(program.incref, {rhs});
+        // The RHS may have replaced the contents of this exact slot.
+        ValueId old;
+        if (arc) {
+            auto* slot = std::get_if<SlotId>(&target.location);
+            old = slot && manualOwners.count(*slot) ? b.load(manualOwners.at(*slot)) : read(target);
+        }
         write(target, rhs);
+        if (arc) b.call(program.decref, {old});
+        unpin(target.owner);
         return rhs;
     }
     case Kind::eOpAssignNode: {
         auto* assign = static_cast<OpAssignNode*>(expr);
         auto target = place(assign->GetLHS());
+        pin(target.owner);
         auto lhs = read(target);
         auto rhs = value(assign->GetRHS());
         auto result = convert(binary(assign->GetOp(), lhs, rhs), target.type);
         write(target, result);
+        unpin(target.owner);
         return result;
     }
     case Kind::eBinaryOpNode: {
@@ -846,26 +924,41 @@ ValueId Body::choice(ExprNode* test, ExprNode* yes, ExprNode* no) {
     return read({type, slot});
 }
 
-std::vector<ValueId> Body::arguments(ExprListNode* list, ValueId self, const Signature& target,
-                                     bool operatorCall) {
+std::vector<ValueId> Body::arguments(ExprListNode* list, ValueId self, FunctionDecl* target) {
     std::vector<Operand> pending;
+    std::vector<ValueId> protectedArgs;
+    const auto& params = target->GetParams();
+    if (params.size() != (self ? 1 : 0) + (list ? list->GetExprs().size() : 0))
+        error(b.span, "incorrect number of arguments in " + symbolName(source));
     if (self) pending.emplace_back(self);
     if (list) {
         for (auto* arg : list->GetExprs()) {
-            // Capture the left operand before any side effects of the right.
-            if (operatorCall) pending.emplace_back(value(arg));
+            auto* type = params[pending.size()]->GetType();
+            bool owned = program.context.arc_enabled() && type->IsObjectTy();
+            if (isOperator(target) || owned) pending.emplace_back(value(arg));
             else pending.push_back(expression(arg));
+            if (pending.size() == params.size()) continue;
+            // Preserve an already evaluated reference or the container of
+            // a deferred scalar load across calls in the following arguments.
+            auto* place = std::get_if<Place>(&pending.back());
+            auto owner = owned ? std::get<ValueId>(pending.back()) : place ? place->owner : ValueId{};
+            if (owner) {
+                pin(owner);
+                protectedArgs.push_back(owner);
+            }
         }
     }
-    if (target.params.size() != pending.size())
-        error(b.span, "incorrect number of arguments in " + symbolName(source));
     std::vector<ValueId> result;
     // Compatibility: pair(i, i++) with i=3 reads the first argument after
     // performing the increment, yielding 4,3. Computed operands stay frozen.
     for (size_t i = 0; i < pending.size(); ++i) {
         auto input = materialize(pending[i]);
-        result.push_back(convert(input, target.params[i]));
+        result.push_back(convert(input, typeOf(params[i]->GetType(), b.span)));
     }
+    // Parameter retains run at function entry before user code. Nothing
+    // can collect between these unpins and those retains. The receiver is
+    // borrowed and stays pinned throughout the entire call.
+    for (auto object : protectedArgs) unpin(object);
     return result;
 }
 
@@ -903,9 +996,28 @@ ValueId Body::call(FuncCallNode* node) {
         if (!target->IsCtor() && !target->IsDtor())
             indirect = methodSlot(self, owner->GetMethodIndex(target->GetMangledName()));
     }
-    auto args = arguments(node->GetArgs(), self, sig, isOperator(target));
-    if (indirect) return b.indirect(indirect, sig, std::move(args));
-    return b.call(program.function(target), std::move(args));
+    pin(self);
+    auto args = arguments(node->GetArgs(), self, target);
+    auto result = indirect ? b.indirect(indirect, sig, std::move(args))
+                           : b.call(program.function(target), std::move(args));
+    unpin(self);
+    auto slot = manualSlot(node);
+    if (auto it = manualOwners.find(slot); it != manualOwners.end()) {
+        // setref leaves a borrowed pointer. A matching explicit decref
+        // can release the last reference before scope exit or reassignment.
+        if (target->GetName() == "setref") b.store(it->second, b.null());
+        else if (target->GetName() == "incref") b.store(it->second, b.load(slot));
+        else {
+            auto released = b.block(), done = b.block();
+            auto count = b.call(program.refcnt, {b.load(slot)});
+            b.branch(b.compare(Predicate::Eq, count, b.integer(0)), released, done);
+            b.at(released);
+            b.store(it->second, b.null());
+            b.jump(done);
+            b.at(done);
+        }
+    }
+    return result;
 }
 
 ValueId Body::create(NewOpNode* node) {
@@ -932,7 +1044,15 @@ ValueId Body::create(NewOpNode* node) {
             bytes = b.emit(Op::Mul, T::I32, {bytes, sizes[i]});
         }
         auto object = b.call(program.allocate, {bytes, b.integer(0)});
-        if (init) initialize(array, init, object, steps, 0);
+        if (program.context.arc_enabled() && array->GetOriginTy()->IsObjectTy()) {
+            auto count = b.emit(Op::Div, T::I32, {bytes, b.integer(4)});
+            b.call(program.registerArray, {object, count});
+        }
+        if (init) {
+            pin(object);
+            initialize(array, init, object, steps, 0);
+            unpin(object);
+        }
         if (steps.size() > 1) {
             strides[object].assign(steps.begin(), steps.end() - 1);
             allocations[object] = array;
@@ -955,8 +1075,10 @@ ValueId Body::create(NewOpNode* node) {
         }
     }
     if (auto* ctor = node->GetCtorDecl()) {
-        auto args = arguments(init, object, signature(ctor));
+        pin(object);
+        auto args = arguments(init, object, ctor);
         b.call(program.function(ctor), std::move(args));
+        unpin(object);
     }
     return object;
 }
@@ -967,6 +1089,8 @@ void Body::initialize(ArrayType* type, ExprListNode* items, ValueId base,
     for (auto* item : items->GetExprs()) {
         if (depth + 1 == type->GetDimension()) {
             auto input = convert(value(item), typeOf(type->GetOriginTy(), b.span));
+            if (program.context.arc_enabled() && type->GetOriginTy()->IsObjectTy())
+                b.call(program.incref, {input});
             b.emit(Op::Store, T::Void, {offset(base, 4 * index), input});
         } else if (auto* nested = dynamic_cast<ExprListNode*>(item)) {
             auto displacement = b.emit(Op::Mul, T::I32, {b.integer(index), steps.at(depth)});
@@ -980,7 +1104,19 @@ void Body::initialize(ArrayType* type, ExprListNode* items, ValueId base,
 }
 
 void Body::destroy(DeleteOpNode* node) {
-    auto target = value(node->GetExpr());
+    ValueId target;
+    BlockId after;
+    if (program.context.arc_enabled()) {
+        auto storage = place(node->GetExpr());
+        target = read(storage);
+        auto nil = b.null();
+        nulls.insert(nil);
+        write(storage, nil);
+        auto run = b.block();
+        after = b.block();
+        b.branch(b.call(program.beginDelete, {target}), run, after);
+        b.at(run);
+    } else target = value(node->GetExpr());
     auto* type = TypeEvaluator(&program.context).Evaluate(node->GetExpr());
     if (!type) error(b.span, "unresolved delete operand");
     if (auto* object = dynamic_cast<ClassType*>(type)) {
@@ -999,7 +1135,10 @@ void Body::destroy(DeleteOpNode* node) {
         b.at(done);
     }
     b.call(program.release, {target});
-    finalize(node->GetFinalizeActions());
+    if (after) {
+        b.jump(after);
+        b.at(after);
+    } else finalize(node->GetFinalizeActions());
 }
 
 } // namespace

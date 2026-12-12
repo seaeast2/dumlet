@@ -1,0 +1,27 @@
+import refcnt;
+void printf(string format, int n);
+
+class Trace {
+    int id;
+    Trace(int n) { id = n; }
+    ~Trace() { printf("D%d", id); }
+}
+
+int main() {
+    Trace[] values = new Trace[3];
+    values[0] = new Trace(27);
+    values[2] = values[0];
+    printf("R%d", refcnt(values[0]));
+    delete values;
+    clearmem();
+    if (values == null) printf("E%d", 0);
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>R2D27E0<<< */

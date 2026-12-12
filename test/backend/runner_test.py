@@ -9,6 +9,7 @@ import tempfile
 import unittest
 
 from bench import distribution, metadata, report_table
+from arc.run import HERE as ARC, verify_reports
 from compare import capture, compare, run, save
 from generate import minimize, program, render
 from test_core import split_options
@@ -54,6 +55,30 @@ class RunnerTests(unittest.TestCase):
             self.assertEqual(compare(self.after, self.before)["changed"], {"absent.dum": "missing"})
         with self.assertRaises(ValueError):
             compare(self.root / "missing", self.before)
+
+    def test_arc_requires_output_and_heap_evidence(self):
+        case = "calls/call_temporary_sibling.dum"
+        folder = self.after / "test" / "default"
+        sample = folder / "calls/call_temporary_sibling"
+        sample.mkdir(parents=True)
+        save(self.after / "matrix.json", {"test": {"default": dict(count=1, failed={})}})
+        stats = dict(alloc=1, free=1, live=0, invalid=0, peak=1)
+        save(folder / "summary.json", {case: dict(errors=[], heap=stats)})
+        result = dict(stage="passed", expected="ok", execute=dict(stdout="ok"))
+        save(sample / "result.json", result)
+        args = (self.after, Path("test"), ["default"], [ARC / case])
+        with self.assertRaises(FileNotFoundError):
+            verify_reports(*args)
+        proc = dict(stdout="ok", error=None, exitCode=0)
+        save(sample / "heap.json", dict(counters=stats, process=proc))
+        verify_reports(*args)
+        save(sample / "result.json", dict(result, stage="output"))
+        with self.assertRaises(ValueError):
+            verify_reports(*args)
+        save(sample / "result.json", result)
+        save(sample / "heap.json", dict(counters=dict(stats, invalid=1), process=proc))
+        with self.assertRaises(ValueError):
+            verify_reports(*args)
 
     def test_archived_extension(self):
         old = self.before / "sample.cs"

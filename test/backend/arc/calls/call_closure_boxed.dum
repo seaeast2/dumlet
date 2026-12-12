@@ -1,0 +1,35 @@
+import refcnt;
+void printf(string format, int n);
+
+class Int {
+    int v_;
+    ~Int() { printf("D%d", v_); }
+}
+
+()->int makeReader() {
+    int captured = 28;
+    ()->int reader = ()->int { return captured; };
+    captured++;
+    clearmem();
+    printf("V%d", captured);
+    return reader;
+}
+
+int main() {
+    {
+        ()->int read = makeReader();
+        clearmem();
+        printf("V%d", read());
+    }
+    clearmem();
+    printf("E%d", 0);
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>V29V29D29E0<<< */

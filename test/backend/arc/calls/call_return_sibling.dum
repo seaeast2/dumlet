@@ -1,0 +1,38 @@
+import refcnt;
+void printf(string format, int n);
+
+class Cell {
+    int id;
+    Cell(int n) { id = n; }
+    ~Cell() { printf("D%d", id); }
+}
+
+Cell choose(bool left) {
+    Cell a = new Cell(1);
+    Cell b = new Cell(2);
+    return left ? a : b;
+}
+
+int sweep() { clearmem(); return 1; }
+
+void take(Cell c, int ignored) {
+    printf("V%d", c.id);
+    printf("R%d", refcnt(c));
+    c = null;
+    clearmem();
+    printf("E%d", 0);
+}
+
+int main() {
+    take(choose(true), sweep());
+    take(choose(false), sweep());
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>D2V1R1D1E0D1V2R1D2E0<<< */

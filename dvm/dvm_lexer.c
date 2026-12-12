@@ -226,6 +226,19 @@ void dvm_lex_init(char* src, char* path)
 
 	source = src;
 	inpath = path;
+	source_pos = 0;
+	thead = Txxx;
+	lnum = 0;
+
+	/* Older lexers reject '!' before resolving unknown FFI names to
+	 * address zero. Keep unmarked programs valid for the original ABI. */
+	if (source[0] == '!') {
+		static const char marker[] = "!arc_v2\n";
+		if (strncmp(source, marker, sizeof(marker) - 1))
+			err("unsupported DVM bytecode version");
+		source_pos = sizeof(marker) - 1;
+		++lnum;
+	}
 
 	if (done)
 		return;

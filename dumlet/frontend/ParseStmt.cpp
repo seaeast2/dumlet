@@ -190,6 +190,7 @@ StmtNode* Parser::ParseDelete() {
     auto* body = Make<BlockNode>();
     body->AddStmt(destroy);
     auto* guard = Make<IfNode>(check, body, nullptr);
+    guard->MarkArcDeleteGuard();
     guard->SetToken(keyword.span);
     return guard;
 }

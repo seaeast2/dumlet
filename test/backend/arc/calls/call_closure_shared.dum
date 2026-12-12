@@ -1,0 +1,36 @@
+import refcnt;
+void printf(string format, int n);
+
+class Trace {
+    int id;
+    Trace(int n) { id = n; }
+    ~Trace() { printf("D%d", id); }
+}
+
+int main() {
+    Trace owner = new Trace(25);
+    {
+        ()->int first = ()->int { return owner.id; };
+        {
+            ()->int second = ()->int { return owner.id; };
+            printf("R%d", refcnt(owner));
+            printf("V%d", second());
+        }
+        clearmem();
+        printf("R%d", refcnt(owner));
+        owner = null;
+        clearmem();
+        printf("V%d", first());
+    }
+    clearmem();
+    printf("E%d", 0);
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>R3V25R2V25D25E0<<< */

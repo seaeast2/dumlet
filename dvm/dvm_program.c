@@ -18,6 +18,7 @@ void dvm_prog_destroy(dvm_prog *p)
 {
 	//dvm_htab_destroy(p->label_htab);
 	dvm_htab_destroy(p->data_htab);
+	dvm_htab_destroy(p->defines);
 
 	/* free constant table */
 	if (p->const_tab) {

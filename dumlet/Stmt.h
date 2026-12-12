@@ -61,6 +61,7 @@ namespace dumlet
 
 		// Sema 이후에 설정 =====================
 		Scope* local_scope_;
+		std::vector<StmtNode*> finalize_actions_;
 		int bb_count_{ -1 }; // label 의 bb 번호
 
 	public:
@@ -81,6 +82,7 @@ namespace dumlet
 
 		void SetScope(Scope* s);
 		Scope* GetScope();
+		std::vector<StmtNode*>& GetFinalizeActions() { return finalize_actions_; }
 
 		void SetBBCount(int bbc);
 		int GetBBCount();
@@ -219,6 +221,7 @@ namespace dumlet
 
 		// Sema 이후에 설정 =====================
 		Scope* local_scope_;
+		std::vector<StmtNode*> finalize_actions_;
 
 	public:
 		ForNode();
@@ -247,6 +250,7 @@ namespace dumlet
 
 		void SetScope(Scope* s);
 		Scope* GetScope();
+		std::vector<StmtNode*>& GetFinalizeActions() { return finalize_actions_; }
 
 		void Clear();
 
@@ -266,12 +270,16 @@ namespace dumlet
 	class IfNode : public StmtNode
 	{
 	private:
+		bool arc_delete_guard_ = false;
 		ExprNode* cond_; // 조건
 
 		StmtNode* then_body_; // then
 		StmtNode* else_body_; // else
 
 	public:
+		void MarkArcDeleteGuard() { arc_delete_guard_ = true; }
+		bool IsArcDeleteGuard() const { return arc_delete_guard_; }
+
 		IfNode() = delete;
 		IfNode(ExprNode* cond, StmtNode* then_body, StmtNode* else_body);
 		virtual ~IfNode() = default;

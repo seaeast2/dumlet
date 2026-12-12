@@ -1,0 +1,40 @@
+import refcnt;
+void printf(string format, int n);
+
+class Cell {
+    int id;
+    Cell(int n) { id = n; }
+    ~Cell() { printf("D%d", id); }
+}
+Cell[] items;
+int calls = 0;
+
+int index() {
+    calls++;
+    return 0;
+}
+
+Cell reset() {
+    items = null;
+    clearmem();
+    printf("S%d", calls);
+    return new Cell(2);
+}
+
+int main() {
+    items = new Cell[1];
+    items[index()] = new Cell(1);
+    calls = 0;
+    items[index()] = reset();
+    clearmem();
+    printf("C%d", calls);
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>S1D1D2C1<<< */

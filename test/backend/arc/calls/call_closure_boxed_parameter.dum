@@ -1,0 +1,33 @@
+import refcnt;
+void printf(string format, int n);
+
+class Int {
+    int v_;
+    ~Int() { printf("D%d", v_); }
+}
+
+()->int makeReader(int seed) {
+    if (seed == 0) return null;
+    return ()->int { return seed; };
+}
+
+int main() {
+    makeReader(0);
+    clearmem();
+    {
+        ()->int read = makeReader(30);
+        clearmem();
+        printf("V%d", read());
+    }
+    clearmem();
+    printf("E%d", 0);
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>D0V30D30E0<<< */

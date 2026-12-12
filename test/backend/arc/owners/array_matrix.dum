@@ -1,0 +1,30 @@
+import refcnt;
+void printf(string format, int n);
+
+class Cell {
+    int id;
+    Cell(int n) { id = n; }
+    ~Cell() { printf("D%d", id); }
+}
+
+int main() {
+    int n = 2;
+    {
+        Cell[][] grid = new Cell[n][3];
+        grid[0][1] = new Cell(7);
+        grid[1][2] = grid[0][1];
+        printf("R%d", refcnt(grid[1][2]));
+    }
+    clearmem();
+    int[][] numbers = new int[][] {{1, 2, 3}, {4, 5, 6}};
+    printf("N%d", numbers[1][2]);
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>R2D7N6<<< */

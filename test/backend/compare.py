@@ -177,6 +177,16 @@ def compare(folder, reference=None, *, summary="summary.json"):
             failed[name] = new["stage"]
         key = difference(old, new)
         if key:
+            # ARC now releases the five array elements at main's exit.
+            # Only accept the original empty output becoming exactly 01234.
+            if (name == "refcnt_08.dum" and key == "stage" and old
+                    and old["stage"] == "output" and old["stdout"] == ""
+                    and new["stage"] == "passed" and new["stdout"] == "01234"
+                    and old["exitCode"] == new["exitCode"] == 0
+                    and old["stderr"] == new["stderr"] == ""
+                    and old["sourceHash"] == new["sourceHash"] and old["target"] == new["target"]):
+                intentional[name] = "release ARC array elements"
+                continue
             # The invalid float return used to reach the external backend.
             # Require a normal compiler rejection at the original expression.
             if (name == "return_01.dum" and old and old["stage"] == "external"

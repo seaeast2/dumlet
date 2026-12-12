@@ -87,6 +87,7 @@ static void compile(dumlet::Sema& sema, const dumlet::CompileOptions& options, c
     optimize(module,passes);
     auto program = emitDvm(module,options.debug,options.linear,options.level,
                            passes.stats ? &allocations : nullptr, passes.stats ? &machine : nullptr);
+    if (sema.context_->arc_enabled()) program.insert(0, "!arc_v2\n");
     if (passes.stats) {
         save("machine",machine.str());
         save("allocated",allocations.str());

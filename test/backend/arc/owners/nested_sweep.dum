@@ -1,0 +1,34 @@
+import refcnt;
+void printf(string format, int n);
+
+class Leaf {
+    int n;
+    Leaf(int v) { n = v; }
+    ~Leaf() { printf("L%d", n); }
+}
+class Owner {
+    Leaf other;
+    ~Owner() {
+        printf("B%d", 1);
+        other = null;
+        clearmem();
+        printf("E%d", 1);
+    }
+}
+
+int main() {
+    Owner holder = new Owner();
+    holder.other = new Leaf(2);
+    holder = null;
+    clearmem();
+    clearmem();
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>B1L2E1<<< */

@@ -158,9 +158,21 @@ std::any dumlet::ClosureResolver::Visit(VarDecl* node)
 
 			if (!cur_fd_stack_.empty())
 			{
-				FunctionDecl* cur_fd = cur_fd_stack_.top();
-				AssignNode* sn = CreateBoxingClassAssignNode(boxing_ty, node);
-				cur_fd->PushFrontStmt(new ExprStmtNode(sn));
+				// A boxed local lives in the same scope as its source declaration.
+				// Allocate a fresh box on each entry into a loop body.
+				auto* init = CreateBoxingClassAssignNode(boxing_ty, node);
+				init->SetDoArc(sema_->context_->arc_enabled());
+				auto* parent = node->GetParentNode();
+				if (!sema_->context_->arc_enabled())
+					cur_fd_stack_.top()->PushFrontStmt(new ExprStmtNode(init));
+				else if (auto* loop = dynamic_cast<ForNode*>(parent))
+					loop->GetInitExprs().insert(loop->GetInitExprs().begin(), init);
+				else if (auto* group = dynamic_cast<CaseNode*>(parent))
+					group->GetStmts().insert(group->GetStmts().begin(), new ExprStmtNode(init));
+				else if (auto* block = dynamic_cast<BlockNode*>(parent))
+					block->PushFrontStmt(new ExprStmtNode(init));
+				else
+					cur_fd_stack_.top()->PushFrontStmt(new ExprStmtNode(init));
 			}
 		}
 	}
@@ -210,6 +222,31 @@ std::any dumlet::ClosureResolver::Visit(VarDecl* node)
 
 std::any dumlet::ClosureResolver::Visit(FunctionDecl* node)
 {
+	// Keep the original primitive calling convention. Existing references bind
+	// to a local box and the incoming parameter initializes its value.
+	if (auto* body = node->GetBody(); body && sema_->context_->arc_enabled())
+	{
+		for (auto& param : node->GetParams())
+		{
+			if (!param->IsCaptured() || !param->GetType()->IsPrimitiveTy())
+				continue;
+
+			auto* local = param;
+			param = static_cast<VarDecl*>(local->Clone());
+			param->SetParentNode(node);
+			param->SetName(local->GetName() + ".input");
+			local->SetParam(false);
+			body->AddVarDecl(local);
+
+			auto* lhs = new VariableNode(local->GetName());
+			lhs->SetVarDecl(local);
+			local->AddRefNode(lhs);
+			auto* rhs = new VariableNode(param->GetName());
+			rhs->SetVarDecl(param);
+			body->PushFrontStmt(new ExprStmtNode(new AssignNode(lhs, rhs)));
+		}
+	}
+
 	cur_fd_stack_.push(node);
 	Visitor::Visit(node);
 	cur_fd_stack_.pop();
@@ -307,6 +344,14 @@ void dumlet::ClosureResolver::ReplaceChild(ASTNode* parent, LHSNode* from, LHSNo
 		for (int i = 0; i < args.size(); i++)
 			if (args[i] == from)
 				args[i] = to;
+	}
+	break;
+
+	case EAstNodeKind::eReturnNode:
+	{
+		auto* ret = static_cast<ReturnNode*>(parent);
+		if (ret->GetExpr() == from)
+			ret->SetExpr(to);
 	}
 	break;
 

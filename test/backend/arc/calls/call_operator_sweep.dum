@@ -1,0 +1,33 @@
+import refcnt;
+void printf(string format, int n);
+
+class Cell {
+    int id;
+    Cell(int n) { id = n; }
+    ~Cell() { printf("D%d", id); }
+    Cell operator|(Cell rhs) {
+        clearmem();
+        printf("V%d", id);
+        return rhs;
+    }
+}
+
+Cell second() {
+    clearmem();
+    return new Cell(5);
+}
+
+int main() {
+    Cell kept = new Cell(4) | second();
+    clearmem();
+    printf("R%d", refcnt(kept));
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>V4D4R1D5<<< */

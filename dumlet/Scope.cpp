@@ -135,47 +135,26 @@ VarDecl* dumlet::Scope::FindVarDeclInRange(std::string name, Scope* range)
 	return nullptr;
 }
 
-std::vector<VarDecl*> dumlet::Scope::GetLocalVarDeclsInScope(EScopeKind kind)
+std::vector<VarDecl*> dumlet::Scope::GetExitingLocals(Exit exit) const
 {
-	bool has_fd = false;
-	std::vector<VarDecl*> local_vars;
-	Scope* cur_table = this;
-
-	// 먼저 부모에 FunctionDecl Scope 가 있는지 조사
-	while (cur_table != nullptr)
+	std::vector<VarDecl*> locals;
+	for (auto* scope = this; scope; scope = scope->parent_)
 	{
-		if (cur_table->kind_ == kind)
-		{
-			has_fd = true;
+		// A loop owns its initializer until the common exit, including on break.
+		// A return bypasses that exit and must release the initializer itself.
+		auto kind = scope->kind_;
+		if ((exit == Exit::Continue || exit == Exit::Break) && kind == EScopeKind::eLoopScope)
 			break;
-		}
-		cur_table = cur_table->parent_;
-	}
 
-	if (!has_fd)
-		return std::vector<VarDecl*>();
+		for (auto& entry : scope->vars_)
+			locals.push_back(entry.second);
 
-	// FunctionDecl Scope 가 있으면, 현재 위치부터 FunctionDecl 위치까지에 있는 지역 변수 수집
-	cur_table = this;
-	while (cur_table != nullptr)
-	{
-		if (cur_table->kind_ == kind)
-		{
-			for (auto itr = cur_table->vars_.begin(); itr != cur_table->vars_.end(); ++itr)
-				local_vars.push_back(itr->second);
+		if (exit == Exit::Fallthrough || kind == EScopeKind::eFunctionScope ||
+			(exit == Exit::Break && kind == EScopeKind::eCaseScope))
 			break;
-		}
-
-		for (auto itr = cur_table->vars_.begin(); itr != cur_table->vars_.end(); ++itr)
-			local_vars.push_back(itr->second);
-
-		cur_table = cur_table->parent_;
 	}
-
-	return local_vars;
+	return locals;
 }
-
-
 
 dumlet::Scope::var_itr dumlet::Scope::VarBegin() 
 { 

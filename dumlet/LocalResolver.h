@@ -23,6 +23,8 @@ namespace dumlet
 		std::stack<FunctionDecl*> cur_fd_stack_;
 		std::stack<ClassDecl*> closure_cd_stack_;
 		bool has_error_;
+		// Captures can be discovered after a branch that exits the variable's scope.
+		std::vector<std::pair<VarDecl*, std::vector<StmtNode*>*>> pending_box_exits_;
 
 	public:
 		using Visitor::Visit;
@@ -160,6 +162,7 @@ namespace dumlet
 
 		// 클로저에서 변수 포획
 		void CaptureVariable(VariableNode* node);
+		VarDecl* CaptureReceiver(Type* type);
 		// 클로저에서 멤버 함수 호출을 위해 클래스 캡쳐. cty : 캡쳐할 class 의 타입
 		void CaptureClassForFunc(ClassType* cty, VariableNode* func_name);
 
@@ -180,8 +183,9 @@ namespace dumlet
 
 		// incref() 호출 생성
 		FuncCallNode* CreateIncRefCall(ExprNode* expr);
-		// dedref() 호출 생성
-		FuncCallNode* CreateDecRefCall(ExprNode* expr);
+
+		void AppendCleanup(std::vector<StmtNode*>& actions, const std::vector<VarDecl*>& locals);
+		void AppendFunctionCleanup(std::vector<StmtNode*>& actions);
 		// clearmem() 호출 생성
 		FuncCallNode* CreateClearMemCall();
 	};

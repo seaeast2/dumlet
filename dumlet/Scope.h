@@ -70,8 +70,9 @@ namespace dumlet
 		VarDecl* FindVarDecl(std::string name);
 		// 현재 scope < limit scope 까지 검색
 		VarDecl* FindVarDeclInRange(std::string name, Scope* range);
-		// 현재 위치부터 처음 일치하는 스코프 범위에 검색되는 모든 지역 변수 선언 얻기
-		std::vector<VarDecl*> GetLocalVarDeclsInScope(EScopeKind kind);
+
+		enum class Exit { Fallthrough, Break, Continue, Return };
+		std::vector<VarDecl*> GetExitingLocals(Exit exit) const;
 
 
 		var_itr VarBegin();

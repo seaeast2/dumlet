@@ -289,6 +289,7 @@ struct dvm_mem {
 
 	dvm_reg_u*	registers; // 물리 레지스터
 	dvm_reg_u	nullreg;
+	struct dvm_arc_state* arc_state;
 };
 
 /* 함수 정보 */
@@ -355,6 +356,19 @@ void	dvm_mem_set_fheap(int heap_kind, uint8_t* heap_start);
 int		dvm_mem_get_fheap_size(int heap_kind);
 int		dvm_mem_vmalloc(dvm_ctx* vm, int data_size, int vt_num);/* data_size: 할당 크기, vt_num : vtable 의 개수 */
 void	dvm_mem_vmfree(dvm_ctx* vm, int offset);
+
+/* ARC references use the canonical object header, including interface views. */
+uint32_t dvm_arc_header(dvm_mem* mem, int offset);
+void	dvm_arc_setref(dvm_mem* mem, int offset);
+void	dvm_arc_incref(dvm_mem* mem, int offset);
+void	dvm_arc_decref(dvm_mem* mem, int offset);
+void	dvm_arc_pin(dvm_mem* mem, int offset);
+void	dvm_arc_unpin(dvm_mem* mem, int offset);
+int		dvm_arc_delete(dvm_mem* mem, int offset);
+void	dvm_arc_array(dvm_mem* mem, int offset, int slots);
+void	dvm_arc_reg_deadmem(dvm_mem* mem);
+int		dvm_arc_deadmem(dvm_mem* mem);
+
 
 /* tvm_preprocessor.c */
 int		dvm_preprocess(char** src, int* src_len, struct dvm_htab_ctx* defines);

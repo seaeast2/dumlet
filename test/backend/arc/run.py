@@ -15,6 +15,33 @@ from test_core import get_dl_option, get_dvm_option, split_options
 GROUPS = ("basics", "flow", "owners", "calls")
 
 
+def verify_reports(out, build, modes, sources):
+    """Require a complete, successful probe run, including on-disk evidence."""
+    matrix = json.loads((out / "matrix.json").read_bytes())[build.name]
+    expected = {source.relative_to(HERE).as_posix() for source in sources}
+    for mode in modes:
+        folder = out / build.name / mode
+        results = json.loads((folder / "summary.json").read_bytes())
+        if (not expected or set(results) != expected
+                or matrix[mode] != dict(count=len(expected), failed={})):
+            raise ValueError(f"incomplete or failed ARC run: {folder}")
+        for name, row in results.items():
+            case = folder / Path(name).with_suffix("")
+            record = json.loads((case / "result.json").read_bytes())
+            report = json.loads((case / "heap.json").read_bytes())
+            stats = report["counters"]
+            if (row["errors"] or record["stage"] != "passed" or not stats
+                    or stats != row["heap"] or stats["alloc"] <= 0
+                    or stats["alloc"] != stats["free"] or stats["invalid"] or stats["live"]
+                    or not 0 < stats["peak"] <= stats["alloc"]
+                    or report["process"]["error"] or report["process"]["exitCode"]
+                    or record["expected"] != record["execute"]["stdout"]
+                    or report["process"]["stdout"] != record["expected"]):
+                raise ValueError(f"invalid ARC result: {case}")
+            if name == "basics/heap_reuse.dum" and (stats["alloc"], stats["peak"]) != (1024, 1):
+                raise ValueError(f"heap reuse regression: {case}")
+
+
 def audit(exe, folder, result):
     """Replay only successful compilations and keep the normal VM result separate."""
     proc = run(folder, "heap", [exe, "-r", folder / "out.vm"])
@@ -115,6 +142,8 @@ def main():
                       len(failures), "failed", flush=True)
                 for name, errors in failures.items():
                     print(" ", name, ", ".join(errors), flush=True)
+            if args.probe and not failed:
+                verify_reports(out, build, args.modes, sources)
     return int(failed)
 
 

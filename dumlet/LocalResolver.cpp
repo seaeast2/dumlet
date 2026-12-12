@@ -143,6 +143,13 @@ bool dumlet::LocalResolver::Resolve()
 			ss_->Pop();
 	}
 
+	// ClosureResolver boxes captured primitives after local resolution. Give the
+	// synthetic object a release on every exit, including earlier branches.
+	for (auto& [var, actions] : pending_box_exits_)
+	{
+		if (var->IsCaptured())
+			actions->insert(actions->begin(), new ExprStmtNode(CreateAssignNull(var, false)));
+	}
 	return !has_error_;
 }
 
@@ -185,8 +192,8 @@ std::any dumlet::LocalResolver::Visit(VarDecl* node)
 
 std::any dumlet::LocalResolver::Visit(FunctionDecl* node)
 {
-	// Inherited operators share their definition with the base class.
-	if (IsOperatorName(node->GetName()) && node->GetScope())
+	// Inherited methods share the same body, including generated ARC actions.
+	if (node->GetScope())
 		return {};
 	cur_fd_stack_.push(node);
 	Scope* local_scope = new Scope(Scope::EScopeKind::eFunctionScope);
@@ -201,75 +208,21 @@ std::any dumlet::LocalResolver::Visit(FunctionDecl* node)
 	}
 
 	BlockNode* body = node->GetBody();
-	int clearmem_idx = 0; // clearmem 이 들어 있는 인덱스 저장
-	if (sema_->context_->arc_enabled())
+	if (body && sema_->context_->arc_enabled())
 	{
-		// 함수의 파라미터중 클래스 타입인 것들에 대해서 incref() 호출코드 삽입
-		if (body)
+		// A value parameter owns its slot. The receiver is borrowed from the caller.
+		for (auto param : params)
 		{
-			for (auto param : params)
+			if (param->GetType()->IsObjectTy() && param->GetName() != "this")
 			{
-				if (param->GetType()->IsObjectTy() &&
-					param->GetName() != "this")
-				{
-					// 파라미터에 대해 incref() 삽입
-					VariableNode* inc_vn = new VariableNode(param->GetName());
-					inc_vn->SetVarDecl(param);
-					FuncCallNode* call_incref = CreateIncRefCall(inc_vn);
-					body->PushFrontStmt(new ExprStmtNode(call_incref));
-
-					// 파라미터에 대해 incref() 삽입
-					if (!body->IsLastReturnNode())
-					{   // return 으로 끝나지 않는 함수 본체에 직접 decref() 삽입.
-						// return 으로 끝나는 함수 본체는 ReturnNode 에서 처리된다.
-						VariableNode* dec_vn = new VariableNode(param->GetName());
-						dec_vn->SetVarDecl(param);
-						FuncCallNode* call_decref = CreateDecRefCall(dec_vn);
-						body->AddStmt(new ExprStmtNode(call_decref));
-					}
-				}
-			}
-		}
-
-		// main 함수 마지막에 clearmem() 삽입
-		if (body)
-		{
-			if (node->GetName() == "main")
-			{
-				FuncCallNode* call_clearmem = CreateClearMemCall();
-				if (body->IsLastReturnNode())
-				{ // return 으로 끝날 때는 return 에 finalize action 으로 추가
-					ReturnNode* rn = static_cast<ReturnNode*>(body->GetStmts().back());
-					rn->AddFinalizeAction(new ExprStmtNode(call_clearmem));
-					clearmem_idx = rn->GetFinalizeActions().size() - 1;
-				}
-				else
-					body->AddFinalizeAction(new ExprStmtNode(call_clearmem));
+				auto* var = new VariableNode(param->GetName());
+				var->SetVarDecl(param);
+				body->PushFrontStmt(new ExprStmtNode(CreateIncRefCall(var)));
 			}
 		}
 	}
-
 	if (body)
 		Visit(body);
-
-	if (sema_->context_->arc_enabled())
-	{
-		if (body)
-		{
-			if (node->GetName() == "main")
-			{
-				if (body->IsLastReturnNode())
-				{
-					// clearmem()을 가장 마지막 명령으로 옮김
-					ReturnNode* rn = static_cast<ReturnNode*>(body->GetStmts().back());
-					std::vector<StmtNode*>& fas = rn->GetFinalizeActions();
-					StmtNode* clrmem_stmt = fas[clearmem_idx];
-					fas[clearmem_idx] = nullptr;
-					rn->AddFinalizeAction(clrmem_stmt);
-				}
-			}
-		}
-	}
 
 	node->SetScope(local_scope); // 다 쓴 Scope는 FunctionDecl 에 저장
 	ss_->Pop();
@@ -321,52 +274,22 @@ std::any dumlet::LocalResolver::Visit(ClassDecl* node)
 	}
 	node->SetScope(local_scope);
 
-	// 모든 소멸자에 클래스 멤버 변수에 대한 참조 삭제 코드 삽입
-	if (sema_->context_->arc_enabled())
-	{
-		for (auto m : methods)
-		{
-			if (m && m->IsDtor())
-			{
-				BlockNode* fd_body = m->GetBody();
-				if (fd_body)
-				{
-					if (fd_body->IsLastReturnNode())
-					{
-						ReturnNode* rn = static_cast<ReturnNode*>(fd_body->GetStmts().back());
-						
-						for (auto field : fields)
-						{
-							if (field->GetType()->IsObjectTy())
-								rn->AddFinalizeAction(new ExprStmtNode(CreateAssignNull(field, true)));
-						}
-					}
-					else
-					{
-						for (auto field : fields)
-						{
-							if (field->GetType()->IsObjectTy())
-								fd_body->AddStmt(new ExprStmtNode(CreateAssignNull(field, true)));
-						}
-					}
-				}
-			}
-		}
-	}
-
-
-	// AST node 순회
 	for (auto f : fields)
 	{
 		if (f)
 			Visit(f);
 	}
+
+	// The closure body discovers its captures. Resolve the destructor last so
+	// its cleanup sees the complete field list, including a captured receiver.
 	for (auto m : methods)
 	{
-		if (m)
+		if (m && !m->IsDtor())
 			Visit(m);
 	}
-	
+	if (auto* dtor = node->GetDtor())
+		Visit(dtor);
+
 	ss_->Pop();
 
 
@@ -381,14 +304,10 @@ std::any dumlet::LocalResolver::Visit(ExprNode* node)
 std::any dumlet::LocalResolver::Visit(TypeNode* node)
 {
 	// ArrayType 일 경우 length_expr_ 순회.
-	if (node->GetType()->IsArrayTy())
+	for (auto* dim = dynamic_cast<ArrayType*>(node->GetType()); dim;
+		 dim = dynamic_cast<ArrayType*>(dim->GetBaseTy()))
 	{
-		ArrayType* aty = static_cast<ArrayType*>(node->GetType());
-		if (aty->GetLengthExpr()) 
-		{
-			// TODO : 여기에 LengthExpr 표현식의 결과 타입이 float 이면 오류내기 => TypeResolver 에서 할수 있으면 거기서 하자
-			Visit(aty->GetLengthExpr());
-		}
+		if (auto* length = dim->GetLengthExpr()) Visit(length);
 	}
 
 	return std::any();
@@ -1104,6 +1023,44 @@ std::any dumlet::LocalResolver::Visit(ClosureNode* node)
 	return std::any();
 }
 
+void dumlet::LocalResolver::AppendCleanup(std::vector<StmtNode*>& actions, const std::vector<VarDecl*>& locals)
+{
+	for (auto var : locals)
+	{
+		if (sema_->context_->arc_enabled() && var->GetType()->IsPrimitiveTy())
+			pending_box_exits_.emplace_back(var, &actions);
+		if (!var->GetType()->IsObjectTy() || var->GetName() == "this")
+			continue;
+
+		// A loop reuses its local slots. Clearing through an ordinary ARC assignment
+		// releases the old value once and leaves a null slot for the next iteration.
+		if (sema_->context_->arc_enabled())
+			actions.push_back(new ExprStmtNode(CreateAssignNull(var, false)));
+		else if (var->IsLocal())
+			actions.push_back(CreateIfNotNullThenDelete(var));
+	}
+}
+
+void dumlet::LocalResolver::AppendFunctionCleanup(std::vector<StmtNode*>& actions)
+{
+	auto* fd = cur_fd_stack_.top();
+	AppendCleanup(actions, ss_->Top()->GetExitingLocals(Scope::Exit::Return));
+	if (!sema_->context_->arc_enabled())
+		return;
+
+	if (fd->IsDtor())
+	{
+		// The base destructor releases its own fields.
+		for (auto* field : fd->GetMotherClass()->GetOwnFields())
+		{
+			if (field->GetType()->IsObjectTy() || (field->IsCaptured() && field->GetType()->IsPrimitiveTy()))
+				actions.push_back(new ExprStmtNode(CreateAssignNull(field, true)));
+		}
+	}
+	if (!fd->GetMotherClass() && fd->GetName() == "main")
+		actions.push_back(new ExprStmtNode(CreateClearMemCall()));
+}
+
 std::any dumlet::LocalResolver::Visit(BlockNode* node)
 {
 	Scope* local_scope = new Scope(Scope::EScopeKind::eBlockScope);
@@ -1117,42 +1074,6 @@ std::any dumlet::LocalResolver::Visit(BlockNode* node)
 			local_scope->AddVarDecl(var);
 	}
 
-	// 블록 스코프에 있는 변수에 대해 ARC 혹은 local 키워드 처리
-	auto local_vars = local_scope->GetLocalVarDeclsInScope(Scope::EScopeKind::eBlockScope);
-	for (auto local_var : local_vars)
-	{
-		if (sema_->context_->arc_enabled())
-		{
-			// ARC 옵션일 때, 모든 클래스 타입 변수에 대해 decref() 를 호출한다.
-			if (!node->IsLastReturnNode())
-			{ // 마지막이 return 이 아닐때만 처리한다. return 일 때는 return 문에서 따로 처리하기 때문.
-				if (local_var->GetType()->IsObjectTy() && 
-					local_var->GetName() != "this")
-				{
-					VariableNode* vn = new VariableNode(local_var->GetName());
-					vn->SetVarDecl(local_var);
-					FuncCallNode* call_decref = CreateDecRefCall(vn);
-					node->AddFinalizeAction(new ExprStmtNode(call_decref));
-				}
-			}
-		}
-		else
-		{
-			// ARC 옵션이 아닐 때
-			// local 키워드가 표시된 변수는 블록의 마지막에 자동으로 delete 를 수행한다.
-			if (local_var->IsLocal() && !node->IsLastReturnNode())
-			{ // return 문으로 끝나는 block 에는 삽입하지 않음
-				if (local_var->GetType()->IsObjectTy())
-				{
-					IfNode* f_action = CreateIfNotNullThenDelete(local_var);
-					node->AddFinalizeAction(f_action);
-				}
-			}
-		}
-	}
-
-	//Visitor::Visit(node); 순회
-	//auto& vars = node->GetVarDecls();
 	for (auto var : vars)
 	{
 		try
@@ -1183,6 +1104,14 @@ std::any dumlet::LocalResolver::Visit(BlockNode* node)
 	}
 
 	// 종료 액션
+	if (!node->IsLastReturnNode())
+	{
+		if (node == cur_fd_stack_.top()->GetBody())
+			AppendFunctionCleanup(node->GetFinalizeActions());
+		else
+			AppendCleanup(node->GetFinalizeActions(), local_scope->GetExitingLocals(Scope::Exit::Fallthrough));
+	}
+
 	auto& f_actions = node->GetFinalizeActions();
 	for (auto f_action : f_actions)
 	{
@@ -1215,6 +1144,7 @@ std::any dumlet::LocalResolver::Visit(CaseNode* node)
 		if (var)
 			local_scope->AddVarDecl(var);
 
+	AppendCleanup(node->GetFinalizeActions(), local_scope->GetExitingLocals(Scope::Exit::Fallthrough));
 	Visitor::Visit(node);
 
 	node->SetScope(local_scope);
@@ -1224,66 +1154,14 @@ std::any dumlet::LocalResolver::Visit(CaseNode* node)
 
 std::any dumlet::LocalResolver::Visit(BreakNode* node)
 {
-	// 둘러쌓인 for, while 안에 정의된 local 변수 등록
-	Scope* cur_scope = ss_->Top();
-	std::vector<VarDecl*> local_vars = cur_scope->GetLocalVarDeclsInScope(Scope::EScopeKind::eLoopScope);
-	for (auto local_var : local_vars)
-	{
-		if (sema_->context_->arc_enabled())
-		{
-			// ARC 옵션이 있을 때는 return 전에 모든 지역변수에 대해 decref() 삽입
-			if (local_var->GetType()->IsObjectTy() && 
-				local_var->GetName() != "this")
-			{
-				VariableNode* vn = new VariableNode(local_var->GetName());
-				vn->SetVarDecl(local_var);
-				FuncCallNode* call_decref = CreateDecRefCall(vn);
-				node->AddFinalizeAction(new ExprStmtNode(call_decref));
-			}
-		}
-		else
-		{
-			if (local_var->GetType()->IsObjectTy() && local_var->IsLocal())
-			{
-				IfNode* f_action = CreateIfNotNullThenDelete(local_var);
-				node->AddFinalizeAction(f_action);
-			}
-		}
-	}
-
+	AppendCleanup(node->GetFinalizeActions(), ss_->Top()->GetExitingLocals(Scope::Exit::Break));
 	Visitor::Visit(node);
 	return std::any();
 }
 
 std::any dumlet::LocalResolver::Visit(ContinueNode* node)
 {
-	// 둘러쌓인 for, while 안에 정의된 local 변수 등록
-	Scope* cur_scope = ss_->Top();
-	std::vector<VarDecl*> local_vars = cur_scope->GetLocalVarDeclsInScope(Scope::EScopeKind::eLoopScope);
-	for (auto local_var : local_vars)
-	{
-		if (sema_->context_->arc_enabled())
-		{
-			// ARC 옵션이 있을 때는 return 전에 모든 지역변수에 대해 decref() 삽입
-			if (local_var->GetType()->IsObjectTy() && 
-				local_var->GetName() != "this")
-			{
-				VariableNode* vn = new VariableNode(local_var->GetName());
-				vn->SetVarDecl(local_var);
-				FuncCallNode* call_decref = CreateDecRefCall(vn);
-				node->AddFinalizeAction(new ExprStmtNode(call_decref));
-			}
-		}
-		else
-		{
-			if (local_var->GetType()->IsObjectTy() && local_var->IsLocal())
-			{
-				IfNode* f_action = CreateIfNotNullThenDelete(local_var);
-				node->AddFinalizeAction(f_action);
-			}
-		}
-	}
-
+	AppendCleanup(node->GetFinalizeActions(), ss_->Top()->GetExitingLocals(Scope::Exit::Continue));
 	Visitor::Visit(node);
 	return std::any();
 }
@@ -1316,6 +1194,10 @@ std::any dumlet::LocalResolver::Visit(ForNode* node)
 	if (node->GetBody())
 		Visit(node->GetBody());
 
+	AppendCleanup(node->GetFinalizeActions(), local_scope->GetExitingLocals(Scope::Exit::Fallthrough));
+	for (auto action : node->GetFinalizeActions())
+		Visit(action);
+
 	node->SetScope(local_scope);
 	ss_->Pop();
 	return std::any();
@@ -1323,33 +1205,7 @@ std::any dumlet::LocalResolver::Visit(ForNode* node)
 
 std::any dumlet::LocalResolver::Visit(ReturnNode* node)
 {
-	// 현재 스코프에서 함수까지에 정의된 local 변수 등록
-	Scope* cur_scope = ss_->Top();
-	std::vector<VarDecl*> local_vars = cur_scope->GetLocalVarDeclsInScope(Scope::EScopeKind::eFunctionScope);
-	for (auto local_var : local_vars)
-	{
-		if (sema_->context_->arc_enabled())
-		{
-			// ARC 옵션이 있을 때는 return 전에 모든 지역변수에 대해 decref() 삽입
-			if (local_var->GetType()->IsObjectTy() &&
-				local_var->GetName() != "this")
-			{
-				VariableNode* vn = new VariableNode(local_var->GetName());
-				vn->SetVarDecl(local_var);
-				FuncCallNode* call_decref = CreateDecRefCall(vn);
-				node->AddFinalizeAction(new ExprStmtNode(call_decref));
-			}
-		}
-		else
-		{
-			// local 키워드가 있는 변수들은 삭제
-			if (local_var->GetType()->IsObjectTy() && local_var->IsLocal())
-			{
-				IfNode* f_action = CreateIfNotNullThenDelete(local_var);
-				node->AddFinalizeAction(f_action);
-			}
-		}
-	}
+	AppendFunctionCleanup(node->GetFinalizeActions());
 	Visitor::Visit(node);
 	return std::any();
 }
@@ -2083,6 +1939,9 @@ FunctionDecl* dumlet::LocalResolver::CreateClosureCtorImpl(ClassDecl* mother_cd,
 		rhs->SetVarDecl(cur_param);
 
 		AssignNode* an = new AssignNode(lhs, rhs);
+		// Primitive captures become box pointers before lowering.
+		if (sema_->context_->arc_enabled() && param_vd->GetType()->IsPrimitiveTy())
+			an->SetDoArc(true);
 		body->AddStmt(new ExprStmtNode(an));
 	}
 	closure_ctor->SetBody(body);
@@ -2126,11 +1985,7 @@ void dumlet::LocalResolver::CaptureVariable(VariableNode* node)
 						// 현재 변수가 어떤 클래스의 멤버 변수일 때, 해당클래스의 멤버 함수 내에서 사용되는 멤버 변수이다.
 						// 이 때는 부모 클래스 전체를 캡쳐한다.
 						ClassDecl* mcd = outside_closure_scope_vd->GetMotherClass();
-						VarDecl* captured_vd = new VarDecl(new TypeNode(mcd->GetType()), "this_", nullptr);
-						captured_vd->SetIsCaptured(true);
-						captured_vd->SetIsCapturedClass(true); // 클래스 전체를 포획할 것을 표시
-						cur_closure->AddField(captured_vd);
-						cur_closure->GetScope()->AddVarDecl(captured_vd);
+						CaptureReceiver(mcd->GetType());
 						node->SetThis(true);
 						node->SetIsCapturedClass(true); // 클래스 멤버변수로 펼칠것을 표시
 					}
@@ -2162,19 +2017,27 @@ void dumlet::LocalResolver::CaptureVariable(VariableNode* node)
 	}
 }
 
+VarDecl* dumlet::LocalResolver::CaptureReceiver(Type* type)
+{
+	auto* closure = closure_cd_stack_.top();
+	if (auto* receiver = closure->GetField("this_"))
+		return receiver;
+
+	auto* receiver = new VarDecl(new TypeNode(type), "this_", nullptr);
+	receiver->SetIsCaptured(true);
+	receiver->SetIsCapturedClass(true);
+	closure->AddField(receiver);
+	closure->GetScope()->AddVarDecl(receiver);
+	return receiver;
+}
+
 void dumlet::LocalResolver::CaptureClassForFunc(ClassType* cty, VariableNode* func_name)
 {
 	if (!closure_cd_stack_.empty())
 	{
-		ClassDecl* cur_closure = closure_cd_stack_.top();
-		VarDecl* captured_vd = new VarDecl(new TypeNode(cty), "this_", nullptr);
-		captured_vd->SetIsCaptured(true);
-		captured_vd->SetIsCapturedClass(true); // 클래스 전체를 포획할 것을 표시
 		func_name->SetThis(true);
 		func_name->SetIsCapturedClass(true);
-		captured_vd->AddRefNode(func_name);
-		cur_closure->AddField(captured_vd);
-		cur_closure->GetScope()->AddVarDecl(captured_vd);
+		CaptureReceiver(cty)->AddRefNode(func_name);
 	}
 }
 
@@ -2208,7 +2071,9 @@ AssignNode* dumlet::LocalResolver::CreateAssignNull(VarDecl* vd, bool is_this)
 	VariableNode* var = new VariableNode(vd->GetName());
 	var->SetVarDecl(vd);
 	var->SetThis(is_this);
-	return CreateAssignNull(var);
+	auto* release = CreateAssignNull(var);
+	release->SetDoArc(true);
+	return release;
 }
 
 FuncCallNode* dumlet::LocalResolver::CreateIncRefCall(ExprNode* expr)
@@ -2216,14 +2081,6 @@ FuncCallNode* dumlet::LocalResolver::CreateIncRefCall(ExprNode* expr)
 	ExprListNode* eln = new ExprListNode(ExprListNode::EExprListNodeKind::eArguments);
 	eln->AddExpr(expr);
 	FuncCallNode* fc = new FuncCallNode(new VariableNode("incref"), eln);
-	return fc;
-}
-
-FuncCallNode* dumlet::LocalResolver::CreateDecRefCall(ExprNode* expr)
-{
-	ExprListNode* eln = new ExprListNode(ExprListNode::EExprListNodeKind::eArguments);
-	eln->AddExpr(expr);
-	FuncCallNode* fc = new FuncCallNode(new VariableNode("decref"), eln);
 	return fc;
 }
 

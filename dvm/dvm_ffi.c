@@ -16,22 +16,12 @@ typedef float	(*float_func_int_int)(int, int);// float func(int, int)
 typedef void	(*void_func_int_int_float)(int, int, float); // void func(int, int, float)
 
 dvm_ctx* g_vm;
-cqueue* g_deadmems; // ref count 가 0 된 죽은 메모리 목록
-darray* g_tmpmems; // 이름없는 메모리 할당을 처리하기 위한 중간 객체
-
 static void gprintf(dvm_ctx* vm, const char* fmt);
 // VM 주소 위치 에서 머신 string 주소 반환
 static char* get_string(int addr)
 {
 	return (char*)g_vm->mem->mem_space + addr;
 }
-
-// VM 주소 => 머신 주소로 반환
-static unsigned int* get_native_addr(int addr)
-{
-	return (unsigned int*)((unsigned char*)g_vm->mem->mem_space + addr);
-}
-
 
 // ffi 변환 함수들 =======================================
 /*
@@ -48,190 +38,72 @@ static void cv_printf()
 
 static void cv_vmalloc()
 {
-	// vmalloc
 	REG(EAX) = dvm_mem_vmalloc(g_vm, REG(EDI), REG(ESI));
-	// 생성된 메모리의 주소를 임시 메모리 목록에 등록
-	if(g_vm->mem->arc)
-		darray_push_back(g_tmpmems, REG(EAX));
 }
 
 static void cv_vmfree()
 {
-	// vmfree
 	dvm_mem_vmfree(g_vm, REG(EDI));
 }
 
 static void cv_setref()
-{ // refcnt 를 0으로 초기화
-	/*
-	* void setref(object o)
-	* 모든 객체의 -4 에 type 정보, refcnt 정보 저장
-	31  16bit     16bit 0
-	+----------+--------+ <== -4
-	| refcnt   | vtnum  |
-	+----------+--------+ <== 0 : 여기 위치
-	|      obj top      |
-	|         ...       |
-	*/
-	if (!REG(EDI))
-		return;
-
-	uint32_t* obj_top = get_native_addr(REG(EDI));
-	*(obj_top - 1) = *(obj_top - 1) & 0x0000ffff; // 상위 16bit 는 refcnt
+{
+	dvm_arc_setref(g_vm->mem, REG(EDI));
 }
 
 static void cv_refcnt()
 {
-	/*
-	* int refcnt(object o)
-	* 모든 객체의 -4 에 type 정보, refcnt 정보 저장
-	31  16bit     16bit 0      
-	+----------+--------+ <== -4
-	| refcnt   | vtnum  |
-	+----------+--------+ <== 0 : 여기 위치
-	|      obj top      |
-	|         ...       |
-	*/
-	if (!REG(EDI))
-	{
-		REG(EAX) = -1;
-		return;
-	}
-
-	// refence count 를 반환
-	uint32_t* obj_top = get_native_addr(REG(EDI));
-	uint32_t ref_cnt = *(obj_top - 1) >> 16; // 상위 16bit 는 refcnt
-	REG(EAX) = ref_cnt;
+	REG(EAX) = REG(EDI) ? (int)(dvm_arc_header(g_vm->mem, REG(EDI)) >> 16) : -1;
 }
 
 static void cv_incref()
 {
-	/*
-	* void incref(object o)
-	* 모든 객체의 -4 에 type 정보, refcnt 정보 저장
-	31  16bit     16bit 0
-	+----------+--------+ <== -4
-	| refcnt   | vtnum  |
-	+----------+--------+ <== 0 : 여기 위치
-	|      obj top      |
-	|         ...       |
-	*/
-	if (!REG(EDI))
-		return;
-
-	// refence count 를 반환
-	uint32_t* obj_top = get_native_addr(REG(EDI));
-	uint32_t ref_cnt = *(obj_top - 1) >> 16; // 상위 16bit 는 refcnt
-	if (!ref_cnt) { 
-		// ref_cnt 가 0인경우 눈먼 메모리 임시 목록에서 제거
-		darray_remove(g_tmpmems, REG(EDI));
-		// Bug #3197 함수 리턴문에서 자동 삽입 decref() 에 의해 deadmem 에 등록되는 객체로 인한 오류
-		// 혹시 앞의 함수 호출에서 decref() 에 의해 g_deadmems 에 등록되었으면 취소함
-		if (g_deadmems->items[g_deadmems->rear] == REG(EDI)) {
-			g_deadmems->items[g_deadmems->rear] = 0;
-			if (g_deadmems->front == g_deadmems->rear)
-				g_deadmems->front = g_deadmems->rear = -1;
-			else
-				g_deadmems->rear--;
-		}
-	}
-	ref_cnt++;
-	*(obj_top - 1) = ref_cnt << 16 | (*(obj_top - 1) & 0x0000ffff);
+	dvm_arc_incref(g_vm->mem, REG(EDI));
 }
 
 static void cv_decref()
 {
-	/*
-	* void decref(object o)
-	* 모든 객체의 -4 에 type 정보, refcnt 정보 저장
-	31  16bit     16bit 0
-	+----------+--------+ <== -4
-	| refcnt   | vtnum  |
-	+----------+--------+ <== 0 : 여기 위치
-	|      obj top      |
-	|         ...       |
-	*/
-	if (!REG(EDI))
-		return;
-
-	// refence count 를 반환
-	uint32_t* obj_top = get_native_addr(REG(EDI));
-	uint32_t ref_cnt = *(obj_top - 1) >> 16; // 상위 16bit 는 refcnt
-	ref_cnt--;
-	*(obj_top - 1) = ref_cnt << 16 | (*(obj_top - 1) & 0x0000ffff);
-	
-	// ref count 가 0 이 되면 죽은 메모리 목록에 등록
-	if (ref_cnt == 0)
-		cque_enqueue(g_deadmems, REG(EDI));
+	dvm_arc_decref(g_vm->mem, REG(EDI));
 }
 
 static void cv_deadmem()
 {
-	/*
-	* object nullref() : 
-	*/
-	int deadmem = cque_dequeue(g_deadmems);
-	if (deadmem < 0)
-	{ 
-		REG(EAX) = 0;
-		return;
-	}
-	REG(EAX) = deadmem;
+	REG(EAX) = dvm_arc_deadmem(g_vm->mem);
 }
 
 static void cv_vtnum()
 {
-	/*
-	* void decref(object o)
-	* 모든 객체의 -4 에 type 정보, refcnt 정보 저장
-	31  16bit     16bit 0
-	+----------+--------+ <== -4
-	| refcnt   | vtnum  |
-	+----------+--------+ <== 0 : 여기 위치
-	|      obj top      |
-	|         ...       |
-	*/
-
-	if (!REG(EDI)) 
-	{
-		REG(EAX) = -1;
-		return;
-	}
-
-	uint32_t* obj_top = get_native_addr(REG(EDI));
-	uint32_t vtnum = *(obj_top - 1) & 0xffff; // 하위 16bit 는 vtnum
-	REG(EAX) = vtnum;
+	REG(EAX) = REG(EDI) ? (int)(dvm_arc_header(g_vm->mem, REG(EDI)) & UINT16_MAX) : -1;
 }
 
-// 이름 없는 눈먼 메모리를 삭제 목록에 등록
-/*
-void foo() {
-	new AA(); // 이름 없는 객체 생성시 g_tmpmems 에 등록 한다.
-}
-*/
 static void cv_reg_deadmem()
 {
-	if (!g_tmpmems->size)
-		return;
-
-	// 눈먼 메모리들을 삭제 큐에 등록
-	for (int i = 0; i < g_tmpmems->size; i++)
-		cque_enqueue(g_deadmems, g_tmpmems->items[i]);
-	g_tmpmems->size = 0;
+	dvm_arc_reg_deadmem(g_vm->mem);
 }
 
-// ffi 변환 함수들 끝 =======================================
+static void cv_arc_pin()
+{
+	dvm_arc_pin(g_vm->mem, REG(EDI));
+}
+
+static void cv_arc_unpin()
+{
+	dvm_arc_unpin(g_vm->mem, REG(EDI));
+}
+
+static void cv_arc_array()
+{
+	dvm_arc_array(g_vm->mem, REG(EDI), REG(ESI));
+}
+
+static void cv_arc_delete()
+{
+	REG(EAX) = dvm_arc_delete(g_vm->mem, REG(EDI));
+}
 
 void init_internal_ffi(dvm_ctx* vm)
 {
 	g_vm = vm;
-
-	// 죽은 메모리 목록 초기화
-	g_deadmems = (cqueue*)malloc(sizeof(cqueue));
-	cque_init(g_deadmems);
-	// 임시 메모리 목록 초기화
-	g_tmpmems = (darray*)malloc(sizeof(darray));
-	darray_init(g_tmpmems);
 
 	dvm_ext_func_map[0] = "printf"; // 0
 	ffi_converter_ptrs[0] = cv_printf;
@@ -262,6 +134,18 @@ void init_internal_ffi(dvm_ctx* vm)
 	
 	dvm_ext_func_map[9] = "reg_deadmem"; // 9
 	ffi_converter_ptrs[9] = cv_reg_deadmem;
+
+	dvm_ext_func_map[10] = "arc_pin";
+	ffi_converter_ptrs[10] = cv_arc_pin;
+
+	dvm_ext_func_map[11] = "arc_unpin";
+	ffi_converter_ptrs[11] = cv_arc_unpin;
+
+	dvm_ext_func_map[12] = "arc_array";
+	ffi_converter_ptrs[12] = cv_arc_array;
+
+	dvm_ext_func_map[13] = "arc_delete";
+	ffi_converter_ptrs[13] = cv_arc_delete;
 }
 
 void call_external_func(dvm_ctx* vm, int idx)
