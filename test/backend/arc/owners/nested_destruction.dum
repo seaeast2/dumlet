@@ -1,0 +1,29 @@
+import refcnt;
+void printf(string format, int n);
+
+class Link {
+    int id;
+    Link next;
+    Link(int n) { id = n; }
+    ~Link() { printf("D%d", id); }
+}
+
+int main() {
+    Link head = new Link(1);
+    head.next = new Link(2);
+    head.next.next = new Link(3);
+    printf("R%d", refcnt(head.next.next));
+    head = null;
+    clearmem();
+    printf("M%d", 1);
+    clearmem();
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>R1D1D2D3M1<<< */

@@ -1,0 +1,39 @@
+import refcnt;
+void printf(string format, int value);
+int count;
+int sum;
+
+class Cell {
+    int id;
+    Cell(int value) { id = value; }
+    ~Cell() {
+        count++;
+        sum += id;
+    }
+}
+
+void exercise() {
+    Cell a = new Cell(1);
+    Cell b = new Cell(2);
+    a = b;
+    clearmem();
+    printf("S%d", sum);
+    printf("R%d", refcnt(a));
+}
+
+int main() {
+    exercise();
+    clearmem();
+    clearmem();
+    printf("C%d", count);
+    printf("S%d", sum);
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>S1R2C2S3<<< */

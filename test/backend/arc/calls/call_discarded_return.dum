@@ -1,0 +1,33 @@
+import refcnt;
+void printf(string format, int n);
+
+class Cell {
+    int value;
+    Cell(int n) { value = n; }
+    ~Cell() { printf("D%d", value); }
+}
+
+Cell makeDirect(int n) { return new Cell(n); }
+
+Cell makeNamed(int n) {
+    Cell temp = new Cell(n);
+    return temp;
+}
+
+int main() {
+    makeDirect(7);
+    clearmem();
+    printf("M%d", 0);
+    makeNamed(8);
+    clearmem();
+    printf("E%d", 0);
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>D7M0D8E0<<< */

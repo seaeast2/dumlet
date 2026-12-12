@@ -1,0 +1,31 @@
+import refcnt;
+void printf(string format, int n);
+
+class Cell {
+    int value;
+    Cell(int n) { value = n; }
+    ~Cell() { printf("D%d", value); }
+}
+
+int descend(Cell item, int depth) {
+    printf("R%d", refcnt(item));
+    if (depth == 0) return item.value;
+    int result = descend(item, depth - 1);
+    printf("U%d", refcnt(item));
+    return result;
+}
+
+int main() {
+    Cell item = new Cell(10);
+    printf("V%d", descend(item, 3));
+    printf("R%d", refcnt(item));
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>R2R3R4R5U4U3U2V10R1D10<<< */

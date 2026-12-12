@@ -1,0 +1,21 @@
+import refcnt;
+void printf(string format, int value);
+
+class Cell {
+    int id;
+    Cell(int value) { id = value; }
+    ~Cell() { printf("D%d", id); }
+}
+
+void main() {
+    Cell x = new Cell(8);
+    printf("A%d", refcnt(x));
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>A1D8<<< */

@@ -1,0 +1,35 @@
+import refcnt;
+void printf(string format, int n);
+
+int dropped = 0;
+class Leaf {
+    int id;
+    Leaf(int n) { id = n; }
+    ~Leaf() { dropped += id; }
+}
+
+int main() {
+    Leaf[] values = new Leaf[2];
+    values[0] = new Leaf(1);
+    values[1] = values[0];
+    printf("R%d", refcnt(values[0]));
+    values[0] = new Leaf(2);
+    clearmem();
+    printf("R%d", refcnt(values[1]));
+    printf("D%d", dropped);
+    values[1] = null;
+    clearmem();
+    printf("D%d", dropped);
+    values[0] = null;
+    clearmem();
+    printf("D%d", dropped);
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>R2R1D0D1D3<<< */

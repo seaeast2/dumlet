@@ -1,0 +1,31 @@
+import refcnt;
+void printf(string format, int n);
+
+class Cell {
+    int value;
+    Cell(int n) { value = n; }
+    ~Cell() { printf("D%d", value); }
+}
+
+Cell makeCell(int n) {
+    Cell localCell = new Cell(n);
+    Cell alias = localCell;
+    printf("L%d", refcnt(localCell));
+    return alias;
+}
+
+int main() {
+    Cell returned = makeCell(6);
+    clearmem();
+    printf("R%d", refcnt(returned));
+    printf("V%d", returned.value);
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>L2R1V6D6<<< */

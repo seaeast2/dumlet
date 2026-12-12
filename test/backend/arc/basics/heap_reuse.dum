@@ -1,0 +1,40 @@
+import refcnt;
+void printf(string format, int value);
+int count;
+int sum;
+
+class Cell {
+    int id;
+    Cell(int value) { id = value; }
+    ~Cell() {
+        count++;
+        sum += id;
+    }
+}
+
+void exercise() {
+    Cell x = null;
+    for (int i = 1; i <= 1024; i++) {
+        x = new Cell(i);
+        x = null;
+        clearmem();
+    }
+    printf("A%d", count);
+}
+
+int main() {
+    exercise();
+    clearmem();
+    clearmem();
+    printf("C%d", count);
+    printf("S%d", sum);
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>A1024C1024S524800<<< */

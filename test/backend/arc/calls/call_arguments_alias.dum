@@ -1,0 +1,29 @@
+import refcnt;
+void printf(string format, int n);
+
+class Cell {
+    int value;
+    Cell(int n) { value = n; }
+    ~Cell() { printf("D%d", value); }
+}
+
+void inspect(Cell a, Cell b) {
+    printf("P%d", refcnt(a));
+    a = null;
+    printf("Q%d", refcnt(b));
+}
+
+int main() {
+    Cell original = new Cell(1);
+    inspect(original, original);
+    printf("R%d", refcnt(original));
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>P3Q2R1D1<<< */

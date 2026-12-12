@@ -1,0 +1,31 @@
+import refcnt;
+void printf(string format, int n);
+
+class Trace {
+    int id;
+    Trace(int n) { id = n; }
+    ~Trace() { printf("D%d", id); }
+}
+
+int inspect(Trace item) {
+    for (Trace cursor = item; true; ) {
+        printf("R%d", refcnt(cursor));
+        return cursor.id;
+    }
+    return -1;
+}
+
+int main() {
+    Trace owner = new Trace(7);
+    printf("V%d", inspect(owner));
+    printf("R%d", refcnt(owner));
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>R3V7R1D7<<< */

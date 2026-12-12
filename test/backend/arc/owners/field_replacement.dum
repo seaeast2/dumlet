@@ -1,0 +1,38 @@
+import refcnt;
+void printf(string format, int n);
+
+int dropped = 0;
+class Leaf {
+    int id;
+    Leaf(int n) { id = n; }
+    ~Leaf() { dropped += id; }
+}
+class Holder {
+    Leaf item;
+}
+
+int main() {
+    Holder h = new Holder();
+    h.item = new Leaf(1);
+    h.item = h.item;
+    clearmem();
+    printf("R%d", refcnt(h.item));
+    printf("D%d", dropped);
+    h.item = new Leaf(2);
+    clearmem();
+    printf("D%d", dropped);
+    printf("V%d", h.item.id);
+    h.item = null;
+    clearmem();
+    clearmem();
+    printf("D%d", dropped);
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>R1D0D1V2D3<<< */

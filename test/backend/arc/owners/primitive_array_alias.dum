@@ -1,0 +1,27 @@
+import refcnt;
+void printf(string format, int n);
+
+int main() {
+    int[] values = new int[3];
+    values[1] = 7;
+    printf("R%d", refcnt(values));
+    {
+        int[] other = values;
+        values = values;
+        clearmem();
+        printf("R%d", refcnt(other));
+        other[1] += 5;
+    }
+    clearmem();
+    printf("R%d", refcnt(values));
+    printf("V%d", values[1]);
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>R1R2R1V12<<< */

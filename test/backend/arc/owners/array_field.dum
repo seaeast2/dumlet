@@ -1,0 +1,27 @@
+import refcnt;
+void printf(string format, int n);
+
+class Holder {
+    int[] values;
+}
+
+int main() {
+    int[] numbers = new int[3];
+    Holder h = new Holder();
+    h.values = numbers;
+    h.values[1] = 7;
+    printf("R%d", refcnt(numbers));
+    h = null;
+    clearmem();
+    printf("R%d", refcnt(numbers));
+    printf("V%d", numbers[1]);
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>R2R1V7<<< */

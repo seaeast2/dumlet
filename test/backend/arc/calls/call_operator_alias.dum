@@ -1,0 +1,33 @@
+import refcnt;
+void printf(string format, int n);
+
+class Cell {
+    int value;
+    Cell(int n) { value = n; }
+    ~Cell() { printf("D%d", value); }
+    Cell operator|(Cell rhs) {
+        printf("P%d", refcnt(rhs));
+        return rhs;
+    }
+}
+
+int main() {
+    Cell left = new Cell(13);
+    Cell right = new Cell(14);
+    Cell result = left | right;
+    printf("R%d", refcnt(right));
+    right = null;
+    left = null;
+    clearmem();
+    printf("V%d", result.value);
+    printf("S%d", refcnt(result));
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>P2R2D13V14S1D14<<< */

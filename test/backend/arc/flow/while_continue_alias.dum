@@ -1,0 +1,30 @@
+import refcnt;
+void printf(string format, int n);
+
+class Trace {
+    int id;
+    Trace(int n) { id = n; }
+    ~Trace() { printf("D%d", id); }
+}
+
+int main() {
+    Trace owner = new Trace(4);
+    int i = 0;
+    while (i < 3) {
+        Trace localCopy = owner;
+        i++;
+        printf("R%d", refcnt(owner));
+        if (i < 3) continue;
+        printf("V%d", localCopy.id);
+    }
+    printf("R%d", refcnt(owner));
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>R2R2R2V4R1D4<<< */

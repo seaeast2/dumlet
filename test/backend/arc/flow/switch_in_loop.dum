@@ -1,0 +1,35 @@
+import refcnt;
+void printf(string format, int n);
+
+class Trace {
+    int id;
+    Trace(int n) { id = n; }
+    ~Trace() { printf("D%d", id); }
+}
+
+int main() {
+    Trace owner = new Trace(2);
+    for (int i = 0; i < 1; i++) {
+        Trace outer = owner;
+        switch (i) {
+            case 0: {
+                Trace inner = outer;
+                printf("R%d", refcnt(inner));
+                break;
+            }
+            default: break;
+        }
+        // A switch break must not finalize the surrounding loop's locals.
+        printf("R%d", refcnt(outer));
+    }
+    printf("R%d", refcnt(owner));
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>R3R2R1D2<<< */

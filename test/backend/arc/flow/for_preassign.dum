@@ -1,0 +1,32 @@
+import refcnt;
+void printf(string format, int n);
+
+class Trace {
+    int id;
+    Trace(int n) { id = n; }
+    ~Trace() { printf("D%d", id); }
+}
+
+int main() {
+    int i = 0;
+    // An enclosing block can own the object for the entire loop.
+    {
+        Trace cursor = new Trace(8);
+        for (; i < 2; i++) {
+            printf("V%d", cursor.id);
+            printf("R%d", refcnt(cursor));
+            cursor.id += 1;
+        }
+    }
+    clearmem();
+    printf("N%d", i);
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>V8R1V9R1D10N2<<< */

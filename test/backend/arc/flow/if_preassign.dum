@@ -1,0 +1,32 @@
+import refcnt;
+void printf(string format, int n);
+
+class Trace {
+    int id;
+    Trace(int n) { id = n; }
+    ~Trace() { printf("D%d", id); }
+}
+
+Trace read() {
+    return new Trace(2);
+}
+
+int main() {
+    Trace item = new Trace(1);
+    // Move the assignment out of the condition, keeping exactly one call.
+    item = read();
+    clearmem();
+    if (item != null) {
+        printf("V%d", item.id);
+        printf("R%d", refcnt(item));
+    }
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>D1V2R1D2<<< */

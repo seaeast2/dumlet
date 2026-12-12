@@ -1,0 +1,34 @@
+import refcnt;
+void printf(string format, int n);
+
+class Cell {
+    int value;
+    Cell(int n) { value = n; }
+    ~Cell() { printf("D%d", value); }
+}
+
+int sweep() {
+    clearmem();
+    printf("S%d", 0);
+    return 1;
+}
+
+void consume(Cell first, int second) {
+    printf("C%d", second);
+}
+
+int main() {
+    // Collection during argument evaluation must preserve the first temporary.
+    consume(new Cell(17), sweep());
+    clearmem();
+    printf("E%d", 0);
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>S0C1D17E0<<< */

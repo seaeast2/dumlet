@@ -1,0 +1,32 @@
+import refcnt;
+void printf(string format, int n);
+
+class Cell {
+    int value;
+    Cell(int n) { value = n; }
+    ~Cell() { printf("D%d", value); }
+}
+
+()->int makeReader() {
+    Cell captured = new Cell(11);
+    return ()->int { return captured.value; };
+}
+
+int main() {
+    {
+        ()->int reader = makeReader();
+        clearmem();
+        printf("V%d", reader());
+    }
+    clearmem();
+    printf("E%d", 0);
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>V11D11E0<<< */

@@ -1,0 +1,31 @@
+import refcnt;
+void printf(string format, int n);
+
+class Trace {
+    int id;
+    Trace(int n) { id = n; }
+    ~Trace() { printf("D%d", id); }
+}
+
+bool accept(Trace item) {
+    printf("C%d", item.id);
+    printf("R%d", refcnt(item));
+    return true;
+}
+
+int main() {
+    if (false && accept(new Trace(1))) printf("X%d", 1);
+    if (true || accept(new Trace(2))) printf("A%d", 2);
+    if (true && accept(new Trace(3))) printf("A%d", 3);
+    clearmem();
+    printf("Z%d", 0);
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>A2C3R1A3D3Z0<<< */

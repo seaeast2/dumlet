@@ -1,0 +1,32 @@
+import refcnt;
+void printf(string format, int n);
+
+int dropped = 0;
+class Base {
+    int value;
+}
+class Derived extends Base {
+    ~Derived() { dropped++; }
+}
+
+int main() {
+    Derived concrete = new Derived();
+    Base base = concrete;
+    printf("R%d", refcnt(base));
+    concrete = null;
+    clearmem();
+    printf("D%d", dropped);
+    printf("R%d", refcnt(base));
+    base = null;
+    clearmem();
+    printf("D%d", dropped);
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>R2D0R1D1<<< */

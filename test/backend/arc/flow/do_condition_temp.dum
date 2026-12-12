@@ -1,0 +1,33 @@
+import refcnt;
+void printf(string format, int n);
+
+class Trace {
+    int id;
+    Trace(int n) { id = n; }
+    ~Trace() { printf("D%d", id); }
+}
+
+bool advance(Trace item) {
+    printf("C%d", item.id);
+    return item.id < 3;
+}
+
+int main() {
+    int i = 0;
+    do {
+        clearmem();
+        i++;
+        printf("I%d", i);
+    } while (advance(new Trace(i)));
+    clearmem();
+    printf("N%d", i);
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>I1C1D1I2C2D2I3C3D3N3<<< */

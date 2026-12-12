@@ -1,0 +1,39 @@
+import refcnt;
+void printf(string format, int n);
+
+class Cell {
+    int value;
+    Cell(int n) { value = n; }
+    ~Cell() { printf("D%d", value); }
+}
+
+Cell choose(bool useLeft) {
+    Cell left = new Cell(1);
+    Cell right = new Cell(2);
+    if (useLeft) return left;
+    return right;
+}
+
+void test(bool useLeft) {
+    Cell kept = choose(useLeft);
+    clearmem();
+    printf("M%d", 0);
+}
+
+int main() {
+    test(true);
+    clearmem();
+    printf("S%d", 0);
+    test(false);
+    clearmem();
+    printf("E%d", 0);
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>D2M0D1S0D1M0D2E0<<< */
