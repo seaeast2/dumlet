@@ -2,7 +2,7 @@
 
 [전체 계획](../dumlet-backend-plan.md) · [이전 단계](09-verification.md)
 
-**목표**  사용자가 `dl.exe 입력.cs -o 기본명`으로 만든 파일을 그대로 실행·디버깅할 수 있게 한다. 기본값 변경과 기존 코드 삭제를 별도 변경으로 나누어 문제 발생 시 원인을 좁힐 수 있게 한다. 이 문서의 삭제와 배포 작업은 향후 구현 단계의 계획이다.
+**목표**  사용자가 `dl.exe 입력.dum -o 기본명`으로 만든 파일을 그대로 실행·디버깅할 수 있게 한다. 기본값 변경과 기존 코드 삭제를 별도 변경으로 나누어 문제 발생 시 원인을 좁힐 수 있게 한다. 이 문서의 삭제와 배포 작업은 향후 구현 단계의 계획이다.
 
 ## 10.1 전환 전 점검
 
@@ -16,9 +16,9 @@
 
 | 사용법 | 전환 후 동작 |
 | --- | --- |
-| `dl.exe input.cs -o out` | `dumlet.exe`에 `-o out.vm`을 전달한다. 성공 시 `out.vm` 하나를 생성한다. |
-| `dl.exe -d input.cs -o out` | `out.vm`과 `out.obj.json`을 만든다. 기본값과 무관하게 `0 stack`을 사용한다. |
-| `dumlet.exe input.cs -o out.vm` | DVM 파일을 직접 쓴다. `-o out.ssa`는 전환 중 QBE 모드에서만 허용하고 DVM 모드에서는 변경된 사용법을 안내한다. |
+| `dl.exe input.dum -o out` | `dumlet.exe`에 `-o out.vm`을 전달한다. 성공 시 `out.vm` 하나를 생성한다. |
+| `dl.exe -d input.dum -o out` | `out.vm`과 `out.obj.json`을 만든다. 기본값과 무관하게 `0 stack`을 사용한다. |
+| `dumlet.exe input.dum -o out.vm` | DVM 파일을 직접 쓴다. `-o out.ssa`는 전환 중 QBE 모드에서만 허용하고 DVM 모드에서는 변경된 사용법을 안내한다. |
 | `--parse-only`, `--dump-tokens`, `--dump-ast` | 프런트엔드에서 종료한다. VM이나 디버그 파일을 만들지 않는다. |
 | `--verify-ir`, `--dump-ir=<폴더>` | 검증과 진단용 덤프를 제공한다. 덤프 파일이 없어도 다음 단계가 동작한다. |
 
@@ -56,13 +56,13 @@ msbuild dumlet.sln /m /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=
 msbuild dumlet.sln /m /p:Configuration=Release /p:Platform=x86 /p:PlatformToolset=v143 /p:RapidJsonIncludeDir=C:\rapidjson\include
 git grep -n -i -E 'qbe|\.ssa|3226CC44' -- ':!docs'
 New-Item -ItemType Directory -Force test\tmp\cutover
-.\x64Debug\dl.exe -v -d test\arr_01.cs -o test\tmp\cutover\arr
+.\x64Debug\dl.exe -v -d test\arr_01.dum -o test\tmp\cutover\arr
 .\x64Debug\dvm.exe test\tmp\cutover\arr.vm
 .\x64Debug\ddb.exe test\tmp\cutover\arr.vm
 ```
 
 - 예제의 반대 조합인 x64 Release, x86 Debug도 빌드한다. 솔루션의 `x86`은 프로젝트의 `Win32`에 연결된다. `Debug Static`과 `Release Static`은 프로젝트별 실제 매핑을 확인한다. 검색 결과 중 과거 형식 안내와 거부 테스트는 의도한 참조로 기록한다.
-- 출력 폴더와 `PATH`에 QBE가 없는 상태에서 실행한다. `dumpbin /dependents`로 DLL 참조를 검사하고, 자식 프로세스 호출은 드라이버 로그와 실제 독립 실행으로 따로 확인한다. 산출물은 `arr.vm`과 `arr.obj.json`이고 VM 출력은 `100`이다. ddb에서 `b arr_01.cs 10`, `r`, `c`로 중단과 재개를 확인한다.
+- 출력 폴더와 `PATH`에 QBE가 없는 상태에서 실행한다. `dumpbin /dependents`로 DLL 참조를 검사하고, 자식 프로세스 호출은 드라이버 로그와 실제 독립 실행으로 따로 확인한다. 산출물은 `arr.vm`과 `arr.obj.json`이고 VM 출력은 `100`이다. ddb에서 `b arr_01.dum 10`, `r`, `c`로 중단과 재개를 확인한다.
 - [09의 전체 검사](09-verification.md)를 기본값과 강제 `0 stack`에서 반복한다. 제출용 기록에는 빌드별 도구 목록, 회귀 차이, 성능 표, 알려진 한계와 재현 명령을 남긴다.
 
 ## 장애 대응과 완료 조건

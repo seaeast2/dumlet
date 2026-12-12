@@ -1,0 +1,9 @@
+// error: duplicate operator
+class Bits {
+    int operator&(int x) { return x; }
+    int operator&(int y) { return y; }
+}
+
+int main() {
+    return 0;
+}

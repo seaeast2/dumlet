@@ -76,7 +76,7 @@ def main():
     args = parser.parse_args()
     out = args.out.resolve()
     out.mkdir(parents=True)
-    source = out / "semantics.cs"
+    source = out / "semantics.dum"
     expected = f"34 43T7 1129 11T13 13 {loop(0)} {loop(1)} {loop(8)} 0 100"
     source.write_text(SOURCE +
                       f"\n/* >>>{expected}<<< */\n", encoding="utf-8")
@@ -84,7 +84,7 @@ def main():
         for mode in MODES:
             folder = out / binary.name / mode
             for name in ("lowering_control", "switch_loop", "lifetime"):
-                control = Path(__file__).with_name(name + ".cs").resolve()
+                control = Path(__file__).with_name(name + ".dum").resolve()
                 check = capture(binary.resolve(), out / binary.name / (name + "-" + mode),
                                 control, "dvm", mode, dump=True)
                 if check["stage"] != "passed":

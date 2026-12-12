@@ -190,7 +190,7 @@ int main(int argc, char* argv[]) try
     if (argc == 1 || (argc == 2 && std::string(argv[1]) == "--help"))
     {
         std::cout << "Usage : " << std::endl;
-        std::cout << "      dl.exe [-v] [-c] [-r] [-d] [-I import_path] [--backend=dvm] [--opt=0|1|2] [--regalloc=stack|linear] [--verify-ir] [--dump-ir=dir] input.cs ... -o base" << std::endl;
+        std::cout << "      dl.exe [-v] [-c] [-r] [-d] [-I import_path] [--backend=dvm] [--opt=0|1|2] [--regalloc=stack|linear] [--verify-ir] [--dump-ir=dir] input.dum ... -o base" << std::endl;
         std::cout << "          -v : verbose" << std::endl;
         std::cout << "          -c : init once" << std::endl;
         std::cout << "          -I : import path" << std::endl;

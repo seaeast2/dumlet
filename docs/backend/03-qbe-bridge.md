@@ -44,8 +44,8 @@
 
 ```powershell
 New-Item -ItemType Directory -Force test\tmp\compare
-.\x64Debug\dl.exe --backend=legacy -d test\arr_01.cs -o test\tmp\compare\old
-.\x64Debug\dl.exe --backend=qbe-ir --verify-ir -d test\arr_01.cs -o test\tmp\compare\new
+.\x64Debug\dl.exe --backend=legacy -d test\arr_01.dum -o test\tmp\compare\old
+.\x64Debug\dl.exe --backend=qbe-ir --verify-ir -d test\arr_01.dum -o test\tmp\compare\new
 .\x64Debug\dvm.exe test\tmp\compare\old.vm
 .\x64Debug\dvm.exe test\tmp\compare\new.vm
 ```

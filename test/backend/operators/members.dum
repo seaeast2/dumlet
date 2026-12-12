@@ -1,0 +1,83 @@
+void printf(string format, int value);
+void emit(int n) { printf("%d,", n); }
+
+class Word {
+    int value;
+    Word(int initial) { value = initial; }
+
+    int operator +() { return value + 100; }
+    int operator-() { return -value; }
+    int operator~() { return ~value; }
+    int operator+(int n) { return value + n; }
+    int operator-(int n) { return value - n; }
+    int operator*(int n) { return value * n; }
+    int operator/(int n) { return value / n; }
+    bool operator&&(int n) { return value != 0 && n != 0; }
+    bool operator||(int n) { return value != 0 || n != 0; }
+    bool operator==(int n) { return value == n; }
+    bool operator!=(int n) { return value != n; }
+    int operator [](int index) { return value + index * 3; }
+    int operator&(int n) { return value & n; }
+    int operator|(int n) { return value | n; }
+    int operator^(int n) { return value ^ n; }
+    int operator<<(int n) { return value << n; }
+    int operator>>(int n) { return value >> n; }
+
+    void operator+=(int n) { value += n; }
+    void operator-=(int n) { value -= n; }
+    void operator*=(int n) { value *= n; }
+    void operator/=(int n) { value /= n; }
+    void operator&=(int n) { value &= n; }
+    void operator|=(int n) { value |= n; }
+    void operator^=(int n) { value ^= n; }
+    void operator<<=(int n) { value <<= n; }
+    void operator>>=(int n) { value >>= n; }
+}
+
+int main() {
+    Word w = new Word(12);
+    emit(+w);
+    emit(-w);
+    emit(~w);
+    emit(w + 5);
+    emit(w - 5);
+    emit(w * 5);
+    emit(w / 5);
+    emit(w && 1 ? 1 : 0);
+    emit(w || 0 ? 1 : 0);
+    emit(w == 12 ? 1 : 0);
+    emit(w != 12 ? 1 : 0);
+    emit(w[4]);
+    emit(w & 10);
+    emit(w | 3);
+    emit(w ^ 9);
+    emit(w << 2);
+    emit(w >> 2);
+    w += 9;
+    emit(w.value);
+    w -= 3;
+    emit(w.value);
+    w *= 4;
+    emit(w.value);
+    w /= 6;
+    emit(w.value);
+    w &= 10;
+    emit(w.value);
+    w |= 5;
+    emit(w.value);
+    w ^= 9;
+    emit(w.value);
+    w <<= 3;
+    emit(w.value);
+    w >>= 1;
+    emit(w.value);
+    emit(w.operator+(2));
+    emit(w.operator[](5));
+    delete w;
+    return 0;
+}
+
+/* @>>
+-d
+@<<
+>>>112,-12,-13,17,7,60,2,1,1,1,0,24,8,15,5,48,3,21,18,72,12,8,13,4,32,16,18,31,<<< */

@@ -1,0 +1,34 @@
+enum Permission {
+    Read = 1 << 0,
+    Write = 1 << 1,
+    Execute = 1 << 2
+}
+
+void printf(string format, int n);
+void emit(Permission value) { printf("%d,", (int)value); }
+
+class Mask {
+    Permission bits;
+
+    Mask(Permission initial) { bits = initial; }
+
+    Permission operator&(Permission rhs) { return bits & rhs; }
+    Permission operator&(Mask rhs) {
+        if (rhs == null) return (Permission)0;
+        return bits & rhs.bits;
+    }
+    void operator^=(Permission rhs) { bits ^= rhs; }
+}
+
+Permission operator|(Permission lhs, Mask rhs) { return lhs | rhs.bits; }
+
+int main() {
+    Mask mask = new Mask(Permission.Read | Permission.Write);
+    emit(mask & Permission.Write);
+    emit(Permission.Execute | mask);
+    mask ^= Permission.Write;
+    emit(mask & mask);
+    emit(mask & null);
+    delete mask;
+    return 0;
+}

@@ -4,7 +4,7 @@ void ParseClass(bool isInterface);
 void ParseEnum();
 void ParseMember(GenericClassDecl* owner);
 void ParseParameters(GenericFunctionDecl* function);
-std::string ParseOperatorName();
+std::string ParseOperatorName(SourceSpan& symbol);
 ModifierOpt ParseModifiers(bool allowLocal);
 std::vector<VarDecl*> ParseLocalVariables();
 std::vector<VarDecl*> ParseVariables(TypeNode* type, ModifierOpt modifiers, const Token& first);

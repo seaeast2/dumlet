@@ -1,0 +1,7 @@
+// error: operator[] must be a member
+class Bits {}
+int operator[](Bits b, int index) { return index; }
+
+int main() {
+    return 0;
+}

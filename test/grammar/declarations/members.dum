@@ -1,0 +1,25 @@
+void printf(string format, int n);
+
+interface Counter {
+    void add(int delta);
+    int read();
+}
+
+class Meter implements Counter {
+    int total;
+
+    Meter(int initial) { total = initial; }
+    ~Meter() { printf("D%d", total); }
+
+    void add(int delta) { total += delta; }
+    int read() { return total; }
+}
+
+int main() {
+    Meter meter = new Meter(4);
+    Counter alias = meter;
+    alias.add(8);
+    printf("R%d", alias.read());
+    delete meter;
+    return 0;
+}

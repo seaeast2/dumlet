@@ -22,9 +22,9 @@ class RunnerTests(unittest.TestCase):
         self.before = self.root / "before"
         self.after = self.root / "after"
         for folder in [self.before, self.after]:
-            case = folder / "sample.cs"
+            case = folder / "sample.dum"
             case.mkdir(parents=True)
-            save(case / "result.json", dict(input="sample.cs", sourceHash="123",
+            save(case / "result.json", dict(input="sample.dum", sourceHash="123",
                  target="test", expected="14", stage="passed", exitCode=0,
                  stdout="14", stderr="", argv=["dvm.exe", "sample.vm"],
                  compile=dict(cwd=str(self.root), argv=["build/dl.exe", "-o", "sample"])))
@@ -40,30 +40,48 @@ class RunnerTests(unittest.TestCase):
     def test_single_divergence(self):
         with redirect_stdout(io.StringIO()):
             self.assertFalse(compare(self.after, self.before)["changed"])
-            path = self.after / "sample.cs/result.json"
+            path = self.after / "sample.dum/result.json"
             result = json.loads(path.read_bytes())
             result["stdout"] = "14 "
             save(path, result)
-            self.assertEqual(compare(self.after, self.before)["changed"], {"sample.cs": "stdout"})
+            self.assertEqual(compare(self.after, self.before)["changed"], {"sample.dum": "stdout"})
 
     def test_missing_case(self):
-        extra = self.before / "absent.cs"
+        extra = self.before / "absent.dum"
         extra.mkdir()
-        save(extra / "result.json", {"input": "absent.cs"})
+        save(extra / "result.json", {"input": "absent.dum"})
         with redirect_stdout(io.StringIO()):
-            self.assertEqual(compare(self.after, self.before)["changed"], {"absent.cs": "missing"})
+            self.assertEqual(compare(self.after, self.before)["changed"], {"absent.dum": "missing"})
         with self.assertRaises(ValueError):
             compare(self.root / "missing", self.before)
 
+    def test_archived_extension(self):
+        old = self.before / "sample.cs"
+        (self.before / "sample.dum").rename(old)
+        old_path = old / "result.json"
+        new_path = self.after / "sample.dum/result.json"
+        record = json.loads(old_path.read_bytes())
+        record.update(input="sample.cs", stage="compile", exitCode=1,
+                      stderr="lib.cs : 2:1 invalid value")
+        save(old_path, record)
+        new = dict(record, input="sample.dum", stderr="lib.dum : 2:1 invalid value")
+        save(new_path, new)
+        with redirect_stdout(io.StringIO()):
+            self.assertFalse(compare(self.after, self.before)["changed"])
+            for key, value in (("stderr", "lib.dum : 2:3 invalid value"),
+                               ("sourceHash", "456"), ("stdout", "15")):
+                save(new_path, dict(new, **{key: value}))
+                self.assertEqual(compare(self.after, self.before)["changed"], {"sample.dum": key})
+
     def test_stale_vm(self):
-        stale = self.after / "sample.cs" / "out.vm"
+        stale = self.after / "sample.dum" / "out.vm"
         stale.write_bytes(b"stale")
         with self.assertRaises(FileExistsError):
-            capture(self.root, stale.parent, self.root / "sample.cs", "dvm", "0-stack")
+            capture(self.root, stale.parent, self.root / "sample.dum", "dvm", "0-stack")
         self.assertEqual(stale.read_bytes(), b"stale")
 
     def test_expectation_and_missing_driver(self):
-        source = self.root / "negative.cs"
+        source = self.root / "negative.dum"
         source.write_text("int main() {}")
         result = capture(self.root, self.root / "first", source, "dvm", "0-stack")
         self.assertEqual(result["stage"], "expectation")

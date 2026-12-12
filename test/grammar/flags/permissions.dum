@@ -1,0 +1,49 @@
+enum Permission {
+    None,
+    Read = 1 << 0,
+    Write = 1 << 1,
+    Execute = 1 << 2,
+    All = (1 << 3) - 1,
+    Packed = ((7 & 5) ^ 4) | (8 >> 2),
+    NextPacked,
+    Inverse = ~(1 << 2),
+    NextInverse,
+    Sign = 1 << 31,
+    NextSign,
+    Negative = -7 >> 2,
+    NextNegative
+}
+
+void printf(string format, int n);
+void emit(int n) { printf("%d,", n); }
+void flags(Permission p) { emit((int)p); }
+Permission merge(Permission a, Permission b) { return a | b; }
+
+int main() {
+    flags(Permission.Packed);
+    flags(Permission.NextPacked);
+    flags(Permission.Inverse);
+    flags(Permission.NextInverse);
+    flags(Permission.NextSign);
+    flags(Permission.Negative);
+    flags(Permission.NextNegative);
+
+    Permission value = Permission.Read | Permission.Write;
+    flags(value);
+    flags(value & Permission.Write);
+    flags(value ^ Permission.All);
+    flags(~value);
+    value |= Permission.Execute;
+    flags(value);
+    value &= ~Permission.Write;
+    flags(value);
+    value ^= Permission.Read;
+    flags(value);
+    flags(merge(value, Permission.Write));
+    emit((value & Permission.Read) == Permission.None ? 1 : 0);
+
+    emit((int)Permission.Read | (int)Permission.Write);
+    flags((Permission)8 | Permission.Read);
+    flags((Permission)((int)Permission.Write << 2));
+    return 0;
+}

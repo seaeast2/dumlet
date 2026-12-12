@@ -87,8 +87,8 @@ int main() {{
 def fixtures(folder):
     folder.mkdir(parents=True)
     for name, source, expected in calls():
-        (folder / f"{name}.cs").write_text(source + f"\n/* >>>{expected}<<< */", encoding="utf-8")
-    return sorted(folder.glob("*.cs"))
+        (folder / f"{name}.dum").write_text(source + f"\n/* >>>{expected}<<< */", encoding="utf-8")
+    return sorted(folder.glob("*.dum"))
 
 
 def check(condition, message):
@@ -99,20 +99,20 @@ def check(condition, message):
 def debug(build, folder, backend="dvm"):
     folder.mkdir(parents=True)
     options = [] if backend == "legacy" else [f"--backend={backend}"]
-    source = (TESTS / "interface_03.cs").read_text(encoding="utf-8").splitlines()
+    source = (TESTS / "interface_03.dum").read_text(encoding="utf-8").splitlines()
     inside_method = next(i for i, s in enumerate(source, 1) if 'printf("hello%d", c)' in s)
     after_method = next(i for i, s in enumerate(source, 1) if "dd.world();" in s)
-    indirect = (f"b interface_03.cs {inside_method}\nb interface_03.cs {after_method}\n"
+    indirect = (f"b interface_03.dum {inside_method}\nb interface_03.dum {after_method}\n"
                 "r\nc\nc\nexit\n").encode()
     for name, options_extra, commands, expected in [
-        ("arr_01", [], b"b arr_01.cs 10\nr\nc\nexit\n", "100"),
+        ("arr_01", [], b"b arr_01.dum 10\nr\nc\nexit\n", "100"),
         ("debug_01", ["-I", "test/test_import"],
-         b"b debug_01.cs 7\nb debug_01.cs 25\nr\np\nc\np\nc\nexit\n", "hello 15"),
+         b"b debug_01.dum 7\nb debug_01.dum 25\nr\np\nc\np\nc\nexit\n", "hello 15"),
         ("interface_03", [], indirect, "hi99hi1hello99hello1world99"),
     ]:
         base = folder / name
         proc = run(folder, name, [build / "dl.exe", *options, "-d", *options_extra,
-                                   TESTS / f"{name}.cs", "-o", base])
+                                   TESTS / f"{name}.dum", "-o", base])
         save(folder / f"{name}.compile.json", proc)
         check(proc["exitCode"] == 0, f"{name}: compile failed")
         vm = base.with_suffix(".vm")
@@ -123,20 +123,20 @@ def debug(build, folder, backend="dvm"):
         log = session["stdout"]
         check(session["exitCode"] == 0, log)
         if name == "arr_01":
-            _, hit, after = log.partition("arr_01.cs line : 10")
+            _, hit, after = log.partition("arr_01.dum line : 10")
             check(hit and "100" in after, log)
         elif name == "interface_03":
-            before, hit, rest = log.partition(f"interface_03.cs line : {inside_method}")
-            inside, resumed, caller = rest.partition(f"interface_03.cs line : {after_method}")
+            before, hit, rest = log.partition(f"interface_03.dum line : {inside_method}")
+            inside, resumed, caller = rest.partition(f"interface_03.dum line : {after_method}")
             check(hit and resumed and "hi99hi1" in before and "hello99hello1" in inside
                   and "world99" in caller, log)
             check("call stack : main.i" in inside and "hello1" in inside.split("hello99")[0]
                   and caller.count("call stack : ") == 1 and "call stack : main.i" in caller, log)
         else:
             info = json.loads(base.with_suffix(".obj.json").read_bytes())["debug_infos"]
-            check("hello.cs" in info and "debug_01.cs" in info, list(info))
-            _, hit, after = log.partition("debug_01.cs line : 7")
-            inside, resumed, caller = after.partition("debug_01.cs line : 25")
+            check("hello.dum" in info and "debug_01.dum" in info, list(info))
+            _, hit, after = log.partition("debug_01.dum line : 7")
+            inside, resumed, caller = after.partition("debug_01.dum line : 25")
             check(hit and resumed and "call stack : main.i" in inside
                   and "call stack : mul.iii" in inside and "call stack : mul.iii" not in caller, log)
             for section, var, value in [(inside, "a", 2), (inside, "b", 50), (caller, "a", 100)]:
@@ -147,7 +147,7 @@ def debug(build, folder, backend="dvm"):
 def options(build, folder):
     folder.mkdir(parents=True)
     base = folder / "out"
-    source = TESTS / "arr_01.cs"
+    source = TESTS / "arr_01.dum"
     vm = base.with_suffix(".vm")
     old = base.with_suffix(".ssa")
     old.write_bytes(b"untouched")
@@ -169,7 +169,7 @@ def options(build, folder):
     for t, value, fmt in [("int", "1", "%d"), ("float", "1.0f", "%f")]:
         params = ", ".join(f"{t} x{i}" for i in range(6))
         args = ", ".join([value] * 6)
-        bad = folder / f"bad-{t}.cs"
+        bad = folder / f"bad-{t}.dum"
         bad.write_text(f'void printf(string fmt, {params});\n'
                        f'int main() {{ printf("{fmt * 6}", {args}); return 0; }}')
         proc = run(folder, t, [build / "dl.exe", bad, "-o", base])

@@ -18,7 +18,7 @@ cl %flags% /Fo"%tmp%\machine_tests.obj" /Fe"%tmp%\machine_tests.exe" test\backen
 "%tmp%\machine_tests.exe" "%tmp%\\" || exit /b 1
 rem Reuse the compiler's exact frontend and IR objects, excluding its entry point.
 set "front=%obj%\ASTContext.obj %obj%\AstDump.obj %obj%\ASTNode.obj %obj%\ASTPrinter.obj %obj%\ClosureResolver.obj %obj%\Decl.obj %obj%\Diagnostic.obj %obj%\DumletExceptions.obj %obj%\enums.obj %obj%\Expr.obj %obj%\FrontendSession.obj"
-set "front=%front% %obj%\Generics.obj %obj%\Lexer.obj %obj%\LocalResolver.obj %obj%\ParseDecl.obj %obj%\ParseExpr.obj %obj%\Parser.obj %obj%\ParseStmt.obj %obj%\ParseType.obj %obj%\Scope.obj %obj%\ScopeStack.obj %obj%\Sema.obj %obj%\SemanticChecker.obj"
+set "front=%front% %obj%\Generics.obj %obj%\Lexer.obj %obj%\LocalResolver.obj %obj%\OperatorResolver.obj %obj%\ParseDecl.obj %obj%\ParseExpr.obj %obj%\Parser.obj %obj%\ParseStmt.obj %obj%\ParseType.obj %obj%\Scope.obj %obj%\ScopeStack.obj %obj%\Sema.obj %obj%\SemanticChecker.obj"
 set "front=%front% %obj%\Stmt.obj %obj%\Type.obj %obj%\TypeChecker.obj %obj%\TypeEvaluator.obj %obj%\TypeReplacer.obj %obj%\TypeResolver.obj %obj%\utils.obj %obj%\ValueEvaluator.obj %obj%\Visitor.obj"
 cl %flags% /I dumlet /Fo"%tmp%\lowering_tests.obj" /Fe"%tmp%\lowering_tests.exe" test\backend\lowering_tests.cpp %ir% %front% %obj%\AstLowerer.obj || exit /b 1
 "%tmp%\lowering_tests.exe" || exit /b 1

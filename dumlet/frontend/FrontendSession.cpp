@@ -31,10 +31,11 @@ void FrontendSession::Import(const Token& name) {
         diagnostics_.Error(name.span, "import nesting limit exceeded");
         return;
     }
-    const auto path = context_.FindImportFile(name.text);
+    const auto filename = name.text + ".dum";
+    const auto path = context_.FindImportFile(filename);
     if (path.empty()) {
         files_[name.text] = State::Failed;
-        std::string message = "cannot find import '" + name.text + ".cs'";
+        std::string message = "cannot find import '" + filename + "'";
         const auto& paths = context_.GetImportPaths();
         if (paths.empty()) message += " (no -I directories)";
         for (const auto& dir : paths) message += "\n  searched " + dir;
@@ -54,7 +55,7 @@ void FrontendSession::ParseFile(const std::string& path, const std::string& name
         files_[name] = State::Failed;
         return;
     }
-    context_.AddImportFile(name);
+    context_.AddImportFile(GetFilename(path));
     const auto before = diagnostics_.Count();
     const auto& file = sources_.Add(path, std::move(contents));
     auto tokens = Lexer(file, diagnostics_).Scan();

@@ -1,0 +1,32 @@
+import refcnt;
+void printf(string format, int n);
+
+class Value {
+    int n;
+    Value(int initial) { n = initial; }
+    ~Value() { printf("D%d", n); }
+    Value operator+(int offset) { return new Value(n + offset); }
+    void operator^=(int mask) { n ^= mask; }
+}
+
+int inspect() {
+    Value first = new Value(7);
+    Value second = first + 2;
+    second ^= 3;
+    printf("A%d", refcnt(first));
+    printf("B%d", refcnt(second));
+    return first.n + second.n;
+}
+
+int main() {
+    printf("V%d", inspect());
+    return 0;
+}
+
+/* @>>
+-r -I test\lib
+@<<
+>>@
+-r
+<<@
+>>>A1B1V17D7D10<<< */

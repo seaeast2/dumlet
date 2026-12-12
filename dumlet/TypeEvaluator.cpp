@@ -29,13 +29,36 @@ Type* dumlet::TypeEvaluator::Evaluate(ExprNode* expr)
 bool dumlet::TypeEvaluator::CanEvaluate(Type* cmpty, ExprNode* expr)
 {
 	Type* ty = Evaluate(expr);
-	if (!ty)
+	if (!ty || !cmpty)
 		return false;
+	if (expr->GetNodeKind() == EAstNodeKind::eNullLiteralNode)
+		return cmpty->IsObjectTy();
+	if (cmpty->IsEnumTy() || ty->IsEnumTy())
+		return cmpty == ty;
 
-	if (context_->ExplicitTypeCasting(cmpty, ty))
-		return true;
+	return context_->ExplicitTypeCasting(cmpty, ty) != nullptr;
+}
 
-	return false;
+Type* dumlet::TypeEvaluator::BitwiseResult(EBinOpKind op, Type* lhs, Type* rhs)
+{
+	if (!lhs) return nullptr;
+	if (op == EBinOpKind::eBitNot)
+		return lhs->IsIntTy() || lhs->IsEnumTy() ? lhs : nullptr;
+	if (!rhs) return nullptr;
+	if (lhs->IsIntTy() && rhs->IsIntTy()) return lhs;
+	if (!lhs->IsEnumTy() || lhs != rhs) return nullptr;
+
+	// Flag combinations preserve the enum type. Shifts require explicit
+	// conversion to int, even when the amount has the same enum type.
+	switch (op)
+	{
+	case EBinOpKind::eBitAnd: case EBinOpKind::eBitAndAssign:
+	case EBinOpKind::eBitOr:  case EBinOpKind::eBitOrAssign:
+	case EBinOpKind::eBitXor: case EBinOpKind::eBitXorAssign:
+		return lhs;
+	default:
+		return nullptr;
+	}
 }
 
 std::any dumlet::TypeEvaluator::Visit(ExprNode* node)
@@ -85,13 +108,9 @@ std::any dumlet::TypeEvaluator::Visit(OpAssignNode* node)
 	{ // 사칙연산일 경우
 		result = context_->ImplicitTypeCasting(lhsty, rhsty);
 	}
-	else if(OpKindUtil::IsBitOpAssign(node->GetOp()))
-	{// 비트연산일 경우
-		// 양쪽이 모두 int 여야 함.
-		if (lhsty->IsIntTy() && rhsty->IsIntTy())
-		{
-			result = context_->GetIntTy();
-		}
+	else if (OpKindUtil::IsBitOpAssign(node->GetOp()))
+	{
+		result = BitwiseResult(node->GetOp(), lhsty, rhsty);
 	}
 
 	return result;
@@ -135,6 +154,8 @@ std::any dumlet::TypeEvaluator::Visit(BinaryOpNode* node)
 
 	if (OpKindUtil::IsBinOp(node->GetOp()))
 	{ // 사칙연산일 경우
+		if (lhsty->IsObjectTy() || rhsty->IsObjectTy())
+			return {};
 		result = context_->TypePromotionInBinOp(lhsty, rhsty);
 	}
 	else if (OpKindUtil::IsLogicalOp(node->GetOp()))
@@ -150,12 +171,8 @@ std::any dumlet::TypeEvaluator::Visit(BinaryOpNode* node)
 		result = context_->GetBoolTy();
 	}
 	else if (OpKindUtil::IsBitOp(node->GetOp()))
-	{// 비트연산일 경우
-		// 양쪽이 모두 int 여야 함.
-		if (lhsty->IsIntTy() && rhsty->IsIntTy())
-		{
-			result = context_->GetIntTy();
-		}
+	{
+		result = BitwiseResult(node->GetOp(), lhsty, rhsty);
 	}
 
 	return result;
@@ -340,7 +357,7 @@ std::any dumlet::TypeEvaluator::Visit(BoolLiteralNode* node)
 std::any dumlet::TypeEvaluator::Visit(NullLiteralNode* node)
 {
 	std::any result;
-	result = context_->GetIntTy();
+	result = context_->GetObjectTy();
 	return result;
 }
 
@@ -353,9 +370,9 @@ std::any dumlet::TypeEvaluator::Visit(EnumConstantNode* node)
 
 std::any dumlet::TypeEvaluator::Visit(UnaryOpNode* node)
 {
-	std::any result;
-	result = Visit(node->GetExpr());
-	return result;
+	if (node->GetOp() == EBinOpKind::eBitNot)
+		return BitwiseResult(node->GetOp(), Evaluate(node->GetExpr()));
+	return node->GetExpr()->Accept(this);
 }
 
 std::any dumlet::TypeEvaluator::Visit(SuffixOpNode* node)

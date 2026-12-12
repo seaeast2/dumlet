@@ -33,6 +33,21 @@ namespace dumlet
 		bool Resolve();
 
 	private:
+		struct OperatorInstance
+		{
+			GenericFunctionDecl* declaration;
+			std::vector<Type*> arguments;
+			FunctionDecl* function;
+		};
+		std::vector<OperatorInstance> operator_instances_;
+
+		bool ValidateOperators();
+		std::any ResolveOperator(ExprNode* node, const std::string& name,
+			const std::vector<ExprNode*>& operands, FuncCallNode* direct = nullptr);
+		static bool IsOperatorName(const std::string& name);
+		static void CheckAssignmentTarget(ExprNode* target);
+
+	private:
 		
 		// Decls
 		//virtual std::any Visit(Decl* node) override;
@@ -46,10 +61,10 @@ namespace dumlet
 		virtual std::any Visit(TypeNode* node) override;
 		//virtual std::any Visit(AbstractAssignNode* node) override;
 		virtual std::any Visit(AssignNode* node) override;
-		//virtual std::any Visit(OpAssignNode* node) override;
+		virtual std::any Visit(OpAssignNode* node) override;
 		//virtual std::any Visit(AddressNode* node) override;
 		//virtual std::any Visit(CastNode* node) override;
-		//virtual std::any Visit(BinaryOpNode* node) override;
+		virtual std::any Visit(BinaryOpNode* node) override;
 		//virtual std::any Visit(LogicalOpNode* node) override;
 		//virtual std::any Visit(CondExprNode* node) override;
 		virtual std::any Visit(FuncCallNode* node) override;
@@ -65,10 +80,10 @@ namespace dumlet
 		//virtual std::any Visit(BoolLiteralNode* node) override;
 		//virtual std::any Visit(NullLiteralNode* node) override;
 		//virtual std::any Visit(EnumConstantNode* node) override;
-		//virtual std::any Visit(UnaryOpNode* node) override;
+		virtual std::any Visit(UnaryOpNode* node) override;
 		//virtual std::any Visit(UnaryArithmeticOpNode* node) override;
 		//virtual std::any Visit(PrefixOpNode* node) override;
-		//virtual std::any Visit(SuffixOpNode* node) override;
+		virtual std::any Visit(SuffixOpNode* node) override;
 		virtual std::any Visit(NewOpNode* node) override;
 		virtual std::any Visit(DeleteOpNode* node) override;
 		//virtual std::any Visit(ExprListNode* node) override;

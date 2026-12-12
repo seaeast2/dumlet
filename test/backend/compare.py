@@ -144,10 +144,26 @@ def difference(before, after):
 
 
 def compare(folder, reference=None, *, summary="summary.json"):
-    def load(path):
-        return {f.parent.name: json.loads(f.read_bytes()) for f in path.glob("*/result.json")}
+    def load(path, archived=False):
+        records = {}
+        for f in path.glob("*/result.json"):
+            name = f.parent.name
+            record = json.loads(f.read_bytes())
+            if archived and name.endswith(".cs") and record["input"] == name:
+                # Only the old filename and diagnostic locations changed.
+                # Keep expected values, source hashes and VM output exact.
+                name = name[:-3] + ".dum"
+                record["input"] = name
+                if record["stage"] in ("compile", "external"):
+                    for key in ("stdout", "stderr"):
+                        if record[key]:
+                            record[key] = re.sub(r"\.cs(?=\s*:\s*\d+:)", ".dum", record[key])
+            if name in records:
+                raise ValueError(f"duplicate result for {name}")
+            records[name] = record
+        return records
     current = load(folder)
-    baseline = load(reference) if reference else {}
+    baseline = load(reference, archived=True) if reference else {}
     if not current or reference and not baseline:
         raise ValueError("no results discovered")
     changed, intentional, failed = {}, {}, {}
@@ -163,10 +179,10 @@ def compare(folder, reference=None, *, summary="summary.json"):
         if key:
             # The invalid float return used to reach the external backend.
             # Require a normal compiler rejection at the original expression.
-            if (name == "return_01.cs" and old and old["stage"] == "external"
+            if (name == "return_01.dum" and old and old["stage"] == "external"
                     and new["stage"] == "compile" and new["exitCode"] in range(1, 256)
                     and old["sourceHash"] == new["sourceHash"] and old["target"] == new["target"]
-                    and re.search(r"return_01.cs\s*:\s*10:", new["stderr"] + new["stdout"])):
+                    and re.search(r"return_01\.dum\s*:\s*10:", new["stderr"] + new["stdout"])):
                 intentional[name] = "earlier invalid return diagnostic"
                 continue
             changed[name] = key
@@ -189,8 +205,8 @@ def collect(build, out, sources, backend, mode, jobs, dump=False):
                     sources={p.name: digest(p) for p in sources})
     manifest["libraries"] = {
         str(p.relative_to(TESTS)): digest(p) for directory in TESTS.iterdir()
-        if directory.is_dir() and directory.name not in ("tmp", "backend", "frontend")
-        for p in directory.rglob("*.cs")
+        if directory.is_dir() and directory.name not in ("tmp", "backend", "frontend", "grammar")
+        for p in directory.rglob("*.dum")
     }
     save(out / "manifest.json", manifest)
     with ThreadPoolExecutor(jobs) as pool:
@@ -215,7 +231,7 @@ def main():
         parser.error("expected a positive repeat count")
     build = args.bin.resolve()
     mode = f"{args.opt}-{args.regalloc}" if args.backend == "dvm" else "original"
-    sources = sorted(args.fixtures.resolve().glob("*.cs"))
+    sources = sorted(args.fixtures.resolve().glob("*.dum"))
     error = False
     reference = args.baseline
     if reference and (reference / "legacy" / "original").is_dir():

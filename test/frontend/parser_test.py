@@ -33,7 +33,7 @@ class ParserTest(unittest.TestCase):
     def check(self, source, *options, error=None, compile_ir=False):
         # A new stem for every run makes stale artifact reuse observable.
         self.index += 1
-        path = self.work / f"case{self.index}.cs"
+        path = self.work / f"case{self.index}.dum"
         path.write_bytes(source.encode("utf-8"))
         out = path.with_suffix(".vm")
         dump = self.work / f"ir{self.index}"
@@ -47,21 +47,38 @@ class ParserTest(unittest.TestCase):
         return text
 
     def dump(self, source, *options):
-        path = self.work / "tree.cs"
+        path = self.work / "tree.dum"
         path.write_bytes(source.encode("utf-8"))
         return json.loads(self.invoke(COMPILER, "--dump-ast", *options, path))
 
     def test_operators(self):
-        for op in "+ - * / && || == != += -= *= /= []".split():
+        for op in "+ - * / && || == != += -= *= /= [] & | ^ ~ << >> &= |= ^= <<= >>=".split():
             with self.subTest(op=op):
-                self.check(f"""
-                    int operator{op}(int x, int y);
-                    <T> T operator{op}(T x, T y) {{ return x; }}
+                parameter = "" if op == "~" else "T x"
+                argument = "" if op == "~" else "x"
+                tree = self.dump(f"""
                     class C {{
-                        const C operator{op}(C x) {{ return this; }}
-                        <T> T operator{op}(T x);
+                        <T> C operator {op}({parameter}) {{ return this; }}
                     }}
+                    void test() {{ obj.operator {op}({argument}); }}
                 """)
+                method = tree["classes"][0]["methods"][0]
+                self.assertEqual(method["name"], "operator" + op)
+                self.assertEqual(method["typeParams"][0]["name"], "T")
+                call = tree["functions"][0]["body"]["statements"][0]["expr"]
+                self.assertEqual(call["kind"], "FuncCallNode")
+                self.assertEqual(call["callee"]["name"], method["name"])
+                self.assertEqual(call["callee"]["parent"]["name"], "obj")
+        tree = self.dump("""
+            <T> T operator&(C lhs, T rhs) { return rhs; }
+            C operator~(C arg) { return arg; }
+            void test() { operator&(a, b); operator~(a); }
+        """)
+        first, second, test = tree["functions"]
+        self.assertEqual(first["typeParams"][0]["name"], "T")
+        self.assertEqual([first["name"], second["name"]], ["operator&", "operator~"])
+        self.assertEqual([s["expr"]["callee"]["name"] for s in test["body"]["statements"]],
+                         ["operator&", "operator~"])
 
     def test_declarations(self):
         self.check("""
@@ -119,6 +136,8 @@ class ParserTest(unittest.TestCase):
                 i <= j >= k < l > m << n >> o + p - q * r / s % t;
                 a ? b : c ? d : e;
                 (T)x; (T)(a+b); (T)(U)x;
+                (flags & mask) != 0; (a+b)*c; (a).field; (a)[i];
+                (a) + b; (a) - b; (int)-x; (T)(-x); (Box<T>)-x;
                 f<T>(x); obj.f(x).g()[i]; this.field; g().f<T>(x);
                 f<int>; a<b> c; a < b; x = a < b > c;
                 x += y; x -= y; x *= y; x /= y;
@@ -142,7 +161,8 @@ class ParserTest(unittest.TestCase):
     def test_rejections(self):
         # The marker is the token where a parser should first reject the input.
         statements = [
-            "a=b|=c;", "f(a|=b);", "|++i;", "f()|();", "(a|+b)*c;",
+            "a=b|=c;", "f(a|=b);", "|++i;", "f()|();", "(a+|)*c;",
+            "a.operator+|;", "operator&|;", "a.operator|%(b);",
             "new T[2][|];", "new T[][|2];", "new T[]|;", "x |>>>= 1;",
             "for (i |= 0; ; ) ;", "for (;; i |= 1) ;", "x++|++;",
             "a instanceof T |instanceof U;", "delete |this.x;", "return a|=1;",
@@ -155,11 +175,12 @@ class ParserTest(unittest.TestCase):
             "interface I { int f() |{} }", "int f(int|);", "List<List<int|>> x;",
             "|const int x;", "f|();", "|}", "class C { int x;|", "void f(){|",
         ]
+        globals_ += [f"int operator |{op}(int x);" for op in "%= > <= >= ! ++ -- () =".split()]
         for marked in globals_ + ["void f(){ " + stmt + " }" for stmt in statements]:
             with self.subTest(marked=marked):
                 column = marked.index("|")
                 text = self.check(marked.replace("|", ""), error="syntax error")
-                self.assertIn(f".cs : 1:{column} ", text)
+                self.assertIn(f".dum : 1:{column} ", text)
                 self.assertIn("^", text)
 
     def test_diagnostics(self):
@@ -174,11 +195,11 @@ class ParserTest(unittest.TestCase):
                 report = self.check(source, compile_ir=True, error="syntax error")
                 self.assertEqual(report.count("syntax error"), 2, report)
                 for number, line in enumerate(source.splitlines(), 1):
-                    self.assertIn(f".cs : {number}:{line.index(';')} ", report)
+                    self.assertIn(f".dum : {number}:{line.index(';')} ", report)
                     self.assertIn(line, report)
 
         report = self.check('\ufeff// 주석\r\n\t/*한글*/ int x = ;', error="syntax error")
-        self.assertIn(".cs : 2:16 ", report)
+        self.assertIn(".dum : 2:16 ", report)
         self.assertIn("\t" + " " * 15 + "^", report)
         self.check('string bad = "unfinished', compile_ir=True, error="unterminated string")
         self.check("int x = 1; /*", compile_ir=True, error="unterminated block comment")
@@ -186,12 +207,12 @@ class ParserTest(unittest.TestCase):
         # Instantiating T = int makes the implicit null assignment invalid.
         # Its diagnostic must refer to the target in the imported generic body.
         statement = "    ~Bucket() { delete items[0]; }"
-        (self.work / "bucket.cs").write_text(
+        (self.work / "bucket.dum").write_text(
             "class Bucket<T> {\n    T[] items;\n" + statement + "\n}", encoding="utf-8"
         )
         report = self.check(
             "import bucket; int main(){ Bucket<int> b = new Bucket<int>(); return 0; }",
-            "-I", self.work, compile_ir=True, error="bucket.cs : 3:"
+            "-I", self.work, compile_ir=True, error="bucket.dum : 3:"
         )
         self.assertIn(statement, report)
         self.assertIn("^", report)
@@ -201,23 +222,23 @@ class ParserTest(unittest.TestCase):
         first, second = self.work / "first", self.work / "second"
         first.mkdir()
         second.mkdir()
-        (first / "lib.cs").write_text("import other; int value = 3;", encoding="utf-8")
-        (first / "other.cs").write_text("import lib; void f() {}", encoding="utf-8")
-        (second / "lib.cs").write_text("int ok;\nint bad = ;", encoding="utf-8")
+        (first / "lib.dum").write_text("import other; int value = 3;", encoding="utf-8")
+        (first / "other.dum").write_text("import lib; void f() {}", encoding="utf-8")
+        (second / "lib.dum").write_text("int ok;\nint bad = ;", encoding="utf-8")
         self.check("import lib; import lib;", "-I", first, "-I", second)
         report = self.check("import lib; import lib;", "-I", second, "-I", first,
                             compile_ir=True, error="syntax error")
-        self.assertEqual(report.count("lib.cs : 2:10 "), 1, report)
+        self.assertEqual(report.count("lib.dum : 2:10 "), 1, report)
+        # A file with the retired extension must not satisfy an import.
+        (first / "missing.cs").write_text("int obsolete;", encoding="utf-8")
         report = self.check("import missing;", "-I", first, compile_ir=True,
                             error="cannot find import")
-        self.assertIn(".cs : 1:7 ", report)
-        self.assertIn("missing.cs", report)
+        self.assertIn(".dum : 1:7 ", report)
+        self.assertIn("missing.dum", report)
         self.assertIn(str(first), report)
 
     def test_unsupported(self):
         for source in [
-            "int operator+(int a, int b);",
-            "class T { <U> U operator[](int index); }",
             "void f(){ for (const T t : ts) use(t); }",
             "bool f(){ return value instanceof T; }",
             "void f(){ identity<int>(3); }",
@@ -232,7 +253,7 @@ class ParserTest(unittest.TestCase):
                 self.check(source)
                 report = self.check(source, compile_ir=True, error="unsupported:")
                 self.assertNotIn("syntax error", report)
-                self.assertIn(".cs : 1:", report)
+                self.assertIn(".dum : 1:", report)
 
     def test_literals(self):
         self.check(r"""
@@ -288,6 +309,13 @@ class ParserTest(unittest.TestCase):
         stmt = tree["functions"][0]["body"]["statements"][0]
         self.assertEqual(stmt["column"], source.index("="))
         self.assertEqual(stmt["column"], stmt["expr"]["column"])
+        source = "C operator~(C x) { return x; } void f(){ ~x; a[3]; x.operator<<(i); }"
+        decl, fn = self.dump(source)["functions"]
+        unary, subscript, call = [s["expr"] for s in fn["body"]["statements"]]
+        self.assertEqual(decl["column"], source.index("~"))
+        self.assertEqual(unary["column"], source.index("~x") + 1)
+        self.assertEqual(subscript["column"], source.index("3"))
+        self.assertEqual(call["callee"]["column"], source.index("<<"))
 
     def test_nested_array_types(self):
         tree = self.dump("int[][] a = new int[][]{{1,2},{3,4}};")
@@ -358,7 +386,7 @@ class ParserTest(unittest.TestCase):
         self.assertEqual([e["op"] for e in expressions], ops)
         for line, expr in enumerate(expressions, 2):
             self.assertEqual(expr["kind"], "AssignNode" if expr["op"] == "=" else "OpAssignNode")
-            self.assertEqual((expr["file"], expr["line"], expr["column"]), ("tree.cs", line, 2))
+            self.assertEqual((expr["file"], expr["line"], expr["column"]), ("tree.dum", line, 2))
 
     def test_compound_assignment(self):
         for op, opcode in [("&=", "and"), ("|=", "or"), ("^=", "xor"),
@@ -374,15 +402,15 @@ class ParserTest(unittest.TestCase):
         self.assertIn("main.i", ir)
         self.assertIn("printf", ir)
         self.assertLess(ir.index(" = Mul "), ir.index(" = Add "))
-        self.assertRegex(ir, r"@\d+:[^\r\n]*case1\.cs:2:\d+")
+        self.assertRegex(ir, r"@\d+:[^\r\n]*case1\.dum:2:\d+")
         debug = json.loads((self.work / "case1.obj.json").read_bytes())
-        main = debug["debug_infos"]["case1.cs"]["main.i"]
+        main = debug["debug_infos"]["case1.dum"]["main.i"]
         self.assertIn("2", main["line_infos"])
 
     def test_runtime(self):
         driver, vm = (COMPILER.with_name(tool) for tool in ("dl.exe", "dvm.exe"))
         self.assertTrue(driver.is_file() and vm.is_file(), "missing dl.exe or dvm.exe")
-        path = self.work / "main.cs"
+        path = self.work / "main.dum"
         path.write_text("int main() { return 1 + ; }", encoding="utf-8")
         self.invoke(driver, path, "-o", self.work / "bad", error="syntax error")
         self.assertFalse((self.work / "bad.ssa").exists())

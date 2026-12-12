@@ -1,0 +1,5 @@
+void printf(string format, int n);
+
+void show(int n) {
+    printf("%d", n);
+}

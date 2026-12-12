@@ -56,10 +56,14 @@ std::any dumlet::ValueEvaluator::Visit(BinaryOpNode* node)
 {
 	std::any result, result_lhs, result_rhs;
 
-	if (mode_ == EEvalMode::eIntMode)
+	if (mode_ != EEvalMode::eFloatMode)
 	{
+		const auto outerMode = mode_;
+		if (OpKindUtil::IsBitOp(node->GetOp()))
+			mode_ = EEvalMode::eBitOperand;
 		result_lhs = node->GetLHS()->Accept(this);
 		result_rhs = node->GetRHS()->Accept(this);
+		mode_ = outerMode;
 
 		if (result_lhs.has_value() && result_rhs.has_value())
 		{
@@ -87,6 +91,26 @@ std::any dumlet::ValueEvaluator::Visit(BinaryOpNode* node)
 			case EBinOpKind::eMod:
 				if (rhs == 0) return {};
 				value = lhs % rhs;
+				break;
+			case EBinOpKind::eBitAnd:
+				value = lhs & rhs;
+				break;
+			case EBinOpKind::eBitOr:
+				value = lhs | rhs;
+				break;
+			case EBinOpKind::eBitXor:
+				value = lhs ^ rhs;
+				break;
+			case EBinOpKind::eBitLShift:
+				if (rhs < 0 || rhs >= 32) return {};
+				// Shift unsigned bits and map the result back to signed i32.
+				value = static_cast<uint32_t>(lhs) << rhs;
+				if (value > INT32_MAX) value -= int64_t{1} << 32;
+				break;
+			case EBinOpKind::eBitRShift:
+				if (rhs < 0 || rhs >= 32) return {};
+				// Sign-extend without shifting a negative C++ operand.
+				value = lhs < 0 ? ~(~lhs >> rhs) : lhs >> rhs;
 				break;
 			default:
 				return {};
@@ -133,7 +157,7 @@ std::any dumlet::ValueEvaluator::Visit(IntegerLiteralNode* node)
 {
 	std::any result;
 
-	if (mode_ == EEvalMode::eIntMode)
+	if (mode_ != EEvalMode::eFloatMode)
 	{
 		result = (int)node->GetValue();
 	}
@@ -147,6 +171,7 @@ std::any dumlet::ValueEvaluator::Visit(IntegerLiteralNode* node)
 
 std::any dumlet::ValueEvaluator::Visit(FloatLiteralNode* node)
 {
+	if (mode_ == EEvalMode::eBitOperand) return {};
 	std::any result;
 
 	if (mode_ == EEvalMode::eIntMode)
@@ -165,6 +190,7 @@ std::any dumlet::ValueEvaluator::Visit(FloatLiteralNode* node)
 
 std::any dumlet::ValueEvaluator::Visit(BoolLiteralNode* node)
 {
+	if (mode_ == EEvalMode::eBitOperand) return {};
 	std::any result;
 
 	if (mode_ == EEvalMode::eIntMode)
@@ -182,10 +208,14 @@ std::any dumlet::ValueEvaluator::Visit(BoolLiteralNode* node)
 std::any dumlet::ValueEvaluator::Visit(UnaryOpNode* node)
 {
 	std::any result;
+	const auto outerMode = mode_;
+	if (mode_ == EEvalMode::eIntMode && node->GetOp() == EBinOpKind::eBitNot)
+		mode_ = EEvalMode::eBitOperand;
 	result = node->GetExpr()->Accept(this);
+	mode_ = outerMode;
 	if (result.has_value())
 	{
-		if (mode_ == EEvalMode::eIntMode)
+		if (mode_ != EEvalMode::eFloatMode)
 		{
 			int value = std::any_cast<int>(result);
 			if (node->GetOp() == EBinOpKind::ePlus)
@@ -197,6 +227,10 @@ std::any dumlet::ValueEvaluator::Visit(UnaryOpNode* node)
 				if (value == INT_MIN) return {};
 				value = -value;
 				result = value;
+			}
+			else if (node->GetOp() == EBinOpKind::eBitNot)
+			{
+				result = ~value;
 			}
 			else
 			{

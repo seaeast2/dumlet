@@ -1,0 +1,6 @@
+// error: no matching operator
+class Bits { int operator~() { return 0; } }
+int main() {
+    Bits b = new Bits();
+    return b.operator~(1);
+}

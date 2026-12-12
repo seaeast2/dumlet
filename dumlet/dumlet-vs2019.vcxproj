@@ -234,6 +234,7 @@
     <ClCompile Include="Scope.cpp" />
     <ClCompile Include="Sema.cpp" />
     <ClCompile Include="LocalResolver.cpp" />
+    <ClCompile Include="OperatorResolver.cpp" />
     <ClCompile Include="Stmt.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="Type.cpp" />

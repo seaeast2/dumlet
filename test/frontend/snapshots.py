@@ -32,6 +32,15 @@ def capture(build, out, source):
             json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
 
+def archived_locations(node):
+    # Older snapshots refer to the same sources before the extension migration.
+    # Never rewrite token text, string literals or arbitrary AST values.
+    filename = node.get("file")
+    if isinstance(filename, str) and filename.endswith(".cs"):
+        node["file"] = filename[:-3] + ".dum"
+    return node
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("compiler", type=Path)
@@ -42,7 +51,7 @@ def main():
     args.output.mkdir(exist_ok=True, parents=True)
     if args.reference and args.reference.resolve() == args.output.resolve():
         parser.error("Choose a separate output directory for this compiler")
-    sources = sorted((ROOT / "test").glob("*.cs"))
+    sources = sorted((ROOT / "test").glob("*.dum"))
     if not sources:
         parser.error("no source fixtures discovered")
     errors = []
@@ -58,10 +67,15 @@ def main():
             changed = []
             for source in sources:
                 path = Path(source.name) / kind
-                if source.name in errors or not (args.reference / path).exists():
+                reference_path = args.reference / path
+                archived = not reference_path.parent.exists()
+                if archived:
+                    reference_path = args.reference / source.with_suffix(".cs").name / kind
+                if source.name in errors or not reference_path.is_file():
                     changed.append(source.name)
                     continue
-                reference = json.loads((args.reference / path).read_text(encoding="utf-8"))
+                reference = json.loads(reference_path.read_bytes(),
+                                       object_hook=archived_locations if archived else None)
                 current = json.loads((args.output / path).read_text(encoding="utf-8"))
                 if reference != current:
                     changed.append(source.name)

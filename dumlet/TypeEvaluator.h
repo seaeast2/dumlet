@@ -5,6 +5,7 @@
 namespace dumlet
 {
 	class Sema;
+	enum class EBinOpKind : int;
 
 	/*
 	* ExprNode의 type 을 리턴한다.
@@ -26,7 +27,10 @@ namespace dumlet
 		Type* Evaluate(ExprNode* expr);
 
 		// expr 을 cmpty 으로 평가 가능 여부를 반환
-		bool CanEvaluate(Type* cmpty, ExprNode* expr); 
+		bool CanEvaluate(Type* cmpty, ExprNode* expr);
+
+		// Shared by overload resolution and the final type checker.
+		static Type* BitwiseResult(EBinOpKind op, Type* lhs, Type* rhs = nullptr);
 
 	private:
 

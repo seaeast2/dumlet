@@ -1,0 +1,37 @@
+void printf(string format, int value);
+
+void emit(int value) {
+    printf("%d,", value);
+    return;
+}
+
+int main() {
+    ;
+    {}
+    {
+        int first = 7;
+        if (true)
+            if (false) emit(0);
+            else emit(first);
+    }
+
+    for (int i = 0, j = 4; i < j; i++, j--) {
+        if (i == 0) continue;
+        emit(10 * i + j);
+    }
+    int left = 0, right = 7;
+    for (left++, right++; left < 3; left++, right++)
+        emit(10 * left + right);
+
+    for (;;) {
+        emit(left);
+        break;
+    }
+    while (left > 1) left--;
+    do {
+        left++;
+        if (left == 2) continue;
+        emit(left);
+    } while (left < 3);
+    return 0;
+}

@@ -109,7 +109,7 @@ int main(int argc, char** argv) try {
         if (arg == "--help") {
             std::cout << "dumlet [-I dir] [-r] [-d] [-init_once] [-v] [--backend=dvm] "
                          "[--opt=0|1|2] [--regalloc=stack|linear] [--verify-ir] "
-                         "[--dump-ir=dir] -o out.vm file.cs ...\n";
+                         "[--dump-ir=dir] -o out.vm file.dum ...\n";
             return 0;
         }
         if (arg == "-o" || arg == "-r" || arg == "-v" || arg == "-init_once" ||
@@ -135,8 +135,8 @@ int main(int argc, char** argv) try {
     options.validate();
     if (inputs.empty() || (dump_tokens && (inputs.size() != 1 || dump_ast || parse_only))) {
         std::cerr << "Usage: dumlet [-I dir] [-r] [-d] [-init_once] [-v] "
-                     "(-o out.vm | --parse-only | --dump-ast) file.cs ...\n"
-                     "       dumlet --dump-tokens file.cs\n";
+                     "(-o out.vm | --parse-only | --dump-ast) file.dum ...\n"
+                     "       dumlet --dump-tokens file.dum\n";
         return 1;
     }
 

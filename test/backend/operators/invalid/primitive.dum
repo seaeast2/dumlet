@@ -1,0 +1,6 @@
+// error: operator requires a class operand
+int operator^(int a, int b) { return 7; }
+
+int main() {
+    return 0;
+}

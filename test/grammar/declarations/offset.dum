@@ -1,0 +1,5 @@
+int offset = 7;
+
+int shifted(int x) {
+    return x + offset;
+}

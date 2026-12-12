@@ -1,0 +1,10 @@
+enum Empty {}
+enum Status { Off, Ready = 2 * 3, Running, Stopped = -1, Idle }
+
+int code(Status s) {
+    switch (s) {
+        case Ready: return 10;
+        case Running: return 20;
+        default: return 30;
+    }
+}

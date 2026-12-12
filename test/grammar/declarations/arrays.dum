@@ -1,0 +1,9 @@
+void printf(string format, int n);
+
+int main() {
+    int[][] grid = {{3, 8,}, {13, 21},};
+    int[] row = {2, 5, 7};
+    int i = 1, j = 0;
+    printf("%d", grid[i][j] + row[i]);
+    return 0;
+}

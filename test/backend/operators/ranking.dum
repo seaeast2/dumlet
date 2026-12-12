@@ -1,0 +1,27 @@
+void printf(string format, int value);
+
+class Bits {
+    int operator&(float x) { return 7; }
+    int operator&(int x) { return 9; }
+    int operator^(float x) { return 4; }
+    Bits operator~() { return this; }
+    Bits operator[](int i) { return this; }
+    int value;
+}
+int operator^(Bits left, int right) { return 5; }
+
+int main() {
+    Bits b = new Bits();
+    b.value = 3;
+    printf("A%d", b & 1);
+    printf("B%d", b & 1.0f);
+    printf("C%d", b ^ 1);
+    printf("D%d", b.operator^(1));
+    printf("E%d", operator^(b, 1));
+    printf("F%d", (~b)[0].value);
+    if (b == b && b != null) printf("G%d", 1);
+    delete b;
+    return 0;
+}
+
+/* >>>A9B7C5D4E5F3G1<<< */

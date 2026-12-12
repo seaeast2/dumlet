@@ -1,0 +1,7 @@
+// error: operator[] result is not assignable
+class Bits { int operator[](int i) { return i; } }
+int main() {
+    Bits b = new Bits();
+    b[0]++;
+    return 0;
+}

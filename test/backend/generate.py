@@ -91,7 +91,7 @@ def fixtures(out, seed, count, size):
     for n in range(seed, seed + count):
         rows = program(n, size)
         for pair in (False, True):
-            source = out / f"seed{n}_{int(pair)}.cs"
+            source = out / f"seed{n}_{int(pair)}.dum"
             source.write_text(render(rows, pair), encoding="utf-8")
             originals[source] = (rows, pair)
     return originals

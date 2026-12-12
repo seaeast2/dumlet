@@ -1,0 +1,5 @@
+int mask = 0b10_01;
+float ratio = .25f;
+string letter = 'Q', label = "meter";
+bool active = true, dormant = false;
+object absent = null;

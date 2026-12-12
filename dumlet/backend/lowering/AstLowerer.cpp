@@ -44,6 +44,10 @@ std::string symbolName(FunctionDecl* fd) {
     return fd->GetMotherClass() ? fd->GetMethodName() : fd->GetMangledName();
 }
 
+bool isOperator(FunctionDecl* fd) {
+    return fd->GetMangledName().compare(0, 9, "operator.") == 0;
+}
+
 std::string decode(StringLiteralNode* literal) {
     const auto raw = literal->GetValue();
     std::string bytes;
@@ -165,7 +169,8 @@ struct Body {
     void condition(ExprNode* node, BlockId yes, BlockId no);
     ValueId choice(ExprNode* test, ExprNode* yes = nullptr, ExprNode* no = nullptr);
     ValueId call(FuncCallNode* node);
-    std::vector<ValueId> arguments(ExprListNode* list, ValueId self, const Signature& target);
+    std::vector<ValueId> arguments(ExprListNode* list, ValueId self, const Signature& target,
+                                   bool operatorCall = false);
     ValueId create(NewOpNode* node);
     void initialize(ArrayType* type, ExprListNode* items, ValueId base,
                     const std::vector<ValueId>& steps, int depth);
@@ -205,7 +210,7 @@ Program::Program(Sema& sema, bool debug) : context(*sema.context_), debug(debug)
     // Visit imports before their importers without mutating the context.
     const auto& files = context.imported_files();
     for (auto it = files.rbegin(); it != files.rend(); ++it) {
-        const auto file = *it + ".cs";
+        const auto& file = *it;
         module.files.push_back(file);
         for (auto* cd : context.GetClassDeclsInSourceFile(file))
             for (auto* method : cd->GetOwnMethods()) declare(method);
@@ -248,7 +253,13 @@ Program::Program(Sema& sema, bool debug) : context(*sema.context_), debug(debug)
 
 void Program::declare(FunctionDecl* fd) {
     if (functions.count(fd)) return;
-    functions[fd] = module.declareFunction(symbolName(fd), signature(fd));
+    auto name = symbolName(fd);
+    // DVM symbols cannot exceed 70 bytes or contain brackets from a generic
+    // array specialization. Keep full signatures for virtual dispatch and
+    // use the unique module declaration ordinal for these internal symbols.
+    if (isOperator(fd) && (name.size() > 70 || name.find('[') != std::string::npos))
+        name = "operator.local." + std::to_string(functions.size());
+    functions[fd] = module.declareFunction(name, signature(fd));
     if (fd->GetBody() && !fd->IsIntrinsic()) bodies.push_back(fd);
 }
 
@@ -307,7 +318,7 @@ Body::Body(Program& program, FunctionDecl* fd)
         debug = &program.debugFunctions.emplace_back();
         debug->file = fd->source_file();
         debug->name = fd->GetName();
-        debug->symbol = symbolName(fd);
+        debug->symbol = program.module.get(function.symbol).name;
         debug->returnType = fd->GetReturnType()->GetName();
     }
     size_t i = 0;
@@ -647,6 +658,7 @@ ValueId Body::value(ExprNode* expr) {
 Operand Body::expression(ExprNode* expr) {
     if (!expr) error(b.span, "missing expression");
     Location location(b, expr);
+    if (auto* overloaded = expr->GetOperatorCall()) return call(overloaded);
     switch (expr->GetNodeKind()) {
     case Kind::eIntegerLiteralNode: return b.integer(static_cast<IntegerLiteralNode*>(expr)->GetValue());
     case Kind::eBoolLiteralNode: return b.integer(static_cast<BoolLiteralNode*>(expr)->GetValue());
@@ -790,6 +802,8 @@ ValueId Body::binary(Bin op, ValueId lhs, ValueId rhs) {
 
 void Body::condition(ExprNode* node, BlockId yes, BlockId no) {
     Location location(b, node);
+    // User-defined && and || evaluate both operands, including in a branch.
+    if (auto* overloaded = node->GetOperatorCall()) return condition(overloaded, yes, no);
     if (auto* constant = dynamic_cast<BoolLiteralNode*>(node))
         return b.jump(constant->GetValue() ? yes : no);
     if (auto* test = dynamic_cast<BinaryOpNode*>(node)) {
@@ -832,11 +846,16 @@ ValueId Body::choice(ExprNode* test, ExprNode* yes, ExprNode* no) {
     return read({type, slot});
 }
 
-std::vector<ValueId> Body::arguments(ExprListNode* list, ValueId self, const Signature& target) {
+std::vector<ValueId> Body::arguments(ExprListNode* list, ValueId self, const Signature& target,
+                                     bool operatorCall) {
     std::vector<Operand> pending;
     if (self) pending.emplace_back(self);
     if (list) {
-        for (auto* arg : list->GetExprs()) pending.push_back(expression(arg));
+        for (auto* arg : list->GetExprs()) {
+            // Capture the left operand before any side effects of the right.
+            if (operatorCall) pending.emplace_back(value(arg));
+            else pending.push_back(expression(arg));
+        }
     }
     if (target.params.size() != pending.size())
         error(b.span, "incorrect number of arguments in " + symbolName(source));
@@ -884,7 +903,7 @@ ValueId Body::call(FuncCallNode* node) {
         if (!target->IsCtor() && !target->IsDtor())
             indirect = methodSlot(self, owner->GetMethodIndex(target->GetMangledName()));
     }
-    auto args = arguments(node->GetArgs(), self, sig);
+    auto args = arguments(node->GetArgs(), self, sig, isOperator(target));
     if (indirect) return b.indirect(indirect, sig, std::move(args));
     return b.call(program.function(target), std::move(args));
 }

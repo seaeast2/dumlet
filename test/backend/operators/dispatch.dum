@@ -1,0 +1,37 @@
+void printf(string format, int value);
+
+class Range {
+    int operator<<(int n) { return 10 + n; }
+    int operator>>(int n) { return 20 + n; }
+}
+
+class Offset extends Range {
+    int operator<<(int n) { return 30 + n; }
+}
+
+class Box<T> {
+    T item;
+    Box(T first) { item = first; }
+    T operator[](int i) { return item; }
+    T operator|(T other) { return other; }
+}
+
+int main() {
+    Offset x = new Offset();
+    Range r = x;
+    printf("A%d", r << 1);
+    printf("B%d", x >> 2);
+    printf("C%d", r.operator<<(3));
+    Box<int> numbers = new Box<int>(5);
+    printf("D%d", numbers[1]);
+    printf("E%d", numbers | 8);
+    Box<Range> objects = new Box<Range>(r);
+    Range value = objects[0];
+    printf("F%d", value << 4);
+    delete objects;
+    delete numbers;
+    delete x;
+    return 0;
+}
+
+/* >>>A31B22C33D5E8F34<<< */

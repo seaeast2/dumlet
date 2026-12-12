@@ -110,7 +110,7 @@ def main(single=False):
         if not sources[0].is_file():
             parser.error(f"cannot find {sources[0]}")
     else:
-        sources = sorted(TESTS.glob("*.cs"))
+        sources = sorted(TESTS.glob("*.dum"))
         if not sources or args.jobs < 1:
             parser.error("need at least one test and a positive job count")
 

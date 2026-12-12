@@ -140,7 +140,7 @@ namespace dumlet
 		// import 파일 검색용 path
 		void AddImportPath(const std::string& path);
 		const std::vector<std::string>& GetImportPaths() const { return import_paths_; }
-		std::string FindImportFile(std::string import_name);
+		std::string FindImportFile(const std::string& filename) const;
 
 		void AddImportFile(const std::string importfile);
 		bool IsImportedFile(const std::string importfile);

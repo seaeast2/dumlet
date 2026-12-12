@@ -195,7 +195,18 @@ operatorOp
     | '-='
     | '*='
     | '/='
-    | '['']'
+    | '[' ']'
+    | '&'
+    | '|'
+    | '^'
+    | '~'
+    | '<<'
+    | '>>'
+    | '&='
+    | '|='
+    | '^='
+    | '<<='
+    | '>>='
     ;
 
 closureDeclaration
@@ -634,7 +645,6 @@ expression
     : closureDeclaration // 클로저는 expression 임
     //| conditionalExpression (assignmentOperator expression)?
     | conditionalExpression
-    | '('type')' parExpression
     ;
 
 assignmentOperator
@@ -777,9 +787,10 @@ unaryExpressionNotPlusMinus
     ;
 
 castExpression
-    :  '(' type ')' unaryExpression
-//    :  '(' primitiveType ')' unaryExpression
-//    |  '(' (type | expression) ')' unaryExpressionNotPlusMinus
+    // (x) + y and (x) - y group x. Write (T)(-y) to cast a negative operand.
+    : '(' Identifier ')' unaryExpressionNotPlusMinus
+    | '(' (primitiveType | functionType | Identifier typeArguments) ('[' ']')* ')' unaryExpression
+    | '(' Identifier ('[' ']')+ ')' unaryExpression
     ;
 
 /*postfix
@@ -792,8 +803,9 @@ castExpression
     ;*/
 
 primary
-//    :   parExpression
-    :   'this' // arguments?
+    :   parExpression
+    |   'this' // arguments?
+    |   'operator' operatorOp arguments
 //    |   'super' superSuffix
     |   literal
     |   'new' creator
@@ -882,6 +894,7 @@ typeArgumentsOrDiamond
 
 selector
     :   '.' Identifier typeArguments? arguments?
+    |   '.' 'operator' operatorOp arguments
 //	|	'.' explicitGenericInvocation
 //    |   '.' 'this'
 //    |   '.' 'super' superSuffix

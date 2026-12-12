@@ -1,0 +1,50 @@
+void printf(string format, int value);
+int left;
+
+class Counter {
+    int value;
+    void operator+=(int amount) { value += amount; }
+    int operator[](int index) { return value + index; }
+    bool operator&&(int rhs) { return false; }
+    bool operator||(int rhs) { return false; }
+}
+
+Counter receiver(Counter c) {
+    printf("L%d", c.value);
+    return c;
+}
+
+int trace(int n) {
+    printf("R%d", n);
+    return n;
+}
+
+Counter change(Counter c) {
+    left++;
+    printf("C%d", left);
+    return c;
+}
+
+int operator+(int n, Counter c) { return n * 10 + c.value; }
+bool operator&&(bool flag, Counter c) { return true; }
+bool operator||(bool flag, Counter c) { return false; }
+
+int main() {
+    Counter c = new Counter();
+    c.value = 1;
+    receiver(c) += trace(3);
+    printf("V%d", receiver(c)[trace(5)]);
+    if (receiver(c) && trace(6)) trace(99);
+    if (receiver(c) || trace(7)) trace(99);
+    if (false && receiver(c)) trace(8);
+    if (true || receiver(c)) trace(99);
+    if (false && trace(98) > 0) trace(99);
+    if (true || trace(98) > 0) trace(9);
+    left = 2;
+    printf("V%d", left + change(c));
+    printf("V%d", operator+(left, change(c)));
+    delete c;
+    return 0;
+}
+
+/* >>>L1R3L4R5V9L4R6L4R7L4R8L4R9C3V24C4V34<<< */

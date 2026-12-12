@@ -1,0 +1,7 @@
+// error: no matching operator
+class Bits { int operator<<(Bits rhs) { return 1; } }
+
+int main() {
+    Bits b = new Bits();
+    return b << 1;
+}

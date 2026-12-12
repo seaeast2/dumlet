@@ -1,0 +1,11 @@
+Box plain;
+Box<int>[] boxes;
+Pair<string, Box<float[]> >[][] table;
+int[][] matrix;
+() -> void onTick;
+(int, float, string) -> bool compare;
+((int) -> int, int) -> int apply;
+(object) -> string[] describe;
+() -> () -> void factory;
+
+void bind(const string name, local object value, local const int index) {}

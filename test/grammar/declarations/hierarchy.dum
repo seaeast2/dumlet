@@ -1,0 +1,29 @@
+class Empty {}
+interface Marker {}
+
+interface Reader<T> {
+    T read();
+}
+
+interface Channel<T extends Root, R> extends Reader<T>, Marker {
+    ;
+    const T peek(int index);
+    void reset();
+    <V extends Reader<T> > V convert(V source);
+    <U> void accept(const local U input);
+}
+
+class Queue<T extends Root, K> extends Store<K> implements Channel<T, K>, Marker {
+    ;
+    const int size = 3, limit = 9;
+    T item;
+    Queue(T value) { this.item = value; }
+    <V> Queue(V other, int capacity) {}
+    ~Queue() {}
+    T read() { return item; }
+    T peek(int index);
+    void reset() {}
+    void nativeCall();
+    <U> U get(U fallback) { return fallback; }
+    <U> void accept(U value) {}
+}

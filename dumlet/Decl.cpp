@@ -610,6 +610,55 @@ ASTNode* dumlet::FunctionDecl::Clone()
 	return cloned_fd;
 }
 
+namespace
+{
+	// Keep overload signatures injective. In particular, a class called i is
+	// distinct from int, enum names matter, and (A, BC) differs from (AB, C).
+	std::string OperatorTypeCode(Type* ty)
+	{
+		if (ty->IsIntTy()) return "i";
+		if (ty->IsBoolTy()) return "b";
+		if (ty->IsFloatTy()) return "f";
+		if (ty->IsStringTy()) return "s";
+		if (ty->IsVoidTy()) return "v";
+		if (ty->IsArrayTy())
+		{
+			auto* array = static_cast<ArrayType*>(ty);
+			return "a" + std::to_string(array->GetDimension()) + OperatorTypeCode(array->GetOriginTy());
+		}
+		const auto name = ty->IsGenericTy() ? static_cast<GenericType*>(ty)->GetGenericName() : ty->GetName();
+		return (ty->IsEnumTy() ? "e" : "c") + std::to_string(name.size()) + name;
+	}
+
+	bool MangleOperator(const std::string& name, Type* result, const std::vector<VarDecl*>& params,
+		std::string& symbol)
+	{
+		if (name.compare(0, 8, "operator") != 0) return false;
+		// The reserved word followed by '.' cannot collide with ordinary
+		// functions or methods. Keep the original spelling in the source AST.
+		static const std::pair<const char*, const char*> codes[] = {
+			{"+", "add"}, {"-", "sub"}, {"*", "mul"}, {"/", "div"},
+			{"&&", "land"}, {"||", "lor"}, {"==", "eq"}, {"!=", "ne"}, {"[]", "index"},
+			{"+=", "adda"}, {"-=", "suba"}, {"*=", "mula"}, {"/=", "diva"},
+			{"&", "and"}, {"|", "or"}, {"^", "xor"}, {"~", "not"}, {"<<", "shl"}, {">>", "shr"},
+			{"&=", "anda"}, {"|=", "ora"}, {"^=", "xora"}, {"<<=", "shla"}, {">>=", "shra"}
+		};
+		const auto end = name.find('.', 8);
+		const auto spelling = name.substr(8, end - 8);
+		for (const auto& code : codes)
+		{
+			if (spelling != code.first) continue;
+			symbol = std::string("operator.") + code.second;
+			if (end != std::string::npos) symbol += name.substr(end); // Instantiation suffix
+			symbol += "." + OperatorTypeCode(result);
+			for (auto* param : params)
+				if (param->GetName() != "this") symbol += OperatorTypeCode(param->GetType());
+			return true;
+		}
+		return false;
+	}
+}
+
 void dumlet::FunctionDecl::GenMangledName()
 {
 	/*
@@ -623,6 +672,7 @@ void dumlet::FunctionDecl::GenMangledName()
 	Function Name : hello.vBB
 	Method Name : AA.hello.vBB
 	*/
+	if (MangleOperator(GetName(), retty_node_->GetType(), params_, mangled_name_)) return;
 	mangled_name_ = GetName();
 	mangled_name_ += "." + GetMangledTypeName(retty_node_->GetType());
 	for (auto param : params_)
@@ -798,6 +848,7 @@ void dumlet::GenericFunctionDecl::GenMangledName()
 		Function Name : hello.vBB
 		Method Name : AA.hello.vBB
 	*/
+	if (MangleOperator(GetName(), retty_node_->GetType(), params_, mangled_name_)) return;
 	mangled_name_ = GetName();
 	mangled_name_ += "." + GetMangledTypeName(retty_node_->GetType());
 	for (auto param : params_)

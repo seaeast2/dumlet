@@ -4,6 +4,7 @@
 namespace dumlet
 {
 	class ExprListNode;
+	class FuncCallNode;
 	enum class EAstNodeKind;
 	class ASTVisitor;
 
@@ -47,7 +48,11 @@ namespace dumlet
 	// Expression 을 표현하는 class
 	class ExprNode : public ASTNode {
 		ExprListNode* explicit_type_args_ = nullptr;
+		FuncCallNode* operator_call_ = nullptr;
 	public:
+		// Preserve the parsed expression for diagnostics and bind its implementation once.
+		void SetOperatorCall(FuncCallNode* call) { operator_call_ = call; }
+		FuncCallNode* GetOperatorCall() const { return operator_call_; }
 		void SetExplicitTypeArgs(ExprListNode* args) { explicit_type_args_ = args; }
 		ExprListNode* GetExplicitTypeArgs() const { return explicit_type_args_; }
 	private:

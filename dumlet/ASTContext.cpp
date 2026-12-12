@@ -1,6 +1,7 @@
 #include "stdafx.h"
 
 #include "ASTContext.h"
+#include "ValueEvaluator.h"
 
 
 using namespace dumlet;
@@ -637,6 +638,12 @@ Type* dumlet::ASTContext::ExplicitTypeCasting(Type* to_ty, Type* from_ty)
 	if (to_ty == from_ty)
 		return to_ty;
 
+	// Enum values share the int representation. Crossing the type boundary
+	// in an expression requires an explicit cast.
+	if ((to_ty->IsIntTy() && from_ty->IsEnumTy()) ||
+		(to_ty->IsEnumTy() && from_ty->IsIntTy()))
+		return to_ty;
+
 	if (to_ty->IsBoolTy())
 	{
 		if (from_ty->IsBoolTy() || from_ty->IsIntTy())
@@ -694,6 +701,32 @@ Type* dumlet::ASTContext::ExplicitTypeCasting(Type* to_ty, Type* from_ty)
 	return nullptr;
 }
 
+namespace
+{
+	// Leave only values that the backend can encode directly in global data.
+	// Operators on objects must go through name resolution inside a function,
+	// even when the destination is a primitive type.
+	bool HasStaticInitializer(VarDecl* variable)
+	{
+		auto* init = variable->GetInitializer();
+		if (!init) return true;
+		auto* type = variable->GetType();
+		if (type->IsStringTy())
+			return dynamic_cast<StringLiteralNode*>(init) != nullptr;
+		if (type->IsFloatTy())
+		{
+			float value;
+			return ValueEvaluator().EvaluateFloat(init, value) == EResult::eSuccess;
+		}
+		if (type->IsIntTy() || type->IsBoolTy())
+		{
+			int value;
+			return ValueEvaluator().EvaluateInt(init, value) == EResult::eSuccess;
+		}
+		return false;
+	}
+}
+
 void dumlet::ASTContext::CreateGlobalVarInitFunc(bool init_once)
 {
 	// TODO : 생성되는 Node들에 Token 정보 추가 하기. main 함수 시작 위치 정도로 설정하면 되지 싶음.
@@ -717,18 +750,11 @@ void dumlet::ASTContext::CreateGlobalVarInitFunc(bool init_once)
 	gvar_init_fd->SetBody(bn);
 	AddFuncDecl(gvar_init_fd);
 
-	// 전역 변수 선언중 type 이 class, array 인 것들의 초기화 코드를 gvar_init_fd 의 body로 옮김
-	for (auto gvar : var_decls_)
+	// Run dynamic initializers in declaration order.
+	for (auto* gvar : var_decls_)
 	{
-		if (gvar->GetType()->IsClassTy() || 
-			gvar->GetType()->IsArrayTy()) 
-		{
-			if (gvar->GetInitializer())
-			{
-				ExprStmtNode* e = new ExprStmtNode(gvar->TakeInitializer());
-				bn->AddStmt(e);
-			}
-		}
+		if (!HasStaticInitializer(gvar))
+			bn->AddStmt(new ExprStmtNode(gvar->TakeInitializer()));
 	}
 
 	//__global_var_init() 호출 생성
@@ -772,22 +798,15 @@ void dumlet::ASTContext::AddImportPath(const std::string& path)
 	import_paths_.push_back(path);
 }
 
-std::string dumlet::ASTContext::FindImportFile(std::string import_name)
+std::string dumlet::ASTContext::FindImportFile(const std::string& filename) const
 {
-	// TODO : 추후 정식 확장자로 변경하기.
-	std::string import_filename = import_name + ".cs";
-	std::string fullpath;
-	for (auto import_path : import_paths_)
+	for (const auto& dir : import_paths_)
 	{
-		fullpath = import_path;
-		fullpath += "\\" + import_filename;
-
-		std::ifstream file(fullpath);
-		if (file.good())
-			return fullpath;
+		const auto path = dir + "\\" + filename;
+		if (std::ifstream(path).good())
+			return path;
 	}
-
-	return std::string();
+	return {};
 }
 
 void dumlet::ASTContext::AddImportFile(const std::string importfile)

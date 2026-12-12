@@ -23,7 +23,7 @@ python test/backend/compare.py --bin x64Debug --out test/tmp/candidate --opt 1 -
 python test/backend/cutover.py --root test/tmp/clean --report test/tmp/tools.json
 ```
 
-기준 없이 실행한 `compare.py`는 각 입력의 `>>> ... <<<` 기대값으로 판정한다. 알려진 실패가 있으면 종료 코드가 1이다. 기준을 지정하면 같은 파일의 해시·실패 단계·종료 코드·출력·오류를 비교한다. 이전부터 실패한 사례는 `failed`에 남고, 차이가 있거나 결과가 빠지면 `changed`에 들어간다. `return_01.cs`의 잘못된 반환을 새 컴파일러가 10행에서 먼저 거부하는 경우만 `intentional`로 분리한다. 비교 도구가 이를 판정할 때도 입력 해시와 대상을 검사한다.
+기준 없이 실행한 `compare.py`는 각 입력의 `>>> ... <<<` 기대값으로 판정한다. 알려진 실패가 있으면 종료 코드가 1이다. 기준을 지정하면 같은 파일의 해시·실패 단계·종료 코드·출력·오류를 비교한다. 이전부터 실패한 사례는 `failed`에 남고, 차이가 있거나 결과가 빠지면 `changed`에 들어간다. `return_01.dum`의 잘못된 반환을 새 컴파일러가 10행에서 먼저 거부하는 경우만 `intentional`로 분리한다. 비교 도구가 이를 판정할 때도 입력 해시와 대상을 검사한다.
 
 각 실행의 `manifest.json`에는 도구와 입력 해시, 실행 경로를 남긴다. 입력별 `result.json`과 `*.stdout`, `*.stderr`에 실제 명령, 실행 시간, 파일 크기, 원본 스트림을 보존한다. `--dump`를 추가하면 IR과 할당 지도도 함께 저장한다. `--opt ssa`는 SSA 변환과 제거만 실행하는 검사 경로다. 디버그 옵션을 명시한 파일은 기본 모드와 `0-stack`에서 디버그 옵션을 유지한다. 나머지 모드에서는 일반 프로그램으로 실행하고 `debugDisabled`를 기록한다.
 
@@ -35,6 +35,14 @@ python test/backend/suite.py --bin x64Debug --baseline test/tmp/reference --refe
 ```
 
 `--bin`에는 빌드 폴더를 여러 개 지정할 수 있다. 각 폴더 이름이 비교 기준의 구성 이름과 일치해야 한다. 보관한 전환 전 결과를 사용할 때는 `--reference legacy/original`을 지정한다. 프런트엔드와 문법을 이전 버전과 비교하려면 `--snapshots`에 보관한 기준 스냅숏을 전달한다.
+
+`suite.py`는 각 빌드에서 [문법 검사](../grammar/README.md)와 [연산자 검사](operators.py)를 실행한다. 연산자 검사는 지정한 각 모드에서 멤버와 전역 함수, 명시적 호출, 중첩 연산, 평가 순서, 디버그 심볼과 오류 진단을 검증한다. 별도로 실행하려면 다음 명령을 사용한다.
+
+```powershell
+python test/backend/operators.py --bin x64Debug --out test/tmp/operators
+```
+
+확장자 변경 전에 저장한 기록을 비교할 때는 입력 파일명, 진단의 파일 위치와 AST의 파일명만 새 확장자에 맞춰 읽는다. 원본 해시, 문자열 리터럴, 출력과 행·열 번호는 그대로 비교한다. 예전 도구로 기준을 다시 만들려면 당시의 소스와 라이브러리도 함께 사용한다.
 
 전환 당시의 기준 폴더와 스냅숏이 있으면 다음 명령으로 네 구성을 한 번에 비교할 수 있다. 새 체크아웃에서는 앞의 `compare.py` 명령과 같이 구성별로 `0-stack` 결과를 만들고 그 경로를 기준으로 사용한다.
 

@@ -46,7 +46,8 @@ Type* dumlet::TypeReplacer::ReplaceType(GenericType* param_ty)
 		{
 			GenericType* gty = static_cast<GenericType*>((*ty_var_itr));
 			Type* replaced_ty = ReplaceType(gty);
-			(*ty_var_itr) = replaced_ty; // 타입 교환
+			if (replaced_ty)
+				(*ty_var_itr) = replaced_ty; // 타입 교환
 		}
 	}
 
@@ -102,6 +103,13 @@ Type* dumlet::TypeReplacer::ReplaceTypeImpl(GenericType* param_ty)
 	Type* replaced_type = ReplaceType(param_ty);
 	if (!replaced_type)
 	{
+		// A concrete named parameter (for example Mask in a generic
+		// operator^(Mask, T)) is parsed as a GenericType too.
+		const auto name = param_ty->GetGenericName();
+		if (auto* type = context_->FindClassType(name))
+			return type;
+		if (auto* type = context_->FindEnumType(name))
+			return type;
 		return nullptr;
 	}
 

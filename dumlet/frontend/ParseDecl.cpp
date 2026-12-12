@@ -130,17 +130,22 @@ namespace dumlet
         return modifiers;
     }
 
-    std::string Parser::ParseOperatorName()
+    std::string Parser::ParseOperatorName(SourceSpan& symbol)
     {
+        symbol = Peek().span;
         switch (Peek().kind)
         {
         case K::ADD: case K::SUB: case K::MUL: case K::DIV:
         case K::AND: case K::OR: case K::EQUAL: case K::NOTEQUAL:
         case K::ADD_ASSIGN: case K::SUB_ASSIGN: case K::MUL_ASSIGN: case K::DIV_ASSIGN:
+        case K::BITAND: case K::BITOR: case K::CARET: case K::TILDE:
+        case K::LSHIFT: case K::RSHIFT:
+        case K::AND_ASSIGN: case K::OR_ASSIGN: case K::XOR_ASSIGN:
+        case K::LSHIFT_ASSIGN: case K::RSHIFT_ASSIGN:
             return "operator" + Advance().text;
         case K::LBRACK:
             Advance();
-            Consume(K::RBRACK, "Expected ']' in operator[].");
+            symbol.end = Consume(K::RBRACK, "Expected ']' in operator[].").span.end;
             return "operator[]";
         default:
             Error(Peek(), "Expected an overloadable operator.");
@@ -170,7 +175,8 @@ namespace dumlet
 
         const Token& name = Peek();
         const bool isOperator = !isInterface && !ctor && !dtor && Match(K::OPERATOR);
-        std::string text = isOperator ? ParseOperatorName()
+        SourceSpan symbol;
+        std::string text = isOperator ? ParseOperatorName(symbol)
                                       : Consume(K::Identifier, "Expected a declaration name.").text;
         if (dtor)
             text += ".dtor";
@@ -192,7 +198,8 @@ namespace dumlet
 
         auto* method = Make<GenericFunctionDecl>(result, text);
         // Interface methods use the opening parenthesis as their debug position.
-        method->SetToken(isInterface ? Peek().span : (params.empty() ? name.span : start.span));
+        const auto& methodSpan = isInterface ? Peek().span : (params.empty() ? name.span : start.span);
+        method->SetToken(isOperator ? symbol : methodSpan);
         method->set_source_file(GetSourceFile());
         method->SetModifier(modifiers);
         method->SetCtor(ctor);
@@ -224,8 +231,6 @@ namespace dumlet
             method->SetBody(ParseBlock());
         }
 
-        if (isOperator)
-            Unsupported(name, "Operator declarations");
         if (ctor && !owner)
             Unsupported(name, "Global generic constructors");
         if ((ctor || dtor) && owner && name.text != owner->GetName())

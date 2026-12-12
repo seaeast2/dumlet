@@ -1,0 +1,26 @@
+void printf(string format, int value);
+
+class Cell {
+    int value;
+    Cell(int n) { this.value = n; }
+    int read() { return this.value; }
+    ~Cell() { printf("D%d", value); }
+}
+
+class Grid<T> {
+    T[] cells;
+    Grid() { cells = new T[2]; }
+    T get(int index) { return cells[index]; }
+}
+
+int main() {
+    Grid<Cell> grid = new Grid<Cell>();
+    grid.cells[0] = new Cell(5);
+    grid.cells[1] = new Cell(9);
+    printf("V%d", grid.get(0).read() + grid.cells[1].value);
+    delete grid.cells[1];
+    delete grid.cells[0];
+    delete grid.cells;
+    delete grid;
+    return 0;
+}

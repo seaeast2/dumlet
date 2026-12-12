@@ -22,7 +22,7 @@ class ExecutionTest(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            source = root / "program.cs"
+            source = root / "program.dum"
             source.write_text(
                 'void printf(string s, int n);\n' + helpers + '\nint main(){\n' +
                 body + '\nreturn 0;\n}\n', encoding="utf-8"

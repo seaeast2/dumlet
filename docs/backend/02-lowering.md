@@ -96,11 +96,11 @@ join
 
 | 검사할 입력 | 02단계에서 확인할 IR | 다음 단계의 실행 비교값 |
 | --- | --- | --- |
-| [generics_04.cs](../../test/generics_04.cs), [generics_07.cs](../../test/generics_07.cs) | 구체 타입별 호출 대상, 인터페이스 메서드 순서와 thunk | 각각 `hello0990.000000world02.000000`, `hello10world99` |
-| [arr_06.cs](../../test/arr_06.cs), [arr_10.cs](../../test/arr_10.cs) | 다차원 간격, 객체 원소 접근과 삭제 후 널 대입 | 각각 `19`, `99` |
-| [class_05.cs](../../test/class_05.cs), [closure_11.cs](../../test/closure_11.cs) | 상속 필드 위치, 두 클로저가 참조하는 동일한 박싱 객체 | 각각 `18`, `world99hello99world100hello100` |
-| [refcnt_03.cs](../../test/refcnt_03.cs), [global_var_03.cs](../../test/global_var_03.cs) | ARC 후처리 순서와 최초 실행 조건 | `-r`에서 `hello`, `dl -c`와 `dvm -t`에서 `hello99` 한 번 |
-| [debug_01.cs](../../test/debug_01.cs), [switch_02.cs](../../test/switch_02.cs) | 파일별 행·열, 지역 슬롯, 그룹 분기와 종료 경로 | 기존 디버그 위치와 `switch`의 출력 `hello` |
+| [generics_04.dum](../../test/generics_04.dum), [generics_07.dum](../../test/generics_07.dum) | 구체 타입별 호출 대상, 인터페이스 메서드 순서와 thunk | 각각 `hello0990.000000world02.000000`, `hello10world99` |
+| [arr_06.dum](../../test/arr_06.dum), [arr_10.dum](../../test/arr_10.dum) | 다차원 간격, 객체 원소 접근과 삭제 후 널 대입 | 각각 `19`, `99` |
+| [class_05.dum](../../test/class_05.dum), [closure_11.dum](../../test/closure_11.dum) | 상속 필드 위치, 두 클로저가 참조하는 동일한 박싱 객체 | 각각 `18`, `world99hello99world100hello100` |
+| [refcnt_03.dum](../../test/refcnt_03.dum), [global_var_03.dum](../../test/global_var_03.dum) | ARC 후처리 순서와 최초 실행 조건 | `-r`에서 `hello`, `dl -c`와 `dvm -t`에서 `hello99` 한 번 |
+| [debug_01.dum](../../test/debug_01.dum), [switch_02.dum](../../test/switch_02.dum) | 파일별 행·열, 지역 슬롯, 그룹 분기와 종료 경로 | 기존 디버그 위치와 `switch`의 출력 `hello` |
 
 ### 완료 기준
 

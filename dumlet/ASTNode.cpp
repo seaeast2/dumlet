@@ -399,6 +399,8 @@ std::any ASTNode::Accept(ASTVisitor* visitor)
 
 std::any dumlet::ExprNode::Accept(ASTVisitor* visitor)
 {
+	if (operator_call_)
+		return operator_call_->Accept(visitor);
 	return ASTNode::Accept(visitor);
 }
 

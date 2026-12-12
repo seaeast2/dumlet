@@ -1,0 +1,15 @@
+import offset;
+import console;
+import offset;
+
+;
+int spare, first = 3, second = 5;
+
+<T> T identity(T value) {
+    return value;
+}
+
+int main() {
+    show(shifted(identity(first * second)));
+    return 0;
+}

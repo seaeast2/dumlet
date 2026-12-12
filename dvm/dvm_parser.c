@@ -747,7 +747,7 @@ static int dvm_parse_debug(dvm_ctx* vm) {
 	int run = 1;
 	if (strcmp(cur_tok->str, ".file") == 0) {
 		/* .file 디렉티브에서 파일 디버그 정보 추출
-			ex) .file 1 "hello.cs" */
+			ex) .file 1 "hello.dum" */
 		int debug_file_index = 0;
 
 		/* debug file index 수집 */

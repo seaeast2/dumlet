@@ -1,0 +1,33 @@
+void printf(string format, int value);
+
+class Mask {
+    int bits;
+    <T> T operator|(T rhs) { return rhs; }
+    int operator|(int rhs) { return rhs + 10; }
+    <T> T operator[](T index) { return index; }
+}
+
+<T> T operator^(Mask left, T right) { return right; }
+
+class User {
+    int apply(Mask mask) {
+        return mask[4] + (mask ^ 3);
+    }
+}
+
+int main() {
+    Mask mask = new Mask();
+    mask.bits = 6;
+    printf("A%d", mask | 2);
+    printf("B%d", (mask | mask).bits);
+    printf("C%d", mask.operator|(mask).bits);
+    User u = new User();
+    printf("D%d", u.apply(mask));
+    printf("E%d", (mask ^ mask).bits);
+    printf("F%d", operator^(mask, mask).bits);
+    delete u;
+    delete mask;
+    return 0;
+}
+
+/* >>>A12B6C6D7E6F6<<< */

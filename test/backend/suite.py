@@ -31,12 +31,29 @@ def frontend(build, out, snapshots):
 
 def matrix(build, out, baseline, modes, jobs, snapshots=None):
     start = time.monotonic()
+    grammar = [sys.executable, TESTS / "grammar/run.py", build / "dumlet.exe"]
+    proc = subprocess.run(grammar, cwd=ROOT, capture_output=True, timeout=900)
+    (out / "grammar.stdout").write_bytes(proc.stdout)
+    (out / "grammar.stderr").write_bytes(proc.stderr)
+    if proc.returncode:
+        print(proc.stderr.decode(errors="replace"), flush=True)
+        raise RuntimeError(subprocess.list2cmdline(grammar))
+    print(proc.stdout.decode(), flush=True)
+    operators = [sys.executable, TESTS / "backend/operators.py", "--bin", build,
+                 "--jobs", str(jobs), "--out", out / "operators", "--modes", *modes]
+    proc = subprocess.run(operators, cwd=ROOT, capture_output=True, timeout=900)
+    (out / "operators.stdout").write_bytes(proc.stdout)
+    (out / "operators.stderr").write_bytes(proc.stderr)
+    if proc.returncode:
+        print(proc.stderr.decode(errors="replace"), flush=True)
+        raise RuntimeError(subprocess.list2cmdline(operators))
+    print(proc.stdout.decode(), flush=True)
     if snapshots:
         frontend(build, out / "frontend", snapshots)
     integration.debug(build, out / "debug")
     integration.options(build, out / "options")
     print(build.name, "debugger and options OK", flush=True)
-    sources = sorted(TESTS.glob("*.cs"))
+    sources = sorted(TESTS.glob("*.dum"))
     if len(sources) != 159 or len(list(baseline.glob("*/result.json"))) != 159:
         raise ValueError("need all 159 sources and baseline results")
     generated = generate.fixtures(out / "generated", 704, 4, 8)

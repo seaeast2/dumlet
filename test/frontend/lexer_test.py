@@ -14,7 +14,7 @@ COMPILER = Path(__file__).resolve().parents[2] / "x64Debug" / "dumlet.exe"
 class LexerTest(unittest.TestCase):
     def scan(self, source, error=None):
         with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "lex.cs"
+            path = Path(folder) / "lex.dum"
             path.write_bytes(source.encode("utf-8") if isinstance(source, str) else source)
             proc = subprocess.run(
                 [COMPILER, "--dump-tokens", path], capture_output=True, timeout=15
@@ -118,8 +118,8 @@ class LexerTest(unittest.TestCase):
             with self.subTest(source=source):
                 self.scan(source, error=reason)
         report = self.scan("\ufeff/*한글*/\r\n\t# // comment\n/*", error="unexpected character")
-        self.assertIn(b"lex.cs : 2:1", report)
-        self.assertIn(b"lex.cs : 3:0", report)
+        self.assertIn(b"lex.dum : 2:1", report)
+        self.assertIn(b"lex.dum : 3:0", report)
 
 
 if __name__ == "__main__":

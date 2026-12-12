@@ -4,8 +4,9 @@
 
 - 작은따옴표는 토큰의 실제 표기를 감싼다. 공백으로 나열하면 순서대로 읽고 `|`는 선택을 뜻한다. 묶음에는 괄호를 쓴다.
 - `?`는 0회 또는 1회, `*`는 0회 이상, `+`는 1회 이상 반복이다. `EOF`는 입력 끝에 추가되는 `End` 토큰이다.
-- `.cs` 파일은 [기존 테스트](../test/)에서 찾을 수 있다. `test_`로 시작하는 이름은 [파서 테스트](../test/frontend/parser_test.py)와 [렉서 테스트](../test/frontend/lexer_test.py)의 메서드다.
-- `--dump-tokens`는 토큰을 JSON으로 출력한다. `--parse-only`는 문법과 import를 검사한다. 연산자 선언, 확장 for문, `instanceof`, 식에서의 명시적 타입 인수는 구문 분석을 통과해도 일반 컴파일에서 미지원 진단이 발생한다.
+- 공식 소스 확장자는 `.dum`이다. `import hello;`는 검색 경로에서 `hello.dum`을 읽는다. [문법 검사](../test/grammar/README.md)는 이 문서의 EBNF에서 구문 규칙과 어휘 규칙을 추출해 각 규칙의 검사 누락을 보고한다.
+- `.dum` 파일은 [기존 테스트](../test/)에서 찾을 수 있다. `test_`로 시작하는 이름은 [파서 테스트](../test/frontend/parser_test.py)와 [렉서 테스트](../test/frontend/lexer_test.py)의 메서드다.
+- `--dump-tokens`는 토큰을 JSON으로 출력한다. `--parse-only`는 문법과 import를 검사한다. 확장 for문, `instanceof`, 식에서의 명시적 타입 인수는 구문 분석을 통과해도 일반 컴파일에서 미지원 진단이 발생한다.
 
 ## 프로그램과 타입 선언
 
@@ -45,23 +46,25 @@ interfaceBody ::= '{' interfaceBodyDeclaration* '}'
 | 구문 규칙 | 담당 함수 | 검증 사례 |
 | --- | --- | --- |
 | `compilationUnit` | `ParseCompilationUnit` | `test_imports`, `test_rejections` |
-| `importDeclaration` | `ParseCompilationUnit`, `FrontendSession::Import` | `import_04.cs`, `test_imports` |
-| `globalStatement` | `ParseGlobal`, `ParseCompilationUnit` | `class_03.cs`, `global_var_01.cs` |
-| `globalVariableDeclaration` | `ParseMember`, `ParseVariables` | `global_var_01.cs` |
-| `globalMethodDeclaration` | `ParseMember`, `ParseParameters` | `function_03.cs`, `test_operators` |
-| `globalGenericMethodOrConstructorDecl` | `ParseMember`, `ParseTypeParameters` | `generics_04.cs` |
-| `typeDeclaration`, `classOrInterfaceDeclaration`, `classDeclaration` | `ParseGlobal` | `class_03.cs`, `interface_03.cs`, `enum_04.cs` |
+| `importDeclaration` | `ParseCompilationUnit`, `FrontendSession::Import` | `import_04.dum`, `test_imports` |
+| `globalStatement` | `ParseGlobal`, `ParseCompilationUnit` | `class_03.dum`, `global_var_01.dum` |
+| `globalVariableDeclaration` | `ParseMember`, `ParseVariables` | `global_var_01.dum` |
+| `globalMethodDeclaration` | `ParseMember`, `ParseParameters` | `function_03.dum`, `test_operators` |
+| `globalGenericMethodOrConstructorDecl` | `ParseMember`, `ParseTypeParameters` | `generics_04.dum` |
+| `typeDeclaration`, `classOrInterfaceDeclaration`, `classDeclaration` | `ParseGlobal` | `class_03.dum`, `interface_03.dum`, `enum_04.dum` |
 | `modifiers` | `ParseModifiers` | `test_declarations` |
-| `normalClassDeclaration` | `ParseClass` | `interface_03.cs` |
-| `typeParameters`, `typeParameter`, `typeBound` | `ParseTypeParameters` | `test_declarations`, `generics_07.cs` |
-| `enumDeclaration`, `enumBody`, `enumConstants`, `enumConstant` | `ParseEnum` | `enum_04.cs`, `enum_05.cs`, `test_initializers` |
-| `interfaceDeclaration`, `normalInterfaceDeclaration` | `ParseClass` | `interface_03.cs`, `generics_07.cs` |
-| `typeList` | `ParseClass`, `ParseTypeValue` | `interface_03.cs`, `closure_05.cs` |
-| `classBody`, `interfaceBody` | `ParseClass` | `class_03.cs`, `interface_03.cs` |
+| `normalClassDeclaration` | `ParseClass` | `interface_03.dum` |
+| `typeParameters`, `typeParameter`, `typeBound` | `ParseTypeParameters` | `test_declarations`, `generics_07.dum` |
+| `enumDeclaration`, `enumBody`, `enumConstants`, `enumConstant` | `ParseEnum` | `enum_04.dum`, `enum_05.dum`, `test_initializers` |
+| `interfaceDeclaration`, `normalInterfaceDeclaration` | `ParseClass` | `interface_03.dum`, `generics_07.dum` |
+| `typeList` | `ParseClass`, `ParseTypeValue` | `interface_03.dum`, `closure_05.dum` |
+| `classBody`, `interfaceBody` | `ParseClass` | `class_03.dum`, `interface_03.dum` |
 
 ## 멤버와 변수
 
 멤버를 읽을 때는 소유 타입, 제네릭 매개변수, 이름 뒤의 괄호를 확인해 생성자와 메서드, 필드를 구분한다. 인터페이스의 `interfaceMethodOrFieldRest`는 메서드 선언만 허용한다. 배열 초기화 목록에는 마지막 쉼표를 쓸 수 있다.
+
+연산자 함수는 `int operator&(int mask) { return bits & mask; }`처럼 선언한다. 전역 함수와 클래스 메서드 모두 제네릭 선언을 지원한다. 클래스 메서드는 왼쪽 피연산자(단항은 유일한 피연산자)를 `this`로 받는다. 전역 함수는 피연산자를 모두 매개변수로 받고 하나 이상이 클래스 타입이어야 한다. `+`와 `-`는 단항과 이항, `~`는 단항이다. `[]`는 인덱스 하나를 받는 메서드로만 선언한다. 그 밖의 연산자는 이항이다. 연산자 함수에는 본문이 필요하다.
 
 ```ebnf
 classBodyDeclaration ::= ';' | modifiers memberDecl
@@ -79,6 +82,7 @@ genericMethodOrConstructorRest
 methodDeclaration ::= Identifier methodDeclaratorRest
 operatorMethodDeclaration ::= 'operator' operatorOp methodDeclaratorRest
 operatorOp ::= '+' | '-' | '*' | '/' | '&&' | '||' | '==' | '!=' | '+=' | '-=' | '*=' | '/=' | '[' ']'
+             | '&' | '|' | '^' | '~' | '<<' | '>>' | '&=' | '|=' | '^=' | '<<=' | '>>='
 closureDeclaration ::= closureParameters methodBody
 fieldDeclaration ::= variableDeclarators ';'
 interfaceBodyDeclaration ::= modifiers interfaceMemberDecl | ';'
@@ -106,24 +110,24 @@ enumConstantName ::= Identifier
 
 | 구문 규칙 | 담당 함수 | 검증 사례 |
 | --- | --- | --- |
-| `classBodyDeclaration` | `ParseClass`, `ParseMember` | `class_03.cs`, `test_declarations` |
-| `memberDecl`, `memberDeclaration` | `ParseMember` | `class_01.cs`, `delete_01.cs` |
-| `genericMethodOrConstructorDecl`, `genericMethodOrConstructorRest` | `ParseMember`, `ParseTypeParameters` | `generics_04.cs`, `generics_05.cs` |
-| `methodDeclaration` | `ParseMember`, `ParseParameters` | `function_03.cs` |
-| `operatorMethodDeclaration`, `operatorOp` | `ParseMember`, `ParseOperatorName` | `test_operators`, `test_unsupported` |
-| `closureDeclaration` | `ParseClosure` | `closure_05.cs` |
-| `fieldDeclaration` | `ParseMember`, `ParseVariables` | `class_01.cs` |
-| `interfaceBodyDeclaration` | `ParseClass`, `ParseMember` | `interface_03.cs`, `test_declarations` |
+| `classBodyDeclaration` | `ParseClass`, `ParseMember` | `class_03.dum`, `test_declarations` |
+| `memberDecl`, `memberDeclaration` | `ParseMember` | `class_01.dum`, `delete_01.dum` |
+| `genericMethodOrConstructorDecl`, `genericMethodOrConstructorRest` | `ParseMember`, `ParseTypeParameters` | `generics_04.dum`, `generics_05.dum` |
+| `methodDeclaration` | `ParseMember`, `ParseParameters` | `function_03.dum` |
+| `operatorMethodDeclaration`, `operatorOp` | `ParseMember`, `ParseOperatorName` | `test_operators`, `declare_operator_*` |
+| `closureDeclaration` | `ParseClosure` | `closure_05.dum` |
+| `fieldDeclaration` | `ParseMember`, `ParseVariables` | `class_01.dum` |
+| `interfaceBodyDeclaration` | `ParseClass`, `ParseMember` | `interface_03.dum`, `test_declarations` |
 | `interfaceMemberDecl`, `interfaceMethodOrFieldDecl`, `interfaceMethodOrFieldRest` | `ParseMember` | `test_declarations` |
-| `methodDeclaratorRest`, `voidMethodDeclaratorRest` | `ParseMember`, `ParseParameters`, `ParseBlock` | `class_03.cs`, `function_03.cs` |
+| `methodDeclaratorRest`, `voidMethodDeclaratorRest` | `ParseMember`, `ParseParameters`, `ParseBlock` | `class_03.dum`, `function_03.dum` |
 | `interfaceMethodDeclaratorRest` | `ParseMember`, `ParseParameters` | `test_declarations` |
 | `interfaceGenericMethodDecl` | `ParseMember`, `ParseTypeParameters` | `test_declarations` |
-| `voidInterfaceMethodDeclaratorRest` | `ParseMember`, `ParseParameters` | `interface_03.cs` |
-| `constructorDeclaratorRest` | `ParseMember`, `ParseParameters`, `ParseBlock` | `class_03.cs` |
-| `destructorDeclaratorRest` | `ParseMember`, `ParseBlock` | `delete_01.cs` |
-| `variableDeclarators`, `variableDeclarator`, `variableDeclaratorId` | `ParseVariables`, `ParseParameters` | `for_while_01.cs`, `function_03.cs` |
-| `variableInitializer` | `ParseVariables`, `ParseExpression`, `ParseArrayInitializer` | `arr_06.cs`, `test_initializers` |
-| `arrayInitializer` | `ParseArrayInitializer` | `arr_06.cs`, `test_initializers` |
+| `voidInterfaceMethodDeclaratorRest` | `ParseMember`, `ParseParameters` | `interface_03.dum` |
+| `constructorDeclaratorRest` | `ParseMember`, `ParseParameters`, `ParseBlock` | `class_03.dum` |
+| `destructorDeclaratorRest` | `ParseMember`, `ParseBlock` | `delete_01.dum` |
+| `variableDeclarators`, `variableDeclarator`, `variableDeclaratorId` | `ParseVariables`, `ParseParameters` | `for_while_01.dum`, `function_03.dum` |
+| `variableInitializer` | `ParseVariables`, `ParseExpression`, `ParseArrayInitializer` | `arr_06.dum`, `test_initializers` |
+| `arrayInitializer` | `ParseArrayInitializer` | `arr_06.dum`, `test_initializers` |
 | `modifier` | `ParseModifiers` | `test_declarations` |
 | `enumConstantName` | `ParseSwitch`, `ParseExpression` | `test_control_flow` |
 
@@ -152,19 +156,19 @@ literal ::= IntegerLiteral | FloatingPointLiteral | CharacterLiteral | StringLit
 
 | 구문 규칙 | 담당 함수 | 검증 사례 |
 | --- | --- | --- |
-| `type` | `ParseType`, `ParseTypeValue` | `arr_06.cs`, `closure_05.cs` |
-| `classOrInterfaceType` | `ParseNamedType` | `generics_12.cs` |
-| `functionType` | `ParseTypeValue`, `ClosureBase` | `closure_05.cs` |
-| `primitiveType` | `ParseNamedType` | `object_01.cs`, `casting_01.cs` |
-| `variableModifier` | `ParseModifiers` | `local_01.cs`, `test_declarations` |
-| `typeArguments`, `typeArgument` | `ParseTypeArguments` | `generics_12.cs`, `test_rejections` |
-| `formalParameters` | `ParseParameters` | `function_03.cs` |
-| `closureParameters` | `ParseClosure`, `ParseParameters` | `closure_05.cs` |
-| `formalParameterDecls`, `formalParameterDeclsRest` | `ParseParameters` | `function_03.cs`, `test_declarations` |
-| `methodBody` | `ParseBlock` | `class_03.cs` |
-| `constructorBody` | `ParseBlock` | `class_03.cs` |
-| `destructorBody` | `ParseBlock` | `delete_01.cs` |
-| `qualifiedName` | `ParseCompilationUnit` | `import_04.cs`, `test_imports` |
+| `type` | `ParseType`, `ParseTypeValue` | `arr_06.dum`, `closure_05.dum` |
+| `classOrInterfaceType` | `ParseNamedType` | `generics_12.dum` |
+| `functionType` | `ParseTypeValue`, `ClosureBase` | `closure_05.dum` |
+| `primitiveType` | `ParseNamedType` | `object_01.dum`, `casting_01.dum` |
+| `variableModifier` | `ParseModifiers` | `local_01.dum`, `test_declarations` |
+| `typeArguments`, `typeArgument` | `ParseTypeArguments` | `generics_12.dum`, `test_rejections` |
+| `formalParameters` | `ParseParameters` | `function_03.dum` |
+| `closureParameters` | `ParseClosure`, `ParseParameters` | `closure_05.dum` |
+| `formalParameterDecls`, `formalParameterDeclsRest` | `ParseParameters` | `function_03.dum`, `test_declarations` |
+| `methodBody` | `ParseBlock` | `class_03.dum` |
+| `constructorBody` | `ParseBlock` | `class_03.dum` |
+| `destructorBody` | `ParseBlock` | `delete_01.dum` |
+| `qualifiedName` | `ParseCompilationUnit` | `import_04.dum`, `test_imports` |
 | `literal` | `ParseLiteral` | `test_literals` |
 
 ## 블록과 문장
@@ -208,29 +212,29 @@ constantExpression ::= expression
 
 | 구문 규칙 | 담당 함수 | 검증 사례 |
 | --- | --- | --- |
-| `block` | `ParseBlock` | `class_03.cs` |
-| `blockStatement` | `ParseBlockItem`, `IsLocalDeclaration` | `local_01.cs` |
-| `localVariableDeclarationStatement`, `localVariableDeclaration` | `ParseLocalVariables`, `ParseVariables` | `for_while_01.cs` |
-| `variableModifiers` | `ParseModifiers` | `local_01.cs`, `test_declarations` |
-| `statement` | `ParseStatement`, `ParseBody`, `ParseDelete` | `test_control_flow`, `dowhile_01.cs`, `delete_01.cs` |
-| `switchBlockStatementGroups`, `switchBlockStatementGroup`, `switchLabel` | `ParseSwitch` | `switch_02.cs`, `test_control_flow` |
-| `forControl`, `forInit` | `ParseFor` | `for_while_02.cs`, `test_control_flow` |
+| `block` | `ParseBlock` | `class_03.dum` |
+| `blockStatement` | `ParseBlockItem`, `IsLocalDeclaration` | `local_01.dum` |
+| `localVariableDeclarationStatement`, `localVariableDeclaration` | `ParseLocalVariables`, `ParseVariables` | `for_while_01.dum` |
+| `variableModifiers` | `ParseModifiers` | `local_01.dum`, `test_declarations` |
+| `statement` | `ParseStatement`, `ParseBody`, `ParseDelete` | `test_control_flow`, `dowhile_01.dum`, `delete_01.dum` |
+| `switchBlockStatementGroups`, `switchBlockStatementGroup`, `switchLabel` | `ParseSwitch` | `switch_02.dum`, `test_control_flow` |
+| `forControl`, `forInit` | `ParseFor` | `for_while_02.dum`, `test_control_flow` |
 | `enhancedForControl` | `ParseFor` | `test_control_flow`, `test_unsupported` |
-| `forUpdate` | `ParseFor`, `ParseExpressionList` | `for_while_02.cs` |
+| `forUpdate` | `ParseFor`, `ParseExpressionList` | `for_while_02.dum` |
 | `assignmentStatement` | `ParseExpressionOrAssignment`, `ParseExpressionImpl` | `test_compound_assignment`, `test_rejections` |
-| `parExpression` | `ParseParenthesized` | `if_01.cs`, `for_while_04.cs` |
-| `expressionList` | `ParseExpressionList` | `function_03.cs`, `test_control_flow` |
-| `statementExpression` | `ParseExpressionOrAssignment` | `function_03.cs` |
-| `constantExpression` | `ParseSwitch`, `ParseExpression` | `switch_02.cs` |
+| `parExpression` | `ParseParenthesized`, `ParsePrimary` | `if_01.dum`, `precedence.dum` |
+| `expressionList` | `ParseExpressionList` | `function_03.dum`, `test_control_flow` |
+| `statementExpression` | `ParseExpressionOrAssignment` | `function_03.dum` |
+| `constantExpression` | `ParseSwitch`, `ParseExpression` | `switch_02.dum` |
 
 ## 식과 우선순위
 
 [ParseExpr.cpp](../dumlet/frontend/ParseExpr.cpp)에서 `conditionalOrExpression`부터 `multiplicativeExpression`까지 아래로 갈수록 결합이 강해진다. `ParseBinary`는 같은 우선순위의 이항 연산을 왼쪽부터 결합한다. `instanceof`는 한 번만 허용하며 조건 연산자의 거짓 분기는 오른쪽으로 결합한다.
 
-`(int)x`는 단항 캐스트다. `(int)(a + b)`는 `expression`에 직접 정의된 캐스트다. 괄호만으로 식을 묶는 `(a + b)`는 허용되지 않는다. `++`와 `--`는 후위에서 한 번만 쓸 수 있다.
+`(flags & mask) != 0`과 `(a + b) * c`처럼 괄호로 계산 순서를 지정할 수 있다. `(int)x`, `(int)(a + b)`, `(T)(U)x`는 단항 캐스트다. 괄호 안에 식별자 하나가 있고 바로 뒤에 `+` 또는 `-`가 오면 `(x) - y`처럼 이항 연산으로 읽는다. 음수를 사용자 타입으로 캐스트할 때는 `(T)(-y)`로 쓴다. `(int)-y`는 기본 타입이므로 캐스트다. `++`와 `--`는 후위에서 한 번만 쓸 수 있다.
 
 ```ebnf
-expression ::= closureDeclaration | conditionalExpression | '(' type ')' parExpression
+expression ::= closureDeclaration | conditionalExpression
 assignmentOperator ::= '=' | '+=' | '-=' | '*=' | '/=' | '&=' | '|=' | '^=' | '%=' | '<<=' | '>>='
 conditionalExpression ::= conditionalOrExpression ('?' expression ':' conditionalExpression)?
 conditionalOrExpression ::= conditionalAndExpression (logicOrOp conditionalAndExpression)*
@@ -256,56 +260,61 @@ multiplicativeExpression ::= unaryExpression (multiplicativeOp unaryExpression)*
 multiplicativeOp ::= '*' | '/' | '%'
 unaryExpression ::= '+' unaryExpression | '-' unaryExpression | unaryExpressionNotPlusMinus
 unaryExpressionNotPlusMinus ::= '~' unaryExpression | '!' unaryExpression | castExpression | primary selector* ('++' | '--')?
-castExpression ::= '(' type ')' unaryExpression
+castExpression ::= '(' Identifier ')' unaryExpressionNotPlusMinus
+                 | '(' (primitiveType | functionType | Identifier typeArguments) ('[' ']')* ')' unaryExpression
+                 | '(' Identifier ('[' ']')+ ')' unaryExpression
 ```
 
 | 구문 규칙 | 담당 함수 | 검증 사례 |
 | --- | --- | --- |
-| `expression` | `ParseExpression`, `ParseExpressionImpl`, `IsClosure`, `ParseCast` | `closure_05.cs`, `test_expressions` |
+| `expression` | `ParseExpression`, `ParseExpressionImpl`, `IsClosure`, `ParseConditional` | `closure_05.dum`, `test_expressions` |
 | `assignmentOperator` | `ParseExpressionImpl`, `AssignmentOp` | `test_compound_assignment` |
 | `conditionalExpression` | `ParseConditional` | `test_expressions` |
-| `conditionalOrExpression`, `logicOrOp` | `ParseLogicalOr` | `binop_01.cs`, `test_expressions` |
-| `conditionalAndExpression`, `logicAndOp` | `ParseLogicalAnd` | `binop_01.cs`, `test_expressions` |
+| `conditionalOrExpression`, `logicOrOp` | `ParseLogicalOr` | `binop_01.dum`, `test_expressions` |
+| `conditionalAndExpression`, `logicAndOp` | `ParseLogicalAnd` | `binop_01.dum`, `test_expressions` |
 | `inclusiveOrExpression`, `bitOrOp` | `ParseBitOr` | `test_expressions` |
 | `exclusiveOrExpression`, `bitXorOp` | `ParseBitXor` | `test_expressions` |
 | `andExpression`, `bitAndOp` | `ParseBitAnd` | `test_expressions` |
 | `equalityExpression`, `equalityOp` | `ParseEquality` | `test_expressions` |
 | `instanceOfExpression` | `ParseInstanceOf` | `test_expressions`, `test_unsupported` |
-| `relationalExpression`, `relationalOp` | `ParseRelational` | `if_01.cs`, `test_expressions` |
+| `relationalExpression`, `relationalOp` | `ParseRelational` | `if_01.dum`, `test_expressions` |
 | `shiftExpression`, `shiftOp` | `ParseShift` | `test_expressions` |
 | `additiveExpression`, `additiveOp` | `ParseAdditive` | `test_expressions` |
 | `multiplicativeExpression`, `multiplicativeOp` | `ParseMultiplicative` | `test_expressions` |
 | `unaryExpression` | `ParseUnary` | `test_expressions` |
-| `unaryExpressionNotPlusMinus` | `ParseUnary`, `ParsePostfix` | `test_expressions`, `for_while_02.cs` |
-| `castExpression` | `ParseCast`, `IsParenthesizedCast` | `casting_01.cs`, `test_expressions` |
+| `unaryExpressionNotPlusMinus` | `ParseUnary`, `ParsePostfix` | `test_expressions`, `for_while_02.dum` |
+| `castExpression` | `ParseCast`, `IsCast` | `casting_01.dum`, `test_expressions` |
 
 ## 기본식, 호출, 생성과 해제
 
 식별자 뒤의 첫 인덱스와 연속된 인덱스는 같은 선택자 처리 코드를 사용한다. 호출 결과에 멤버 접근이나 인덱스를 이어 붙일 수 있다. `f()()`처럼 함수 호출 자체를 연달아 쓸 수는 없다. 배열을 만들 때는 모든 차원의 길이를 명시하거나, 길이를 모두 비우고 초기화 목록을 제공한다.
 
+선언한 연산자 함수는 `a.operator&(mask)`, `operator&(a, mask)`, `a.operator[](i)`처럼 이름으로도 호출할 수 있다. 명시적 호출은 일반 함수와 같은 인수 목록을 사용한다.
+
 ```ebnf
-primary ::= 'this' | literal | 'new' creator | Identifier ('.' Identifier)* typeArguments? identifierSuffix?
+primary ::= parExpression | 'this' | literal | 'new' creator | 'operator' operatorOp arguments
+          | Identifier ('.' Identifier)* typeArguments? identifierSuffix?
 identifierSuffix ::= '[' expression ']' | arguments
 creator ::= createdName (arrayCreatorRest | classCreatorRest)
 createdName ::= Identifier typeArguments? | primitiveType
 arrayCreatorRest ::= '[' (']' ('[' ']')* arrayInitializer | expression ']' ('[' expression ']')*)
 classCreatorRest ::= arguments
 destroyer ::= Identifier selector*
-selector ::= '.' Identifier typeArguments? arguments? | '[' expression ']'
+selector ::= '.' Identifier typeArguments? arguments? | '.' 'operator' operatorOp arguments | '[' expression ']'
 arguments ::= '(' expressionList? ')'
 ```
 
 | 구문 규칙 | 담당 함수 | 검증 사례 |
 | --- | --- | --- |
-| `primary` | `ParsePrimary`, `ParseExplicitTypeArgs`, `ParseSelectors` | `function_03.cs`, `test_expressions` |
-| `identifierSuffix` | `ParsePrimary`, `ParseInvocation`, `ParseSelectors` | `function_03.cs`, `arr_10.cs` |
-| `creator` | `ParseCreator` | `arr_10.cs` |
-| `createdName` | `ParseCreatedName` | `generics_12.cs` |
-| `arrayCreatorRest` | `ParseCreator`, `ParseArrayInitializer` | `arr_06.cs`, `arr_10.cs` |
-| `classCreatorRest` | `ParseCreator`, `ParseArguments` | `function_03.cs` |
-| `destroyer` | `ParseDelete`, `ParseDestroyer` | `delete_01.cs`, `arr_10.cs` |
-| `selector` | `ParseSelectors` | `arr_10.cs`, `function_03.cs` |
-| `arguments` | `ParseArguments`, `ParseExpressionList` | `function_03.cs` |
+| `primary` | `ParsePrimary`, `ParseExplicitTypeArgs`, `ParseOperatorName` | `function_03.dum`, `test_expressions`, `test_operators` |
+| `identifierSuffix` | `ParsePrimary`, `ParseInvocation`, `ParseSelectors` | `function_03.dum`, `arr_10.dum` |
+| `creator` | `ParseCreator` | `arr_10.dum` |
+| `createdName` | `ParseCreatedName` | `generics_12.dum` |
+| `arrayCreatorRest` | `ParseCreator`, `ParseArrayInitializer` | `arr_06.dum`, `arr_10.dum` |
+| `classCreatorRest` | `ParseCreator`, `ParseArguments` | `function_03.dum` |
+| `destroyer` | `ParseDelete`, `ParseDestroyer` | `delete_01.dum`, `arr_10.dum` |
+| `selector` | `ParseSelectors`, `ParseOperatorName` | `arr_10.dum`, `function_03.dum`, `test_operators` |
+| `arguments` | `ParseArguments`, `ParseExpressionList` | `function_03.dum` |
 
 ## 어휘 규칙
 

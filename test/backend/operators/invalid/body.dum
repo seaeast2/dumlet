@@ -1,0 +1,6 @@
+// error: operator requires a body
+class Bits { int operator>>(int n); }
+
+int main() {
+    return 0;
+}

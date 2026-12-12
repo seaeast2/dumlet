@@ -1,0 +1,25 @@
+void printf(string format, int n);
+
+class Box {
+    int calls;
+    Box() { calls = 0; }
+
+    int operator+(int n) { calls += 1; return n; }
+    int operator|(int n) { calls += 1; return calls | n; }
+}
+
+Box source = new Box();
+int first = source + 2;
+int second = source | mask;
+int total = first + second;
+int mask = 1 << 3;
+
+int main() {
+    printf("%d,", first);
+    printf("%d,", second);
+    printf("%d,", total);
+    printf("%d,", source.calls);
+    printf("%d", mask);
+    delete source;
+    return 0;
+}

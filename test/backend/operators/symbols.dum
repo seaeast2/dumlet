@@ -1,0 +1,60 @@
+void printf(string format, int value);
+
+class A {
+    <T> T operator^(T rhs) { return rhs; }
+}
+class BC {}
+class AB {}
+class C {}
+class i {}
+
+// Repeating the type name makes each full signature exceed 70 bytes.
+class LongNameForBitMask {
+    int value;
+    LongNameForBitMask operator|(LongNameForBitMask other) { return other; }
+    LongNameForBitMask operator&(LongNameForBitMask other) { return this; }
+}
+
+int operator+(A a, BC b) { return 1; }
+int operator+(AB a, C b) { return 2; }
+int operator+(A a, int x) { return 3; }
+int operator+(A a, i x) { return 4; }
+int operator_add(A a, int x) { return 5; }
+int operator+(A a, int[] items) { return items[0]; }
+
+int main() {
+    A a = new A();
+    BC bc = new BC();
+    AB ab = new AB();
+    C c = new C();
+    i item = new i();
+    int[] values = {6, 7};
+    printf("%d", a + bc);
+    printf("%d", ab + c);
+    printf("%d", a + 1);
+    printf("%d", a + item);
+    printf("%d", operator_add(a, 1));
+    printf("%d", a + values);
+    LongNameForBitMask left = new LongNameForBitMask();
+    LongNameForBitMask right = new LongNameForBitMask();
+    left.value = 8;
+    right.value = 7;
+    printf("%d", (left | right).value);
+    printf("%d", (left & right).value);
+    int[] alias = a ^ values;
+    printf("%d", alias[1]);
+    delete right;
+    delete left;
+    delete values;
+    delete item;
+    delete c;
+    delete ab;
+    delete bc;
+    delete a;
+    return 0;
+}
+
+/* @>>
+-d
+@<<
+>>>123456787<<< */

@@ -1,0 +1,14 @@
+void printf(string format, int value);
+
+int apply((int, int)->int fn, int x, int y) {
+    return fn(x, y);
+}
+
+int main() {
+    (int, int)->int combine = (int a, int b)->int {
+        return 10 * a + b;
+    };
+    printf("%d,", apply(combine, 2, 7));
+    printf("%d,", apply((int a, int b)->int { return a - b; }, 9, 3));
+    return 0;
+}

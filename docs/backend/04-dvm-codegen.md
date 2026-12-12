@@ -90,15 +90,15 @@ glo0:
 ## 5. 검증과 완료 조건
 
 1. `test/backend`에 명령 선택과 프레임 배치 테스트를 추가한다. 피연산자 방향, 음수 변위, 슬롯 중복, 미정의 레이블, 호출 전후에 살아 있는 값, 분기 합류 후 bool 값을 확인한다. 출력 직전에는 가상 레지스터와 미해결 슬롯이 남아 있으면 실패시킨다.
-2. 저장소 루트 아래에 빈 `test\tmp\codegen` 폴더를 만들고 위 원문을 그 안에 `input.cs`로 저장한다. 구현 뒤 저장소 루트에서 드라이버와 컴파일러 직접 실행을 확인한다. 자동 검사에서는 새 임시 디렉터리를 사용하며 시간 제한을 둔다.
+2. 저장소 루트 아래에 빈 `test\tmp\codegen` 폴더를 만들고 위 원문을 그 안에 `input.dum`로 저장한다. 구현 뒤 저장소 루트에서 드라이버와 컴파일러 직접 실행을 확인한다. 자동 검사에서는 새 임시 디렉터리를 사용하며 시간 제한을 둔다.
 
 ```powershell
-.\x64Debug\dl.exe --backend=dvm --opt=0 --regalloc=stack test\tmp\codegen\input.cs -o test\tmp\codegen\base
+.\x64Debug\dl.exe --backend=dvm --opt=0 --regalloc=stack test\tmp\codegen\input.dum -o test\tmp\codegen\base
 .\x64Debug\dvm.exe test\tmp\codegen\base.vm
-.\x64Debug\dumlet.exe --backend=dvm --opt=0 --regalloc=stack test\tmp\codegen\input.cs -o test\tmp\codegen\out.vm
+.\x64Debug\dumlet.exe --backend=dvm --opt=0 --regalloc=stack test\tmp\codegen\input.dum -o test\tmp\codegen\out.vm
 .\x64Debug\dvm.exe test\tmp\codegen\out.vm
 ```
 
 3. 두 실행 모두 종료 코드 0과 표준 출력 `14`를 요구한다. DVM 경로는 `qbe.exe`가 없는 도구 디렉터리에서도 통과해야 한다. 별도 비교 환경에서는 `legacy`와 `qbe-ir`의 `.ssa`를 기존 QBE로 변환해 같은 VM에 입력한다.
-4. [기존 연산자 회귀](../../test/frontend/execution_test.py)에 백엔드 선택을 전달할 수 있게 하고 [정수](../../test/int_01.cs), [실수](../../test/float_04.cs), [전역 변수](../../test/global_var_01.cs), [직접 호출](../../test/function_01.cs), [반복문](../../test/for_while_04.cs), [switch](../../test/switch_02.cs)에서 기대 출력과 일치하는지 검사한다.
+4. [기존 연산자 회귀](../../test/frontend/execution_test.py)에 백엔드 선택을 전달할 수 있게 하고 [정수](../../test/int_01.dum), [실수](../../test/float_04.dum), [전역 변수](../../test/global_var_01.dum), [직접 호출](../../test/function_01.dum), [반복문](../../test/for_while_04.dum), [switch](../../test/switch_02.dum)에서 기대 출력과 일치하는지 검사한다.
 5. 실패 사례에서는 0이 아닌 종료 코드와 원본 위치를 검사하고, 이전 실행 산출물이나 빈 파일을 성공으로 세지 않는다. x64·Win32의 Debug·Release 결과를 기록하고 차이가 남으면 해당 IR, 기계 명령, VM 텍스트를 함께 보관한다.

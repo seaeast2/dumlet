@@ -1,0 +1,6 @@
+// error: invalid operator arity
+class Bits { int operator~(int n) { return n; } }
+
+int main() {
+    return 0;
+}

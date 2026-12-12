@@ -12,6 +12,7 @@ namespace dumlet
 		enum class EEvalMode : int
 		{
 			eIntMode,
+			eBitOperand, // Strict int operands, without float or bool conversion.
 			eFloatMode
 		} mode_ = EEvalMode::eIntMode;
 

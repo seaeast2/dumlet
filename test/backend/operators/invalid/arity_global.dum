@@ -1,0 +1,7 @@
+// error: invalid operator arity
+class Bits {}
+int operator<<(Bits b) { return 1; }
+
+int main() {
+    return 0;
+}

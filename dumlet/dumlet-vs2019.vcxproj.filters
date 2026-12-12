@@ -190,6 +190,9 @@
     <ClCompile Include="LocalResolver.cpp">
       <Filter>sema</Filter>
     </ClCompile>
+    <ClCompile Include="OperatorResolver.cpp">
+      <Filter>sema</Filter>
+    </ClCompile>
     <ClCompile Include="Scope.cpp">
       <Filter>sema</Filter>
     </ClCompile>

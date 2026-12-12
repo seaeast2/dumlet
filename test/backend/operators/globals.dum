@@ -1,0 +1,74 @@
+void printf(string format, int value);
+void emit(int n) { printf("%d,", n); }
+
+class Bits {
+    int n;
+    Bits(int v) { n = v; }
+}
+
+int operator+(Bits x) { return 100 + x.n; }
+int operator-(Bits x) { return -x.n; }
+int operator~(Bits x) { return ~x.n; }
+int operator+(int a, Bits x) { return a + x.n; }
+int operator-(int a, Bits x) { return a - x.n; }
+int operator*(int a, Bits x) { return a * x.n; }
+int operator/(int a, Bits x) { return a / x.n; }
+bool operator&&(bool p, Bits x) { return p && x.n != 0; }
+bool operator||(bool p, Bits x) { return p || x.n != 0; }
+bool operator==(Bits a, Bits b) { return a.n == b.n; }
+bool operator!=(Bits a, Bits b) { return a.n != b.n; }
+int operator&(int a, Bits x) { return a & x.n; }
+int operator|(int a, Bits x) { return a | x.n; }
+int operator^(int a, Bits x) { return a ^ x.n; }
+int operator<<(int a, Bits x) { return a << x.n; }
+int operator>>(int a, Bits x) { return a >> x.n; }
+
+void operator+=(Bits x, int n) { x.n += n; }
+void operator-=(Bits x, int n) { x.n -= n; }
+void operator*=(Bits x, int n) { x.n *= n; }
+void operator/=(Bits x, int n) { x.n /= n; }
+void operator&=(Bits x, int n) { x.n &= n; }
+void operator|=(Bits x, int n) { x.n |= n; }
+void operator^=(Bits x, int n) { x.n ^= n; }
+void operator<<=(Bits x, int n) { x.n <<= n; }
+void operator>>=(Bits x, int n) { x.n >>= n; }
+
+int main() {
+    Bits x = new Bits(3);
+    Bits y = new Bits(3);
+    emit(+x);
+    emit(-x);
+    emit(~x);
+    emit(17 + x);
+    emit(17 - x);
+    emit(17 * x);
+    emit(17 / x);
+    emit(true && x ? 1 : 0);
+    emit(false || x ? 1 : 0);
+    emit(x == y ? 1 : 0);
+    emit(x != y ? 1 : 0);
+    emit(17 & x);
+    emit(17 | x);
+    emit(17 ^ x);
+    emit(17 << x);
+    emit(17 >> x);
+    x += 9;
+    x -= 2;
+    x *= 3;
+    x /= 2;
+    emit(x.n);
+    x &= 10;
+    x |= 4;
+    x ^= 7;
+    x <<= 3;
+    x >>= 2;
+    emit(x.n);
+    emit(operator+(7, x));
+    emit(operator~(y));
+    emit(x != y ? 1 : 0);
+    delete y;
+    delete x;
+    return 0;
+}
+
+/* >>>103,-3,-4,20,14,51,5,1,1,1,0,1,19,18,136,2,15,18,25,-4,1,<<< */

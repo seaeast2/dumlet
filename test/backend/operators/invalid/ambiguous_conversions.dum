@@ -1,0 +1,8 @@
+// error: ambiguous operator
+class Base {}
+class Bits extends Base { int operator&(float amount) { return 1; } }
+int operator&(Base left, int amount) { return 2; }
+int main() {
+    Bits b = new Bits();
+    return b & 2;
+}

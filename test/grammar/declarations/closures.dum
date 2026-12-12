@@ -1,0 +1,10 @@
+void printf(string format, int n);
+
+int main() {
+    () -> int seed = () -> int { return 4; };
+    (int, int) -> int combine = (int a, int b) -> int {
+        return a * 10 + b;
+    };
+    printf("%d", combine(seed(), 2));
+    return 0;
+}

@@ -83,7 +83,7 @@ std::any dumlet::TypeChecker::Visit(VarDecl* node)
 	if (!initty)
 	{
 		std::string err = "타입 오류 : 변수 " + node->GetName() + "의 타입을 찾을 수 없습니다.";
-		throw DumletSemaException(cur_func_->source_file(), node->GetToken(), err);
+		throw DumletSemaException(node->source_file(), node->GetToken(), err);
 	}
 
 	Type* varty = node->GetTypeNode()->GetType();
@@ -94,7 +94,7 @@ std::any dumlet::TypeChecker::Visit(VarDecl* node)
 		if (!castedty)
 		{
 			std::string err = "타입 오류 : 함수 " + node->GetName() + "의 정의를 찾을 수 없습니다.";
-			throw DumletSemaException(cur_func_->source_file(), node->GetToken(), err);
+			throw DumletSemaException(node->source_file(), node->GetToken(), err);
 		}
 		ExprNode* newinit = new CastNode(new TypeNode(castedty), node->GetInitializer());
 		node->SetInitializer(newinit);
@@ -271,7 +271,14 @@ std::any dumlet::TypeChecker::Visit(OpAssignNode* node)
 		throw DumletSemaException(cur_func_->source_file(), node->GetToken(), err);
 	}
 
-	if (OpKindUtil::IsBitOpAssign(node->GetOp()) || node->GetOp() == EBinOpKind::eModAssign)
+	if (OpKindUtil::IsBitOpAssign(node->GetOp()))
+	{
+		Type* type = TypeEvaluator::BitwiseResult(node->GetOp(), lhsty, rhsty);
+		if (!type)
+			throw DumletSemaException(node->GetToken(), "Bitwise compound assignment requires two int operands or matching enum flags for &=, |= and ^=.");
+		return type;
+	}
+	if (node->GetOp() == EBinOpKind::eModAssign)
 	{
 		if (!lhsty->IsIntTy() || !rhsty->IsIntTy())
 			throw DumletSemaException(node->GetToken(), "This compound assignment requires two int operands.");
@@ -353,12 +360,14 @@ std::any dumlet::TypeChecker::Visit(BinaryOpNode* node)
 			err = "타입 오류 : 이항 연산자의 왼쪽값의 타입이 잘못되었습니다.";
 		else
 			err = "타입 오류 : 이항 연산자의 오른쪽값의 타입이 잘못되었습니다.";
-		throw DumletSemaException(cur_func_->source_file(), node->GetToken(), err);
+		throw DumletSemaException(node->GetToken(), err);
 	}
 
 
 	if (OpKindUtil::IsBinOp(node->GetOp()))
 	{
+		if (lhsty->IsObjectTy() || rhsty->IsObjectTy())
+			throw DumletSemaException(node->GetToken(), "Object arithmetic requires a matching operator overload.");
 		if (node->GetOp() == EBinOpKind::eMod && (!lhsty->IsIntTy() || !rhsty->IsIntTy()))
 			throw DumletSemaException(node->GetToken(), "Remainder requires two int operands.");
  // 사칙연산일 경우
@@ -366,7 +375,7 @@ std::any dumlet::TypeChecker::Visit(BinaryOpNode* node)
 		if (!castedty)
 		{
 			std::string err = "타입 오류 : 서로 캐스팅할 수 없는 타입 입니다.";
-			throw DumletSemaException(cur_func_->source_file(), node->GetToken(), err);
+			throw DumletSemaException(node->GetToken(), err);
 		}
 		if (castedty != lhsty)
 		{
@@ -390,7 +399,7 @@ std::any dumlet::TypeChecker::Visit(BinaryOpNode* node)
 			{
 				//assert(0 && "invalid type casting");
 				std::string err = "타입 오류 : 서로 캐스팅할 수 없는 타입 입니다.";
-				throw DumletSemaException(cur_func_->source_file(), node->GetToken(), err);
+				throw DumletSemaException(node->GetToken(), err);
 			}
 			ExprNode* newlhs = new CastNode(new TypeNode(castedty), node->GetLHS());
 			node->SetLHS(newlhs);
@@ -403,7 +412,7 @@ std::any dumlet::TypeChecker::Visit(BinaryOpNode* node)
 			{
 				//assert(0 && "invalid type casting");
 				std::string err = "타입 오류 : 서로 캐스팅할 수 없는 타입 입니다.";
-				throw DumletSemaException(cur_func_->source_file(), node->GetToken(), err);
+				throw DumletSemaException(node->GetToken(), err);
 			}
 			ExprNode* newrhs = new CastNode(new TypeNode(castedty), node->GetRHS());
 			node->SetRHS(newrhs);
@@ -412,9 +421,10 @@ std::any dumlet::TypeChecker::Visit(BinaryOpNode* node)
 	}
 	else if (OpKindUtil::IsBitOp(node->GetOp()))
 	{
-		if (!lhsty->IsIntTy() || !rhsty->IsIntTy())
-			throw DumletSemaException(node->GetToken(), "Bitwise operators require two int operands.");
-		result = sema_->context_->GetIntTy();
+		Type* type = TypeEvaluator::BitwiseResult(node->GetOp(), lhsty, rhsty);
+		if (!type)
+			throw DumletSemaException(node->GetToken(), "Bitwise operators require two int operands or matching enum flags for &, | and ^.");
+		result = type;
 	}
 	else if (OpKindUtil::IsCondOp(node->GetOp()))
 	{
@@ -431,7 +441,7 @@ std::any dumlet::TypeChecker::Visit(BinaryOpNode* node)
 			else
 			{
 				std::string err = "타입 오류 : 서로 비교할 수 없는 타입 입니다.";
-				throw DumletSemaException(cur_func_->source_file(), node->GetToken(), err);
+				throw DumletSemaException(node->GetToken(), err);
 			}
 		}
 
@@ -503,6 +513,12 @@ std::any dumlet::TypeChecker::Visit(FuncCallNode* node)
 	FunctionDecl* fd = node->GetFuncDecl();
 	if (fd)
 	{ // 함수 정의가 있을 경우
+		// For member operators the left operand is the receiver, outside
+		// the argument list. Check nested calls and insert their casts too.
+		if (auto* member = dynamic_cast<MemberRefNode*>(node->GetFuncExpr()))
+			if (auto* receiver = member->GetParentExpr())
+				receiver->Accept(this);
+
 		std::vector<VarDecl*>& params = node->GetFuncDecl()->GetParams();
 		std::vector<ExprNode*>& args = node->GetArgs()->GetExprs();
 
@@ -512,6 +528,8 @@ std::any dumlet::TypeChecker::Visit(FuncCallNode* node)
 			if (param->GetName() == "this")
 				continue;
 			// TODO : 함수 정의 파라미터와 호출 인자의 개수가 맞지 않을 때 오류 처리
+			if (args_itr == args.end())
+				throw DumletSemaException(node->GetToken(), "Missing function argument.");
 			result = (*args_itr)->Accept(this);
 			Type* argty = result.has_value() ? std::any_cast<Type*>(result) : nullptr;
 			if (!argty)
@@ -520,6 +538,11 @@ std::any dumlet::TypeChecker::Visit(FuncCallNode* node)
 				throw DumletSemaException(cur_func_->source_file(), (*args_itr)->GetToken(), err);
 			}
 
+			if (param->GetType()->IsObjectTy() && (*args_itr)->GetNodeKind() == EAstNodeKind::eNullLiteralNode)
+			{
+				++args_itr;
+				continue;
+			}
 			if (param->GetTypeNode()->GetType() != argty)
 			{
 				Type* castedty = sema_->context_->ImplicitTypeCasting(param->GetType(), argty);
@@ -697,8 +720,8 @@ std::any dumlet::TypeChecker::Visit(UnaryOpNode* node)
 			throw DumletSemaException(node->GetToken(), "Logical negation requires a bool operand.");
 		break;
 	case EBinOpKind::eBitNot:
-		if (!type->IsIntTy())
-			throw DumletSemaException(node->GetToken(), "Bitwise complement requires an int operand.");
+		if (!TypeEvaluator::BitwiseResult(node->GetOp(), type))
+			throw DumletSemaException(node->GetToken(), "Bitwise complement requires an int operand or enum flags.");
 		break;
 	default:
 		if (!type->IsIntTy() && !type->IsFloatTy())

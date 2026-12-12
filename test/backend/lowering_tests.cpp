@@ -68,20 +68,20 @@ void check(const std::string& filename, bool arc = false, bool once = false) {
 }
 
 int main() try {
-    check("backend/lowering_control.cs");
-    check("enum_03.cs");
-    check("enum_05.cs");
-    check("generics_04.cs");
-    check("generics_07.cs");
-    check("arr_06.cs");
-    check("arr_10.cs");
-    check("class_05.cs");
-    check("closure_11.cs");
-    check("interface_03.cs");
-    check("refcnt_03.cs", true);
-    check("global_var_03.cs", false, true);
-    check("debug_01.cs");
-    check("switch_02.cs");
+    check("backend/lowering_control.dum");
+    check("enum_03.dum");
+    check("enum_05.dum");
+    check("generics_04.dum");
+    check("generics_07.dum");
+    check("arr_06.dum");
+    check("arr_10.dum");
+    check("class_05.dum");
+    check("closure_11.dum");
+    check("interface_03.dum");
+    check("refcnt_03.dum", true);
+    check("global_var_03.dum", false, true);
+    check("debug_01.dum");
+    check("switch_02.dum");
     return 0;
 } catch (const std::exception& ex) {
     std::cerr << "lowering test failure: " << ex.what() << '\n';

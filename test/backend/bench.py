@@ -144,7 +144,7 @@ def report_table(report):
 
 def measure(folder, name, source, expected, flags, builds, warmup, samples):
     folder.mkdir(parents=True)
-    path = folder / f"{name}.cs"
+    path = folder / f"{name}.dum"
     path.write_text(source, encoding="utf-8")
     commands, results = {}, {}
     for mode, build in builds.items():

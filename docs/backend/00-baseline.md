@@ -12,7 +12,7 @@
 | --- | --- |
 | 도구 | `dl.exe`, `dumlet.exe`, `qbe.exe`, `dvm.exe`, `ddb.exe`, `dvm_ffi.dll`과 각각의 SHA-256 |
 | 빌드 | 커밋, 로컬 수정 여부, 구성, 플랫폼, 도구 집합, Windows SDK, RapidJSON 버전, 실행한 명령 |
-| 입력 | `test/*.cs`, 하위 라이브러리와 import 파일, 드라이버와 VM 옵션, 실제 작업 디렉터리 |
+| 입력 | `test/*.dum`, 하위 라이브러리와 import 파일, 드라이버와 VM 옵션, 실제 작업 디렉터리 |
 | 출력 | 입력별 종료 코드와 표준출력·오류, SSA, VM, 디버그 JSON, 컴파일과 실행 시간, 파일의 유무 및 크기 |
 
 [README의 빌드 방법](../../README.md#빌드와-실행)으로 먼저 x64 Debug를 준비한다. 아래는 **현재 도구로 실행 가능한 명령**이다. 저장소 루트에서 실행하며 `test/tmp`는 버전 관리에서 제외된다.
@@ -33,12 +33,12 @@ python test\frontend\driver_test.py x64Debug\dumlet.exe
 
 | 기존 사례 | 첫 실패와 판단 기준 |
 | --- | --- |
-| `error_03.cs`, `lib_list_01.cs` | 의미 분석이 각각 `error_03.cs` 22행 11열, `List.cs` 15행 26열에서 중단된다. 실패한 입력으로 새 VM을 만들지 않는다. |
-| `return_01.cs` | `float` 함수가 `void` 호출 결과를 반환해 QBE가 거부한다. 새 경로는 반환 타입 검증에서 더 일찍 거부할 수 있다. 이때 원인과 위치를 비교한다. |
-| `lib_engine_01.cs`, `refcnt_08.cs` | 빌드 성공 후 출력이 비어 있다. 기대값 `hello`, `01234`와의 차이와 실제 프로세스 상태를 남긴다. |
-| `lib_list_05.cs` | 기존 출력 `010101012301230123`과 기대값 `010123`을 구분한다. |
-| `new_01.cs`, `new_02.cs` | x64 출력은 각각 `32 72 112`와 `24`다. Win32 기준은 별도로 채집한다. 포인터를 모두 같은 기호로 치환하면 배치 오류가 숨겨진다. |
-| `test_fail_test.cs` | 기대 출력 블록 누락을 검출하는 실행기 자체의 테스트다. 컴파일 단계에 진입하지 않아야 한다. |
+| `error_03.dum`, `lib_list_01.dum` | 의미 분석이 각각 `error_03.dum` 22행 11열, `List.dum` 15행 26열에서 중단된다. 실패한 입력으로 새 VM을 만들지 않는다. |
+| `return_01.dum` | `float` 함수가 `void` 호출 결과를 반환해 QBE가 거부한다. 새 경로는 반환 타입 검증에서 더 일찍 거부할 수 있다. 이때 원인과 위치를 비교한다. |
+| `lib_engine_01.dum`, `refcnt_08.dum` | 빌드 성공 후 출력이 비어 있다. 기대값 `hello`, `01234`와의 차이와 실제 프로세스 상태를 남긴다. |
+| `lib_list_05.dum` | 기존 출력 `010101012301230123`과 기대값 `010123`을 구분한다. |
+| `new_01.dum`, `new_02.dum` | x64 출력은 각각 `32 72 112`와 `24`다. Win32 기준은 별도로 채집한다. 포인터를 모두 같은 기호로 치환하면 배치 오류가 숨겨진다. |
+| `test_fail_test.dum` | 기대 출력 블록 누락을 검출하는 실행기 자체의 테스트다. 컴파일 단계에 진입하지 않아야 한다. |
 
 입력과 기대값은 보존한다. 기존 실패가 사라지면 수정 근거와 새 기대값을 별도 회귀 사례로 남긴다. 매 실행에서 9개를 무조건 통과로 바꾸거나 무시하지 않는다.
 
@@ -56,10 +56,10 @@ python test\frontend\driver_test.py x64Debug\dumlet.exe
 | 예제 | 검사 목적 |
 | --- | --- |
 | [산술 예제](../../test/frontend/parser_test.py) | `printf("%d", 2+3*4)`가 `14`를 출력한다. 입력, IR, VM, 실행 결과를 한 묶음으로 저장한다. |
-| [arr_01.cs](../../test/arr_01.cs) | 배열 원소의 주소와 10행 중단점, 재개 후 `100`을 함께 확인한다. |
-| [global_var_03.cs](../../test/global_var_03.cs) | `dl -c`와 `dvm -t` 조합에서 전역 초기화가 한 번만 실행된다. |
-| [closure_11.cs](../../test/closure_11.cs), [interface_02.cs](../../test/interface_02.cs) | 캡처, 가상 호출, 간접 호출과 반환 직후 값 보존을 확인한다. |
-| [refcnt_03.cs](../../test/refcnt_03.cs) | `-r`, `-I test/lib`, VM의 `-r`을 분리해 전달하고 소멸자 출력 횟수를 확인한다. |
+| [arr_01.dum](../../test/arr_01.dum) | 배열 원소의 주소와 10행 중단점, 재개 후 `100`을 함께 확인한다. |
+| [global_var_03.dum](../../test/global_var_03.dum) | `dl -c`와 `dvm -t` 조합에서 전역 초기화가 한 번만 실행된다. |
+| [closure_11.dum](../../test/closure_11.dum), [interface_02.dum](../../test/interface_02.dum) | 캡처, 가상 호출, 간접 호출과 반환 직후 값 보존을 확인한다. |
+| [refcnt_03.dum](../../test/refcnt_03.dum) | `-r`, `-I test/lib`, VM의 `-r`을 분리해 전달하고 소멸자 출력 횟수를 확인한다. |
 
 ## 완료 조건
 

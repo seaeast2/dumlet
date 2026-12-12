@@ -1,0 +1,7 @@
+// error: no matching operator
+class Bits { int operator|(int mask) { return mask; } }
+int main() {
+    Bits b = new Bits();
+    b |= 1;
+    return 0;
+}

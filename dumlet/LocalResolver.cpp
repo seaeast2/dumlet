@@ -29,6 +29,9 @@ dumlet::LocalResolver::~LocalResolver()
 bool dumlet::LocalResolver::Resolve()
 {
 	// global scope 지정
+	if (!ValidateOperators())
+		return false;
+
 	ss_->Push(sema_->top_level_scope_);
 
 	// 전역 변수, 함수, class를 global scope 에 등록
@@ -117,6 +120,29 @@ bool dumlet::LocalResolver::Resolve()
 		}
 	}
 	
+	// Operators instantiated from a class body can be discovered after
+	// the declaring class or the global functions have already been visited.
+	for (size_t i = 0; !has_error_ && i < operator_instances_.size(); ++i)
+	{
+		auto* fd = operator_instances_[i].function;
+		if (fd->GetScope())
+			continue;
+		auto* owner = fd->GetMotherClass();
+		if (owner)
+			ss_->PushTemp(owner->GetScope());
+		try
+		{
+			Visit(fd);
+		}
+		catch (DumletSemaException& e)
+		{
+			e.Report();
+			has_error_ = true;
+		}
+		if (owner)
+			ss_->Pop();
+	}
+
 	return !has_error_;
 }
 
@@ -159,6 +185,9 @@ std::any dumlet::LocalResolver::Visit(VarDecl* node)
 
 std::any dumlet::LocalResolver::Visit(FunctionDecl* node)
 {
+	// Inherited operators share their definition with the base class.
+	if (IsOperatorName(node->GetName()) && node->GetScope())
+		return {};
 	cur_fd_stack_.push(node);
 	Scope* local_scope = new Scope(Scope::EScopeKind::eFunctionScope);
 	ss_->Push(local_scope);
@@ -368,11 +397,12 @@ std::any dumlet::LocalResolver::Visit(TypeNode* node)
 std::any dumlet::LocalResolver::Visit(AssignNode* node)
 {
 	Visitor::Visit(node);
+	CheckAssignmentTarget(node->GetLHS());
 	if (sema_->context_->arc_enabled())
 	{
 		TypeEvaluator te(sema_->context_);
 		Type* lhsty = te.Evaluate(node->GetLHS());
-		if (lhsty->IsObjectTy())
+		if (lhsty && lhsty->IsObjectTy())
 			node->SetDoArc(true);
 	}
 	return std::any();
@@ -412,6 +442,8 @@ std::any dumlet::LocalResolver::Visit(FuncCallNode* node)
 		vn->SetFuncCall(true);
 
 		std::string func_name = vn->GetName();
+		if (IsOperatorName(func_name))
+			return ResolveOperator(node, func_name, node->GetArgs()->GetExprs(), node);
 
 		// 클로저인지 검사하기 위하여, 현재 스코프에서 변수이름으로 검색
 		Scope* cur_scope = ss_->Top();
@@ -507,6 +539,12 @@ std::any dumlet::LocalResolver::Visit(FuncCallNode* node)
 		// 클래스 멤버 변수에 접근하기 위하여 부모 클래스 검색
 		if (mrn->GetParentExpr())
 			result = Visit(mrn->GetParentExpr());
+		if (IsOperatorName(mrn->GetName()))
+		{
+			auto operands = node->GetArgs()->GetExprs();
+			operands.insert(operands.begin(), mrn->GetParentExpr());
+			return ResolveOperator(node, mrn->GetName(), operands, node);
+		}
 		if (!result.has_value())
 		{
 			std::string err = "의미해석 오류 : 기본 클래스 " + mrn->GetName() + "의 정의를 찾을 수 없습니다.";
@@ -560,6 +598,13 @@ std::any dumlet::LocalResolver::Visit(FuncCallNode* node)
 			Visit(node->GetArgs());
 	}
 
+	// A global function may also be the receiver of a subsequent member call.
+	if (auto* fd = node->GetFuncDecl())
+	{
+		auto* type = fd->GetReturnTypeNode()->GetType();
+		if (type && type->IsClassTy())
+			result = static_cast<Decl*>(GetClassDeclFromType(type));
+	}
 	return result; // MemberRefNode 일 때 부모 ClassDecl 을 반환, VariableNode 일 때는 null
 }
 
@@ -587,6 +632,16 @@ std::any dumlet::LocalResolver::Visit(ArrayRefNode* node)
 	{
 		throw DumletSemaException(cur_fd_stack_.top()->source_file(), node->GetToken(), "의미해석 오류 : 알 수 없는 배열명 입니다.");
 	}
+
+	TypeEvaluator evaluator(sema_->context_);
+	Type* receiver = evaluator.Evaluate(arr_name_expr);
+	if (receiver && receiver->IsClassTy())
+	{
+		Visit(node->GetIndexExpr());
+		return ResolveOperator(node, "operator[]", { arr_name_expr, node->GetIndexExpr() });
+	}
+	if (!receiver || !receiver->IsArrayTy())
+		throw DumletSemaException(node->GetToken(), "indexing requires an array or operator[]");
 
 	if (arr_name_expr->GetNodeKind() == EAstNodeKind::eVariableNode)
 	{
@@ -953,8 +1008,9 @@ std::any dumlet::LocalResolver::Visit(DeleteOpNode* node)
 		//		ArrayRefNode
 		//		MemberRefNode
 		LHSNode* ln = static_cast<LHSNode*>(node->GetExpr());
+		CheckAssignmentTarget(ln);
 		VarDecl* vd = ln->GetVarDecl();
-		if (vd->GetType()->IsClassTy())
+		if (vd && vd->GetType()->IsClassTy())
 		{
 			ClassDecl* cd = sema_->context_->FindClassDecl(vd->GetType()->GetName());
 			std::vector<FunctionDecl*>& fds = cd->GetOwnMethods();
@@ -1439,17 +1495,10 @@ FunctionDecl* dumlet::LocalResolver::DeduceFuncImpl(std::vector<FunctionDecl*>& 
 		std::vector<VarDecl*>& params = fd->GetParams();
 
 		// check size
-		if (params.size() != args.size())
-		{	// parameter 목록과 argument 목록의 개수가 다를경우 this 때문이 아닌지 검사한다.
-			if (!params.empty())
-			{
-				if (params[0]->GetName() != "this")
-					continue;
+		this_factor = !params.empty() && params[0]->GetName() == "this" ? 1 : 0;
+		if (params.size() != args.size() + this_factor)
+			continue;
 
-				this_factor = 1;
-			}
-		}
-		
 		// check argument types
 		bool found = true;
 		for (int i = 0; i < params.size() - this_factor; i++)
@@ -1519,7 +1568,7 @@ FunctionDecl* dumlet::LocalResolver::DeduceGenericFuncImpl(std::vector<GenericFu
 	{
 		Type* arg_ty = te.Evaluate(arg);
 		if (!arg_ty)
-			assert(0 && "invalid type");
+			return nullptr;
 
 		if (arg_ty->GetGenericOriginTy()) // GenericType 에서 실체화된 타입이면 GenericType 을 입력한다.
 			arg_tys.push_back(arg_ty->GetGenericOriginTy());
@@ -1619,6 +1668,8 @@ dumlet::LocalResolver::DeduceTypeArgumentsImpl(
 			throw DumletSemaException(cur_fd_stack_.top()->source_file(), nullptr, "의미해석 오류 : generic 함수의 타입 추론과정에 오류가 있습니다. 한쪽의 타입이 generic 타입 형식이 아닙니다.");
 	}
 	garg_ty = static_cast<GenericType*>(arg_ty);
+	if (gparam_ty->GetTypeVars().size() != garg_ty->GetTypeVars().size())
+		return {};
 
 	// type variable 을 탐색하면서 type parameter 를 찾는다.
 	std::vector<Type*>::iterator gpty_itr = gparam_ty->GetTypeVars().begin();

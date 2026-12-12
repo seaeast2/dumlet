@@ -5,9 +5,9 @@
 [기본 솔루션](../dumlet.sln)을 빌드한 뒤 저장소 루트에서 실행합니다.
 
 ```powershell
-.\x64Debug\dl.exe -v test\arr_01.cs -o x64Debug\out
+.\x64Debug\dl.exe -v test\arr_01.dum -o x64Debug\out
 .\x64Debug\dvm.exe x64Debug\out.vm
-.\x64Debug\dl.exe -d test\arr_01.cs -o x64Debug\arr
+.\x64Debug\dl.exe -d test\arr_01.dum -o x64Debug\arr
 .\x64Debug\ddb.exe x64Debug\arr.vm
 ```
 

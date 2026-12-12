@@ -16,7 +16,7 @@ class BackendOptions(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
         self.base = self.folder / "two.words"
-        self.source = ROOT / "test/arr_01.cs"
+        self.source = ROOT / "test/arr_01.dum"
         self.output = Path(str(self.base) + ".vm")
         self.debug = Path(str(self.base) + ".obj.json")
 

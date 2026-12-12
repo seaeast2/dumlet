@@ -9,7 +9,7 @@
 1. **허용할 구문은 문법 파일로 결정한다.** 주석을 제외한 `dumlet.g4`의 규칙이 기준이다. 문법 파일은 전환 중 대조용으로 고정한다. 새 빌드에서는 읽거나 변환하지 않는다.
 2. **동작은 실행 중인 컴파일러와 비교한다.** 두 구현이 모두 지원하는 프로그램은 AST 구조, 소스 위치, 실행 결과가 같아야 한다. 문법과 기존 구현이 충돌하면 차이와 기대 결과를 먼저 테스트로 기록한다.
 3. **구문 인식과 실행 지원을 따로 검증한다.** 문법상 유효하지만 의미 분석이나 코드 생성이 준비되지 않은 기능은 필요한 정보를 끝까지 파싱한다. 컴파일할 때는 해당 위치에서 미지원 진단을 내고 코드 생성을 중단한다. 연산자 오버로딩의 탐색 규칙이나 런타임 타입 검사를 이번 작업에서 임의로 정하지 않는다.
-4. **교체 범위는 스크립트 컴파일러에 한정한다.** `qbe`의 중간 코드 파서, `dvm/dvm_lexer.c`와 `dvm/dvm_parser.c`의 VM 코드 처리, `.cs` 확장자 및 외부 함수 호출 규약은 유지한다.
+4. **교체 범위는 스크립트 컴파일러에 한정한다.** `qbe`의 중간 코드 파서, `dvm/dvm_lexer.c`와 `dvm/dvm_parser.c`의 VM 코드 처리, `.dum` 확장자 및 외부 함수 호출 규약은 유지한다.
 
 ### StupidInterpreter에서 참고할 구조
 
@@ -40,7 +40,7 @@
 | [main.cpp](../dumlet/main.cpp)와 [입력 처리](../dumlet/main.cpp) | `BuildAST`와 `token_steams`의 수동 수명 관리를 컴파일 단위의 `FrontendSession`으로 옮긴다. 여러 입력 파일을 먼저 처리하고 그 뒤에 제네릭, 전역 초기화, 의미 분석, 선택적 AST 출력, IR 생성 순서를 유지한다. |
 | DumletParseTreeVisitor.cpp | import가 별도 파서를 만드는 경로를 없앤다. 진입 파일과 import 파일이 같은 `ParseFile`, 진단 수집기, `ASTContext`를 사용한다. 방문자가 맡고 있는 AST 변환은 6절 기준으로 옮긴다. |
 | [ASTNode.h](../dumlet/ASTNode.h), [Generics.h](../dumlet/Generics.h), [DumletExceptions.cpp](../dumlet/DumletExceptions.cpp) | `antlr4::Token*` 대신 값으로 복사할 수 있는 위치 정보를 사용한다. 예외의 `what()`에서 입력 스트림을 역참조하는 코드를 진단 출력기로 옮긴다. |
-| [QBEIRGen.cpp](../dumlet/QBEIRGen.cpp), [DebugObjWriter.cpp](../dumlet/DebugObjWriter.cpp) | 파일명과 토큰 위치를 새 소스 정보에서 얻는다. `dbgloc`, `.file`, `.loc` 및 `.obj.json`을 통해 디버거까지 같은 위치가 전달되는지 검사한다. |
+| [QBEIRGen.cpp](https://github.com/seaeast2/dumlet/blob/d704aa6cea6f42f5ed52cfc51512b6b7b6087deb/dumlet/QBEIRGen.cpp), [DebugObjWriter.cpp](https://github.com/seaeast2/dumlet/blob/d704aa6cea6f42f5ed52cfc51512b6b7b6087deb/dumlet/DebugObjWriter.cpp) | 파일명과 토큰 위치를 새 소스 정보에서 얻는다. `dbgloc`, `.file`, `.loc` 및 `.obj.json`을 통해 디버거까지 같은 위치가 전달되는지 검사한다. |
 | [stdafx.h](../dumlet/stdafx.h), [프로젝트](../dumlet/dumlet-vs2019.vcxproj), [필터](../dumlet/dumlet-vs2019.vcxproj.filters), [솔루션](../dumlet.sln) | 공용 헤더에서 ANTLR 타입을 먼저 격리한다. 신·구 비교가 끝나면 생성 코드, 런타임 프로젝트와 링크 설정을 함께 제거한다. |
 
 ### 문법과 기존 구현의 차이
@@ -73,7 +73,7 @@
 
 `FrontendSession`은 마지막 진단·IR 출력이 끝날 때까지 소스와 위치 조회 정보를 유지한다. 파일별 토큰 벡터는 파싱 후 해제할 수 있게 한다. AST와 예외에는 벡터 원소의 주소를 남기지 않는다. `Clone()`은 원본 위치를 복사하고 합성 노드는 원인이 된 선언·연산자 위치를 상속한다. 대응 위치가 없으면 명시적으로 표시하고 가짜 중단점을 만들지 않는다.
 
-**import.** [현재 검색 방식](../dumlet/ASTContext.cpp)처럼 `import name;`은 `-I` 순서대로 `name.cs`를 찾는다. 진입 파일도 확장자를 뺀 이름으로 먼저 등록한다. 파일마다 별도 커서를 만들고 부모 커서는 보존한다. 읽기 전, 처리 중, 완료, 실패 상태를 구분한다. 처리 중인 파일에 다시 도달하면 재귀 진입을 멈추고, 이미 완료한 파일은 재등록하지 않는다. 누락이나 읽기 실패는 요청한 이름, import 위치와 경로를 보고한다. 중복·순환·서로 다른 디렉터리의 동명 파일은 기존 선택 순서를 고정한 뒤 검증한다.
+**import.** [현재 검색 방식](../dumlet/ASTContext.cpp)처럼 `import name;`은 `-I` 순서대로 `name.dum`를 찾는다. 진입 파일도 확장자를 뺀 이름으로 먼저 등록한다. 파일마다 별도 커서를 만들고 부모 커서는 보존한다. 읽기 전, 처리 중, 완료, 실패 상태를 구분한다. 처리 중인 파일에 다시 도달하면 재귀 진입을 멈추고, 이미 완료한 파일은 재등록하지 않는다. 누락이나 읽기 실패는 요청한 이름, import 위치와 경로를 보고한다. 중복·순환·서로 다른 디렉터리의 동명 파일은 기존 선택 순서를 고정한 뒤 검증한다.
 
 ## 4. 렉서 구현
 
@@ -183,11 +183,11 @@
 
 | 파일 | 기준 상태 |
 | --- | --- |
-| `error_03.cs`, `lib_list_01.cs` | 타입 오류로 SSA가 생성되지 않았다. 기존 실행기는 빈 VM 파일도 컴파일 성공으로 처리했다. |
-| `lib_engine_01.cs`, `refcnt_08.cs`, `return_01.cs` | VM 출력이 비어 있다. 각 테스트의 기대값은 `hello`, `01234`, `45`다. |
-| `lib_list_05.cs` | 실제 출력 `010101012301230123`, 기대값 `010123`이다. |
-| `new_01.cs`, `new_02.cs` | x64의 할당 위치 출력은 각각 `32 72 112`, `24`다. 두 파일에 32비트와 64비트 결과가 다르다는 주석이 있다. |
-| `test_fail_test.cs` | 예상 출력 블록 누락을 감지하는 실행기 테스트다. 컴파일러 테스트와 구분한다. |
+| `error_03.dum`, `lib_list_01.dum` | 타입 오류로 SSA가 생성되지 않았다. 기존 실행기는 빈 VM 파일도 컴파일 성공으로 처리했다. |
+| `lib_engine_01.dum`, `refcnt_08.dum`, `return_01.dum` | VM 출력이 비어 있다. 각 테스트의 기대값은 `hello`, `01234`, `45`다. |
+| `lib_list_05.dum` | 실제 출력 `010101012301230123`, 기대값 `010123`이다. |
+| `new_01.dum`, `new_02.dum` | x64의 할당 위치 출력은 각각 `32 72 112`, `24`다. 두 파일에 32비트와 64비트 결과가 다르다는 주석이 있다. |
+| `test_fail_test.dum` | 예상 출력 블록 누락을 감지하는 실행기 테스트다. 컴파일러 테스트와 구분한다. |
 
 ### 비교 방법
 
@@ -201,9 +201,9 @@
 | 범위 | 기존 사례와 추가할 검사 |
 | --- | --- |
 | 결합 방향 | `a-b-c`는 `(a-b)-c` 구조, `a+b*c`는 곱셈 우선, `a?b:c?d:e`는 거짓 가지가 중첩 삼항식인 AST를 기대한다. 괄호 표기는 트리 구조를 설명한다. |
-| 선언·호출 | `generics_04.cs`, `generics_05.cs`, `generics_07.cs`, `function_03.cs`. 비교식과 타입 인자, 인터페이스 제네릭 메서드, 연산자 선언과 잘못된 연산자 기호를 추가한다. |
-| 배열·클로저·ARC | `arr_06.cs`, `arr_10.cs`, `closure_05.cs`, `closure_11.cs`, `refcnt_03.cs`. 중첩된 초기화, 배열 원소 삭제, 함수 반환 타입과 캡처 순서를 비교한다. |
-| 여러 파일과 옵션 | `import_04.cs`, `global_var_03.cs`, `debug_01.cs`, `debug_02.cs`. `-I` 순서, 순환·누락 import, `dl -c`에서 `-init_once`로의 전달, `dvm -t`, `-r`, `-d`를 점검한다. |
+| 선언·호출 | `generics_04.dum`, `generics_05.dum`, `generics_07.dum`, `function_03.dum`. 비교식과 타입 인자, 인터페이스 제네릭 메서드, 연산자 선언과 잘못된 연산자 기호를 추가한다. |
+| 배열·클로저·ARC | `arr_06.dum`, `arr_10.dum`, `closure_05.dum`, `closure_11.dum`, `refcnt_03.dum`. 중첩된 초기화, 배열 원소 삭제, 함수 반환 타입과 캡처 순서를 비교한다. |
+| 여러 파일과 옵션 | `import_04.dum`, `global_var_03.dum`, `debug_01.dum`, `debug_02.dum`. `-I` 순서, 순환·누락 import, `dl -c`에서 `-init_once`로의 전달, `dvm -t`, `-r`, `-d`를 점검한다. |
 | 거부할 구문 | `a=b=c;`, `f(a=b);`, `++i;`, `f()();`, `(a+b)*c;`, `new T[2][]`, `import a.b;`, `x >>>= 1;`을 넣고 구문 오류 위치를 검사한다. |
 | 복구·미지원 | 닫히지 않은 문자열과 블록, 연속 오류 두 개, import 파일 안 오류를 검사한다. `instanceof`, 향상된 for, 연산자 선언처럼 문법에 있는 기능은 구문 오류와 미지원 진단을 구분한다. |
 
@@ -211,13 +211,13 @@
 
 ```powershell
 python run_test.py x64Debug
-python run_single_test.py x64Debug debug_01.cs
-.\x64Debug\dl.exe -d test\arr_01.cs -o x64Debug\out
+python run_single_test.py x64Debug debug_01.dum
+.\x64Debug\dl.exe -d test\arr_01.dum -o x64Debug\out
 .\x64Debug\dvm.exe x64Debug\out.vm
 .\x64Debug\ddb.exe x64Debug\out.vm
 ```
 
-마지막 명령으로 디버거가 열리면 `b arr_01.cs 10`, `r`, `c`, `exit`를 차례로 입력한다. [arr_01.cs 10행](../test/arr_01.cs#L10)에서 중단되고 재개 후 `100`이 출력되어야 한다. VM 단독 실행 결과도 `100`이어야 한다.
+마지막 명령으로 디버거가 열리면 `b arr_01.dum 10`, `r`, `c`, `exit`를 차례로 입력한다. [arr_01.dum 10행](../test/arr_01.dum#L10)에서 중단되고 재개 후 `100`이 출력되어야 한다. VM 단독 실행 결과도 `100`이어야 한다.
 
 ## 9. ANTLR 제거 완료 체크리스트
 
@@ -240,7 +240,7 @@ python run_single_test.py x64Debug debug_01.cs
 | Static 구성 | Debug Static과 Release Static의 x64·x86 네 조합도 빌드했다. 여섯 프로젝트의 매핑 24개는 각각 같은 플랫폼의 일반 Debug·Release 구성을 선택한다. |
 | 링크 입력과 실행 의존성 | 네 출력의 `dumpbin /dependents dumlet.exe`와 MSBuild의 `link.command*.tlog`에 ANTLR DLL, 정적 라이브러리, 생성 파서 오브젝트가 없다. |
 | 새 테스트 | 네 구성에서 각 42개가 통과했다. [렉서 6개](../test/frontend/lexer_test.py), [파서와 AST 20개](../test/frontend/parser_test.py), [연산과 제어 흐름 9개](../test/frontend/execution_test.py), [드라이버와 디버거 7개](../test/frontend/driver_test.py)다. |
-| 실행과 중단점 | 산술식 예제는 `14`, `dl -c`와 `dvm -t`로 실행한 `global_var_03.cs`는 `hello99`를 출력했다. `arr_01.cs`는 10행 대입 기호에서 중단됐고 재개하면 단독 실행과 같은 `100`을 출력했다. |
+| 실행과 중단점 | 산술식 예제는 `14`, `dl -c`와 `dvm -t`로 실행한 `global_var_03.dum`는 `hello99`를 출력했다. `arr_01.dum`는 10행 대입 기호에서 중단됐고 재개하면 단독 실행과 같은 `100`을 출력했다. |
 | 기존 회귀 검사 | x64 Debug에서 159개 중 150개가 통과했다. 전환 전 150개가 모두 통과했고 실패한 9개의 파일명도 같다. 실패 목록을 숨기지 않으므로 전체 실행의 종료 코드는 1이다. |
 
 ### 전환 전후 비교
@@ -249,9 +249,9 @@ python run_single_test.py x64Debug debug_01.cs
 
 - **토큰**은 159개 파일 모두 종류, 원문, 행·열, EOF까지 일치했다. 기존 생성 렉서에 없던 `operator` 예약어와 연산자 선언은 별도 사례로 확인했다.
 - **AST**는 위치를 포함해 85개 파일이 일치했다. 67개는 이전에 위치가 없던 노드에 위치만 추가됐다. 나머지 7개는 아래 두 차이가 있었다. 이전부터 위치가 있던 대응 노드의 파일명·행·열은 유지됐다.
-  - `arr_05.cs`와 `arr_06.cs`의 다차원 배열은 중간 타입 이름에 남아 있던 `object.[]` 등의 임시 표기를 고쳐 `int[][]`와 `int[][][]` 등 실제 원소 타입과 차원을 기록한다.
-  - `closure_09.cs`, `closure_10.cs`, `closure_11.cs`, `closure_12.cs`, `closure_15.cs`는 같은 시그니처의 `ClosureBase`를 한 번만 등록한다. 중복 참조를 제외한 클래스 순서와 각 클로저 본문은 같다.
-- **코드 생성**에서는 기존 방문자에서 잘못 연결하던 삼항식과 여섯 복합 대입을 수정했다. `for`의 `continue`는 갱신식을 거친다. DVM 대상의 QBE 명령 선택과 출력에서 정수 나머지, 변수 시프트, 부호 반전을 수정했다. QBE의 입력 문법과 DVM 파서는 유지했다. 두 빌드가 함께 생성한 SSA 156개 중 21개, VM 155개 중 13개에서 분기 레이블이나 명령이 달라져 실제 VM 실행 결과도 비교했다. `debug_01.cs`와 `debug_02.cs`의 SSA, VM, 디버그 JSON은 모두 바이트 단위로 일치했다.
-- **오류 전파**에서 `error_03.cs`는 22행 11열, `lib_list_01.cs`는 불러온 `List.cs` 15행 26열의 타입 오류로 중단됐다. 두 경우 모두 SSA와 VM을 만들지 않는다. `return_01.cs`는 `float` 함수가 `void` 호출 결과를 반환한다. 이전 실행기는 QBE의 실패를 놓쳤다. 현재 드라이버는 해당 오류를 전달하고 이번 실행에서 새로 생긴 미완성 VM 파일을 정리한다. 다른 여섯 실패의 실제 결과는 8절과 같다.
+  - `arr_05.dum`와 `arr_06.dum`의 다차원 배열은 중간 타입 이름에 남아 있던 `object.[]` 등의 임시 표기를 고쳐 `int[][]`와 `int[][][]` 등 실제 원소 타입과 차원을 기록한다.
+  - `closure_09.dum`, `closure_10.dum`, `closure_11.dum`, `closure_12.dum`, `closure_15.dum`는 같은 시그니처의 `ClosureBase`를 한 번만 등록한다. 중복 참조를 제외한 클래스 순서와 각 클로저 본문은 같다.
+- **코드 생성**에서는 기존 방문자에서 잘못 연결하던 삼항식과 여섯 복합 대입을 수정했다. `for`의 `continue`는 갱신식을 거친다. DVM 대상의 QBE 명령 선택과 출력에서 정수 나머지, 변수 시프트, 부호 반전을 수정했다. QBE의 입력 문법과 DVM 파서는 유지했다. 두 빌드가 함께 생성한 SSA 156개 중 21개, VM 155개 중 13개에서 분기 레이블이나 명령이 달라져 실제 VM 실행 결과도 비교했다. `debug_01.dum`와 `debug_02.dum`의 SSA, VM, 디버그 JSON은 모두 바이트 단위로 일치했다.
+- **오류 전파**에서 `error_03.dum`는 22행 11열, `lib_list_01.dum`는 불러온 `List.dum` 15행 26열의 타입 오류로 중단됐다. 두 경우 모두 SSA와 VM을 만들지 않는다. `return_01.dum`는 `float` 함수가 `void` 호출 결과를 반환한다. 이전 실행기는 QBE의 실패를 놓쳤다. 현재 드라이버는 해당 오류를 전달하고 이번 실행에서 새로 생긴 미완성 VM 파일을 정리한다. 다른 여섯 실패의 실제 결과는 8절과 같다.
 
-연산자 오버로딩 선언, 향상된 `for`, `instanceof`, 식의 명시적 타입 인자, 레이블이 붙은 점프는 구문 검사와 AST 덤프에서 확인할 수 있다. 실행 의미를 지원하지 않는 경우에는 해당 소스 위치에서 컴파일을 중단한다. 구문 분석과 import에는 깊이 제한을 두어 지나치게 중첩된 입력을 진단한다.
+향상된 `for`, `instanceof`, 식의 명시적 타입 인자, 레이블이 붙은 점프는 구문 검사와 AST 덤프에서 확인할 수 있다. 실행 의미를 지원하지 않는 경우에는 해당 소스 위치에서 컴파일을 중단한다. 구문 분석과 import에는 깊이 제한을 두어 지나치게 중첩된 입력을 진단한다. 연산자 선언과 호출의 실행 규칙은 후속 [연산자 재정의 계획](dumlet-operator-overloading-plan.md)에 정리했다.

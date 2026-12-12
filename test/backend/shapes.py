@@ -86,14 +86,14 @@ def main():
     inputs = out / "sources"
     inputs.mkdir(parents=True)
     for case, (source, expected) in PROGRAMS.items():
-        path = inputs / f"{case}.cs"
+        path = inputs / f"{case}.dum"
         path.write_text(source + f"/* >>>{expected or ''}<<< */\n", encoding="utf-8")
     for build in args.bin:
         results = 0
         for case, (_, expected) in PROGRAMS.items():
             for mode in MODES:
                 folder = out / build.name / mode / case
-                result = capture(build.resolve(), folder, inputs / f"{case}.cs", "dvm", mode)
+                result = capture(build.resolve(), folder, inputs / f"{case}.dum", "dvm", mode)
                 valid = result["stage"] == "passed"
                 if expected is None:
                     valid = (result["stage"] == "compile" and

@@ -1,0 +1,26 @@
+void printf(string format, int value);
+
+int match(int n) {
+    int score = 0;
+    switch (n) {}
+    switch (n) {
+        case 0:
+        case 1 + 1:
+            score = 4;
+            break;
+        default:
+            int base = 10;
+            score += base;
+        case 3:
+            score += 1;
+            break;
+        case 4:
+    }
+    return score;
+}
+
+int main() {
+    for (int i = 0; i < 5; i++)
+        printf("%d,", match(i));
+    return 0;
+}

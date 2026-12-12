@@ -226,6 +226,8 @@ std::any dumlet::SemanticChecker::Visit(AssignNode* node)
 
 	// const 대입 시도
 	LHSNode* lhs = static_cast<LHSNode*>(lhs_expr);
+	if (!lhs->GetVarDecl())
+		throw DumletSemaException(lhs->GetToken(), "An enum constant is not writable.");
 	if (lhs->GetVarDecl()->IsConst())
 	{
 		//assert(0 && "lhs cann't be constant.");
@@ -263,6 +265,8 @@ std::any dumlet::SemanticChecker::Visit(OpAssignNode* node)
 
 	// const 대입 시도
 	LHSNode* lhs = static_cast<LHSNode*>(lhs_expr);
+	if (!lhs->GetVarDecl())
+		throw DumletSemaException(lhs->GetToken(), "An enum constant is not writable.");
 	if (lhs->GetVarDecl()->IsConst())
 	{
 		//assert(0 && "lhs cann't be constant.");
@@ -346,6 +350,8 @@ std::any dumlet::SemanticChecker::Visit(SuffixOpNode* node)
 
 	// const 갱신 시도
 	LHSNode* lhs = static_cast<LHSNode*>(expr);
+	if (!lhs->GetVarDecl())
+		throw DumletSemaException(lhs->GetToken(), "An enum constant is not writable.");
 	if (lhs->GetVarDecl()->IsConst())
 	{
 		//assert(0 && "inc cann't be constant.");

@@ -1,0 +1,37 @@
+void printf(string format, int value);
+void emit(int x) { printf("%d,", x); }
+
+void evaluate(int a, int b, int c) {
+    emit(a + b * c);
+    emit(19 - c - b);
+    emit(24 / c / b);
+    emit(26 / c % 5);
+    emit(1 << a + 1 >> 1);
+    emit(8 | 1 ^ b & 6);
+    emit(a < b && b <= c && c >= b && b > a ? 1 : 0);
+    emit(a == b || a != c && b == 3 ? 2 : 0);
+    emit(true || false && false ? 3 : 0);
+    emit(true ? 9 : false ? 8 : 7);
+    emit(false ? 0 : false ? 1 : 2);
+    emit(!false ? 1 : 0);
+    emit(~a);
+    emit(- +b);
+    emit((int)3.875f);
+    emit((int)(1.75f + 2.25f));
+    emit((int)(float)c);
+    emit((a + b) * c);
+    emit((b & a) != 0 ? 1 : 0);
+    emit((a) - b);
+    emit((a) + b);
+    emit((int)(a + b) * c);
+    emit((int)-1.25f);
+    int visits = 0;
+    if (true || visits++ > 0) ;
+    if (false && visits++ > 0) ;
+    emit(visits);
+}
+
+int main() {
+    evaluate(2, 3, 4);
+    return 0;
+}

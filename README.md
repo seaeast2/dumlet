@@ -2,6 +2,8 @@
 
 dumlet은 C++과 Java 문법을 바탕으로 만든 스크립트 언어입니다. 컴파일러와 가상머신, 디버거를 함께 제공합니다.
 
+공식 소스 파일 확장자는 **`.dum`**입니다. 기존 스크립트와 라이브러리의 확장자를 함께 변경하세요. 예를 들어 `import List;`는 `-I`로 지정한 폴더에서 `List.dum`을 찾습니다. 디버거 중단점에도 `b arr_01.dum 10`처럼 새 파일명을 사용합니다.
+
 - [빌드와 실행](#빌드와-실행)
 - [구문 분석](#구문-분석)
 - [테스트](#테스트)
@@ -23,7 +25,7 @@ msbuild dumlet.sln /m /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=
 저장소 루트에서 다음 예제를 실행하면 `100`이 출력됩니다.
 
 ```powershell
-.\x64Debug\dl.exe test\arr_01.cs -o x64Debug\out
+.\x64Debug\dl.exe test\arr_01.dum -o x64Debug\out
 .\x64Debug\dvm.exe x64Debug\out.vm
 ```
 
@@ -39,9 +41,9 @@ msbuild dumlet.sln /m /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=
 * `--verify-ir`는 패스별 검증을 켭니다. `--dump-ir`에 매번 새 폴더를 지정하면 소스 위치가 포함된 IR, 각 변환 결과, 기계 명령과 할당 위치를 대조할 수 있습니다.
 
 ```powershell
-.\x64Debug\dl.exe --opt=1 --regalloc=linear --verify-ir --dump-ir=test\tmp\ir1 test\arr_01.cs -o x64Debug\arr
+.\x64Debug\dl.exe --opt=1 --regalloc=linear --verify-ir --dump-ir=test\tmp\ir1 test\arr_01.dum -o x64Debug\arr
 .\x64Debug\dvm.exe x64Debug\arr.vm
-.\x64Debug\dl.exe --opt=0 --regalloc=stack test\arr_01.cs -o x64Debug\reference
+.\x64Debug\dl.exe --opt=0 --regalloc=stack test\arr_01.dum -o x64Debug\reference
 ```
 
 결과가 다르면 두 실행의 명령, 소스와 덤프를 함께 보관합니다. [검사 실행 방법](test/backend/README.md)과 [전환 검증 기록](test/backend/results.md)에서 비교 대상과 기존 실패를 확인할 수 있습니다.
@@ -53,14 +55,14 @@ msbuild dumlet.sln /m /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=
 [dumlet 문법](docs/dumlet-grammar.md)에 정의된 구문을 C++17 렉서와 재귀 하향 파서가 읽고 바로 AST를 만듭니다. 빌드나 실행에 ANTLR4, Java 또는 별도 코드 생성 과정이 필요하지 않습니다. [dumlet.g4](dumlet.g4)는 전환 당시의 문법을 비교할 수 있도록 보관합니다.
 
 ```powershell
-.\x64Debug\dumlet.exe --dump-tokens test\arr_01.cs
-.\x64Debug\dumlet.exe --parse-only -I test\test_import test\import_04.cs
-.\x64Debug\dumlet.exe --dump-ast test\closure_05.cs
+.\x64Debug\dumlet.exe --dump-tokens test\arr_01.dum
+.\x64Debug\dumlet.exe --parse-only -I test\test_import test\import_04.dum
+.\x64Debug\dumlet.exe --dump-ast test\closure_05.dum
 ```
 
 `--dump-tokens`는 한 파일의 토큰 배열을 JSON으로 출력합니다. `--parse-only`는 여러 입력과 import를 검사하며 `main` 함수나 출력 파일을 요구하지 않습니다. `--dump-ast`는 제네릭을 인스턴스화하기 전의 AST를 JSON으로 출력합니다. 파일 위치는 1부터 시작하는 행과 0부터 시작하는 열로 표시합니다.
 
-연산자 오버로딩 선언, 향상된 `for`, `instanceof`, 식에 붙는 명시적 타입 인자, 레이블을 지정하는 `break`와 `continue`는 구문만 인식합니다. 실행 코드가 필요한 경우에는 해당 위치에 미지원 오류를 출력합니다. 컴파일 오류가 발생하면 드라이버는 실패를 반환하며 기존 실행 파일을 교체하지 않습니다.
+향상된 `for`, `instanceof`, 식에 붙는 명시적 타입 인자, 레이블을 지정하는 `break`와 `continue`는 구문만 인식합니다. 실행 코드가 필요한 경우에는 해당 위치에 미지원 오류를 출력합니다. 컴파일 오류가 발생하면 드라이버는 실패를 반환하며 기존 실행 파일을 교체하지 않습니다.
 
 ## 주요 특징
 
@@ -550,7 +552,7 @@ world(); // world99 출력. 포획된 변수 a 의 생명주기는 world 가 삭
 ## ARC 사용법
 * **ARC 를 사용하기 위해서는 dl.exe 에서 -r 옵션을 주고 컴파일을 해야 합니다.**
 * **실행시에도 dvm.exe 에 -r 옵션을 사용해야 ARC 가 적용됩니다.**
-* ARC 를 코드에서 사용하기 위해서는 refcnt.cs 를 import 할 필요가 있습니다.
+* ARC 를 코드에서 사용하기 위해서는 refcnt.dum 를 import 할 필요가 있습니다.
 
 ``` java
 import refcnt; // ARC 를 사용하기 위해서는 import 해 주어야 함.
@@ -585,11 +587,11 @@ int main() {
 }
 ```
 
-### refcnt.cs
+### refcnt.dum
 
 ``` java
 
-// refcnt.cs
+// refcnt.dum
 void setref(object o);
 int refcnt(object o);
 void incref(object o);
@@ -610,7 +612,7 @@ void clearmem() {
 }
 ```
 ## clearmem() 함수의 호출
-* ARC 에서 메모리의 삭제는 refcnt.cs 안에 정의된 clearmem() 에서 수행합니다.
+* ARC 에서 메모리의 삭제는 refcnt.dum 안에 정의된 clearmem() 에서 수행합니다.
 * dumlet에서는 main() 함수 블록의 끝에 자동으로 clearmem() 을 삽입 합니다.
  * 따라서 그래피카 엔진에 통합되어 main() 함수가 매 프레임 불릴 경우 clearmem() 을 직접적으로 호출할 필요가 없습니다.
 * 만약 main() 함수 안에서 독자적인 실행 loop 를 만들 경우 loop 의 끝에 clearmem() 을 명시적으로 호출해 주어야 합니다.
@@ -634,13 +636,39 @@ int main() {
 
 
 
+## 연산자 재정의
+
+클래스의 멤버 함수 또는 전역 함수로 [연산자 24종](docs/dumlet-operator-overloading-plan.md)을 재정의할 수 있습니다. 비트 연산자는 `&`, `|`, `^`, `~`, `<<`, `>>`, `&=`, `|=`, `^=`, `<<=`, `>>=`를 지원합니다.
+
+```dum
+class Mask {
+    int bits;
+    void operator|=(int mask) { bits |= mask; }
+    int operator&(int mask) { return bits & mask; }
+    bool operator[](int index) { return (bits & (1 << index)) != 0; }
+}
+
+int operator&(int left, Mask right) { return left & right.bits; }
+
+int main() {
+    Mask flags = new Mask();
+    flags.bits = 0;
+    flags |= 5;
+    if (flags[2]) {
+        return (flags & 4) - (4 & flags);
+    }
+    return 1;
+}
+```
+
+`flags & 4`는 `flags.operator&(4)`를, `4 & flags`는 `operator&(4, flags)`를 호출합니다. 복합 대입은 함수 안에서 객체를 변경합니다. `operator[]`의 결과는 읽기 전용입니다. 재정의한 `&&`와 `||`는 양쪽을 모두 평가합니다.
+
 # 미구현 기능 목록
 * ~~interface 문법~~
 * super. 접근
 * ~~higher-order function~~
 * ~~Generics~~
 * coroutine
-* operator 재정의
 * ~~(취소)garbage collection~~
 * vararg (가변 파라미터)
 * inner class
@@ -668,14 +696,14 @@ int main() {
 `dl.exe`에 소스 파일을 전달하고 `-o` 뒤에 확장자를 뺀 출력 이름을 지정합니다. 디버깅할 때는 `-d`를 추가합니다. 생성된 `.obj.json`과 `.vm` 파일을 같은 위치에 두고 `ddb.exe`로 실행합니다.
 
 ```powershell
-.\x64Debug\dl.exe -d test\arr_01.cs -o x64Debug\out
+.\x64Debug\dl.exe -d test\arr_01.dum -o x64Debug\out
 .\x64Debug\ddb.exe x64Debug\out.vm
 ```
 
-디버거에서 아래 명령을 한 줄씩 입력합니다. `r`로 실행하면 [arr_01.cs](test/arr_01.cs)의 10번째 줄에서 멈춥니다. `c`로 계속 실행하면 `100`이 출력됩니다.
+디버거에서 아래 명령을 한 줄씩 입력합니다. `r`로 실행하면 [arr_01.dum](test/arr_01.dum)의 10번째 줄에서 멈춥니다. `c`로 계속 실행하면 `100`이 출력됩니다.
 
 ```text
-b arr_01.cs 10
+b arr_01.dum 10
 r
 c
 exit
@@ -685,7 +713,7 @@ exit
 * main() 함수 내에 자체적인 while(true) 루프를 갖지 않는 형태의 프로그램을 지원하기 위해 -c 옵션을 사용할 수 있다.
 
 ``` shell
-.\x64Debug\dl.exe -c test\arr_01.cs -o x64Debug\out
+.\x64Debug\dl.exe -c test\arr_01.dum -o x64Debug\out
 ```
 
 * 일반적인 단독 프로그램은 아래처럼 자체적인 while 루프를 내부에 포함하고, 이 while 루프를 탈출하지 않으면서 프로그램을 구동한다.
@@ -733,15 +761,18 @@ int main() {
 
 ```powershell
 python run_test.py x64Debug
-python run_single_test.py x64Debug class_04.cs
+python run_single_test.py x64Debug class_04.dum
 python run_test.py x64Debug --output-dir test\tmp\comparison --jobs 4
+python test\grammar\run.py x64Debug\dumlet.exe
 python test\frontend\lexer_test.py x64Debug\dumlet.exe
 python test\frontend\parser_test.py x64Debug\dumlet.exe
 python test\frontend\execution_test.py x64Debug\dumlet.exe
 python test\frontend\driver_test.py x64Debug\dumlet.exe
 ```
 
-전체 회귀 검사는 `test` 바로 아래의 `.cs` 파일을 실행합니다. 실패한 테스트가 있으면 종료 코드 1을 반환합니다. 기본 산출물 폴더는 `test/tmp`이고 실패 목록은 루트의 `test_log.txt`에 기록합니다. `--output-dir`을 지정하면 해당 폴더에 두 결과를 모두 저장합니다. [전환 검증 기록](docs/dumlet-top-down-parser-plan.md#검증-결과)에 기존 실패와 새 파서 전용 검사 결과를 구분해 두었습니다.
+[문법 검사](test/grammar/README.md)는 [공식 문법](docs/dumlet-grammar.md)의 구문 규칙 121개와 어휘 규칙 148개를 대조합니다. 정상 입력의 토큰·AST, 잘못된 입력의 진단, 실행 가능한 예제의 VM 출력을 검사합니다. 문법 문서에 추가된 규칙에 대응하는 사례가 없으면 실패합니다.
+
+전체 회귀 검사는 `test` 바로 아래의 `.dum` 파일을 실행합니다. 실패한 테스트가 있으면 종료 코드 1을 반환합니다. 기본 산출물 폴더는 `test/tmp`이고 실패 목록은 루트의 `test_log.txt`에 기록합니다. `--output-dir`을 지정하면 해당 폴더에 두 결과를 모두 저장합니다. [전환 검증 기록](docs/dumlet-top-down-parser-plan.md#검증-결과)에 기존 실패와 새 파서 전용 검사 결과를 구분해 두었습니다.
 
 서로 다른 빌드의 토큰과 AST를 비교할 때는 두 실행 파일 모두 덤프 옵션을 지원해야 합니다. 첫 번째 빌드로 `python test/frontend/snapshots.py x64Debug/dumlet.exe test/tmp/before`를 실행하고, 다음 빌드로 출력 경로를 바꾸고 `--reference test/tmp/before`를 추가합니다. 차이가 있는 파일은 종료 코드와 함께 보고합니다.
 
@@ -801,6 +832,6 @@ dvm_ext_func_map[32] = "dumlet_scene_create";
 ffi_converter_ptrs[32] = cv_dumlet_scene_create;
 ```
 
-스크립트 쪽에서는 [ffi.cs](test/lib/ffi.cs)에 같은 이름으로 함수를 선언합니다. 호스트 프로그램은 [dvm_external_ffi.h](dvm_ffi/include/dvm_external_ffi.h)의 `set_ffi`를 통해 같은 슬롯에 실제 함수 포인터를 연결합니다. 예제의 엔진 호출 코드는 주석 처리되어 있으므로 실제 엔진과 연동하려면 변환 함수에서 해당 포인터를 호출하도록 구현해야 합니다.
+스크립트 쪽에서는 [ffi.dum](test/lib/ffi.dum)에 같은 이름으로 함수를 선언합니다. 호스트 프로그램은 [dvm_external_ffi.h](dvm_ffi/include/dvm_external_ffi.h)의 `set_ffi`를 통해 같은 슬롯에 실제 함수 포인터를 연결합니다. 예제의 엔진 호출 코드는 주석 처리되어 있으므로 실제 엔진과 연동하려면 변환 함수에서 해당 포인터를 호출하도록 구현해야 합니다.
 
 정수 인자는 EDI, ESI, EDX, ECX, R8, R9 순서로 전달합니다. 6개를 초과하면 ESP를 기준으로 스택에서 4바이트씩 읽습니다. 실수 인자는 XMM0부터 전달합니다.

@@ -56,8 +56,8 @@ def verify(root, report):
                 check((dest / "Lib" / (arch + config) / "dvm.lib").stat().st_size, arch)
         check((dest / "LICENSE.qbe.txt").is_file(), "utility license")
         check((dest / "include/dvm.h").is_file(), "missing VM header")
-        check(any((dest / "script/lib").glob("*.cs")), "missing script library")
-        src = dest / "smoke test.cs"
+        check(any((dest / "script/lib").glob("*.dum")), "missing script library")
+        src = dest / "smoke test.dum"
         src.write_text('void printf(string s, int x); int main(){printf("%d",2+3*4);return 0;}')
         log = run([packaged / "dl.exe", "-v", "-d", src, "-o", dest / "smoke"], dest)
         check(log.lower().count(b"dumlet.exe")==1 and b"qbe.exe" not in log.lower(), log)

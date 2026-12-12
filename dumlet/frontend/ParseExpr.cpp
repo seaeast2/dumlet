@@ -46,6 +46,7 @@ bool CanStartOperand(TokenKind kind)
 {
     switch (kind) {
     case K::Identifier:
+    case K::OPERATOR:
     case K::THIS:
     case K::NEW:
     case K::BANG:
@@ -76,12 +77,8 @@ ExprNode* Parser::ParseExpressionOrAssignment()
 
 ExprNode* Parser::ParseExpressionImpl(bool allowAssignment)
 {
-    if (Check(K::LPAREN)) {
-        if (IsClosure())
-            return ParseClosure();
-        if (IsParenthesizedCast())
-            return ParseCast(true);
-    }
+    if (Check(K::LPAREN) && IsClosure())
+        return ParseClosure();
 
     // assignmentStatement takes a conditionalExpression on its left, and a
     // non-assignment expression on its right. Do not parse the lhs twice.
@@ -223,40 +220,26 @@ ExprNode* Parser::ParseMultiplicative()
     return ParseBinary(&Parser::ParseUnary, {{K::MUL, Op::eMul}, {K::DIV, Op::eDiv}, {K::MOD, Op::eMod}});
 }
 
-bool Parser::IsParenthesizedCast() const
+bool Parser::IsCast() const
 {
-    // (T)(expression) is an alternative of expression itself. In particular
-    // parentheses are NOT a general grouping operator in dumlet.g4.
+    // A complete type followed by another operand indicates a cast. A bare
+    // name followed by + or - is ambiguous: read (x)-y as subtraction, and
+    // use (T)(-y) for a cast. Primitive types cannot be variable names.
     size_t offset = 1;
-    if (!ScanType(offset) || !Check(K::RPAREN, offset) || !Check(K::LPAREN, offset + 1))
+    if (!ScanType(offset) || !Check(K::RPAREN, offset))
         return false;
-    ++offset;
-
-    // Prefer the ordinary unary cast when the operand is a complete cast
-    // chain, e.g. (T)(U)x. Scan only, without registering types/closures.
-    while (Check(K::LPAREN, offset)) {
-        ++offset;
-        if (!ScanType(offset) || !Check(K::RPAREN, offset))
-            return true;
-        ++offset;
-    }
-    const auto next = Peek(offset).kind;
-    return !CanStartOperand(next) && next != K::ADD && next != K::SUB;
+    const auto next = Peek(offset + 1).kind;
+    if (next == K::ADD || next == K::SUB)
+        return offset != 2 || !Check(K::Identifier, 1);
+    return next == K::LPAREN || CanStartOperand(next);
 }
 
-ExprNode* Parser::ParseCast(bool parenthesized)
+ExprNode* Parser::ParseCast()
 {
     const auto& start = Consume(K::LPAREN, "Expected '(' before cast type.");
     auto* type = ParseType();
     Consume(K::RPAREN, "Expected ')' after cast type.");
-    ExprNode* operand;
-    if (parenthesized) {
-        Consume(K::LPAREN, "Expected '(' before cast operand.");
-        operand = ParseExpression();
-        Consume(K::RPAREN, "Expected ')' after cast operand.");
-    } else {
-        operand = ParseUnary();
-    }
+    auto* operand = ParseUnary();
     auto* cast = Make<CastNode>(type, operand);
     cast->SetToken(start.span);
     return cast;
@@ -271,7 +254,7 @@ ExprNode* Parser::ParseUnary()
     case K::SUB:    op = Op::eMinus;      break;
     case K::BANG:   op = Op::eLogicalNot; break;
     case K::TILDE:  op = Op::eBitNot;     break;
-    case K::LPAREN: return ParseCast(false);
+    case K::LPAREN: return IsCast() ? ParseCast() : ParsePostfix();
     default:        return ParsePostfix();
     }
     Advance();
@@ -305,6 +288,17 @@ ExprNode* Parser::ParsePostfix()
 
 ExprNode* Parser::ParsePrimary()
 {
+    if (Match(K::LPAREN)) {
+        auto* expr = ParseExpression();
+        Consume(K::RPAREN, "Expected ')' after grouped expression.");
+        return expr;
+    }
+    if (Match(K::OPERATOR)) {
+        SourceSpan symbol;
+        auto* variable = Make<VariableNode>(ParseOperatorName(symbol));
+        variable->SetToken(symbol);
+        return ParseInvocation(variable);
+    }
     if (Match(K::THIS)) {
         auto* self = Make<VariableNode>("this");
         self->SetThis(true);
@@ -372,21 +366,24 @@ ExprNode* Parser::ParseSelectors(ExprNode* expr)
         }
 
         Advance(); // '.'
-        const auto& name = Consume(K::Identifier, "Expected a member name after '.'.");
-        auto* arguments = ParseExplicitTypeArgs();
-        if (self && !Check(K::LPAREN) && !arguments) {
+        auto nameSpan = Peek().span;
+        const bool op = Match(K::OPERATOR);
+        const auto text = op ? ParseOperatorName(nameSpan)
+                             : Consume(K::Identifier, "Expected a member name after '.'.").text;
+        auto* arguments = op ? nullptr : ParseExplicitTypeArgs();
+        if (self && !op && !Check(K::LPAREN) && !arguments) {
             // The resolver represents an explicit this.field as a variable
             // with its this flag set. Method calls retain the receiver.
-            static_cast<VariableNode*>(expr)->SetName(name.text);
+            static_cast<VariableNode*>(expr)->SetName(text);
             continue;
         }
-        auto* member = Make<MemberRefNode>(expr, name.text);
+        auto* member = Make<MemberRefNode>(expr, text);
         if (expr->GetNodeKind() == EAstNodeKind::eMemberRefNode)
             static_cast<MemberRefNode*>(expr)->SetChildExpr(member);
-        member->SetToken(name.span);
+        member->SetToken(nameSpan);
         if (arguments)
             member->SetExplicitTypeArgs(arguments);
-        expr = Check(K::LPAREN) ? ParseInvocation(member) : member;
+        expr = (op || Check(K::LPAREN)) ? ParseInvocation(member) : member;
     }
     return expr;
 }
