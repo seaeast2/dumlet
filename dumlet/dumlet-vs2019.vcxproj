@@ -170,17 +170,21 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="backend\CompileOptions.h" />
+    <ClInclude Include="backend\dvm\Dvm.h" />
+    <ClInclude Include="backend\dvm\Machine.h" />
+    <ClInclude Include="backend\ir\IR.h" />
+    <ClInclude Include="backend\lowering\AstLowerer.h" />
+    <ClInclude Include="backend\lowering\DebugInfo.h" />
+    <ClInclude Include="backend\passes\Passes.h" />
     <ClInclude Include="ASTContext.h" />
     <ClInclude Include="ASTNode.h" />
     <ClInclude Include="ASTPrinter.h" />
     <ClInclude Include="ASTVisitor.h" />
     <ClInclude Include="ClosureResolver.h" />
     <ClInclude Include="Common.h" />
-    <ClInclude Include="DebugObjWriter.h" />
     <ClInclude Include="DumletExceptions.h" />
     <ClInclude Include="Generics.h" />
-    <ClInclude Include="QBEIRGen.h" />
-    <ClInclude Include="QIRPrinter.h" />
     <ClInclude Include="stdafx.h" />
     <ClInclude Include="TypeEvaluator.h" />
     <ClInclude Include="TypeReplacer.h" />
@@ -201,16 +205,22 @@
     <ClInclude Include="utils.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="backend\dvm\Dvm.cpp" />
+    <ClCompile Include="backend\dvm\Machine.cpp" />
+    <ClCompile Include="backend\ir\IR.cpp" />
+    <ClCompile Include="backend\ir\Verify.cpp" />
+    <ClCompile Include="backend\lowering\AstLowerer.cpp" />
+    <ClCompile Include="backend\passes\Loops.cpp" />
+    <ClCompile Include="backend\passes\Pipeline.cpp" />
+    <ClCompile Include="backend\passes\SSA.cpp" />
+    <ClCompile Include="backend\passes\Scalar.cpp" />
     <ClCompile Include="ASTContext.cpp" />
     <ClCompile Include="ASTNode.cpp" />
     <ClCompile Include="ASTPrinter.cpp" />
     <ClCompile Include="ClosureResolver.cpp" />
-    <ClCompile Include="DebugObjWriter.cpp" />
     <ClCompile Include="enums.cpp" />
     <ClCompile Include="DumletExceptions.cpp" />
     <ClCompile Include="Generics.cpp" />
-    <ClCompile Include="QBEIRGen.cpp" />
-    <ClCompile Include="QIRPrinter.cpp" />
     <ClCompile Include="stdafx.cpp" />
     <ClCompile Include="TypeEvaluator.cpp" />
     <ClCompile Include="TypeReplacer.cpp" />

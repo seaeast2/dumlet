@@ -8,13 +8,13 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from test_core import get_dl_option
+from test_core import get_dl_option, split_options
 
 
 def capture(build, out, source):
     dest = out / source.name
     dest.mkdir(exist_ok=True)
-    options = get_dl_option(source.read_text(encoding="utf-8-sig")).split()
+    options = split_options(get_dl_option(source.read_text(encoding="utf-8-sig")))
     options = ["-init_once" if flag == "-c" else flag for flag in options]
     # dl.exe appends the input directory after explicit -I entries.
     options.extend(["-I", source.parent])
@@ -43,6 +43,8 @@ def main():
     if args.reference and args.reference.resolve() == args.output.resolve():
         parser.error("Choose a separate output directory for this compiler")
     sources = sorted((ROOT / "test").glob("*.cs"))
+    if not sources:
+        parser.error("no source fixtures discovered")
     errors = []
     with ThreadPoolExecutor(max_workers=args.jobs) as pool:
         futures = {pool.submit(capture, args.compiler.resolve(), args.output, p): p.name for p in sources}

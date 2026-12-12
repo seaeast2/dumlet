@@ -24,11 +24,44 @@
     <Filter Include="sema">
       <UniqueIdentifier>{2179732b-9c4b-4337-8080-db96519622f3}</UniqueIdentifier>
     </Filter>
-    <Filter Include="qbe_ir">
-      <UniqueIdentifier>{a6ce971f-c08f-4c1b-af11-a5a35a88b3a0}</UniqueIdentifier>
+    <Filter Include="backend">
+      <UniqueIdentifier>{734C0397-CB65-5882-A872-0B1173A5644B}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="backend\dvm">
+      <UniqueIdentifier>{6E0FC4FA-C18B-5A09-8F2A-DEB01787CBE4}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="backend\ir">
+      <UniqueIdentifier>{596CADBF-F798-51CB-A178-95038011AE41}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="backend\lowering">
+      <UniqueIdentifier>{47CAE821-E08E-5F40-AF40-756628C93165}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="backend\passes">
+      <UniqueIdentifier>{4BA119B3-87DF-5FEF-A77E-934AB8A50289}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="backend\CompileOptions.h">
+      <Filter>backend</Filter>
+    </ClInclude>
+    <ClInclude Include="backend\dvm\Dvm.h">
+      <Filter>backend\dvm</Filter>
+    </ClInclude>
+    <ClInclude Include="backend\dvm\Machine.h">
+      <Filter>backend\dvm</Filter>
+    </ClInclude>
+    <ClInclude Include="backend\ir\IR.h">
+      <Filter>backend\ir</Filter>
+    </ClInclude>
+    <ClInclude Include="backend\lowering\AstLowerer.h">
+      <Filter>backend\lowering</Filter>
+    </ClInclude>
+    <ClInclude Include="backend\lowering\DebugInfo.h">
+      <Filter>backend\lowering</Filter>
+    </ClInclude>
+    <ClInclude Include="backend\passes\Passes.h">
+      <Filter>backend\passes</Filter>
+    </ClInclude>
     <ClInclude Include="Decl.h">
       <Filter>ast</Filter>
     </ClInclude>
@@ -95,12 +128,6 @@
     <ClInclude Include="stdafx.h">
       <Filter>utils</Filter>
     </ClInclude>
-    <ClInclude Include="QBEIRGen.h">
-      <Filter>qbe_ir</Filter>
-    </ClInclude>
-    <ClInclude Include="QIRPrinter.h">
-      <Filter>qbe_ir</Filter>
-    </ClInclude>
     <ClInclude Include="DumletExceptions.h">
       <Filter>sema</Filter>
     </ClInclude>
@@ -113,11 +140,35 @@
     <ClInclude Include="ClosureResolver.h">
       <Filter>sema</Filter>
     </ClInclude>
-    <ClInclude Include="DebugObjWriter.h">
-      <Filter>qbe_ir</Filter>
-    </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="backend\dvm\Dvm.cpp">
+      <Filter>backend\dvm</Filter>
+    </ClCompile>
+    <ClCompile Include="backend\dvm\Machine.cpp">
+      <Filter>backend\dvm</Filter>
+    </ClCompile>
+    <ClCompile Include="backend\ir\IR.cpp">
+      <Filter>backend\ir</Filter>
+    </ClCompile>
+    <ClCompile Include="backend\ir\Verify.cpp">
+      <Filter>backend\ir</Filter>
+    </ClCompile>
+    <ClCompile Include="backend\lowering\AstLowerer.cpp">
+      <Filter>backend\lowering</Filter>
+    </ClCompile>
+    <ClCompile Include="backend\passes\Loops.cpp">
+      <Filter>backend\passes</Filter>
+    </ClCompile>
+    <ClCompile Include="backend\passes\Pipeline.cpp">
+      <Filter>backend\passes</Filter>
+    </ClCompile>
+    <ClCompile Include="backend\passes\SSA.cpp">
+      <Filter>backend\passes</Filter>
+    </ClCompile>
+    <ClCompile Include="backend\passes\Scalar.cpp">
+      <Filter>backend\passes</Filter>
+    </ClCompile>
     <ClCompile Include="main.cpp">
       <Filter>main</Filter>
     </ClCompile>
@@ -178,12 +229,6 @@
     <ClCompile Include="enums.cpp">
       <Filter>utils</Filter>
     </ClCompile>
-    <ClCompile Include="QBEIRGen.cpp">
-      <Filter>qbe_ir</Filter>
-    </ClCompile>
-    <ClCompile Include="QIRPrinter.cpp">
-      <Filter>qbe_ir</Filter>
-    </ClCompile>
     <ClCompile Include="stdafx.cpp">
       <Filter>utils</Filter>
     </ClCompile>
@@ -198,9 +243,6 @@
     </ClCompile>
     <ClCompile Include="ClosureResolver.cpp">
       <Filter>sema</Filter>
-    </ClCompile>
-    <ClCompile Include="DebugObjWriter.cpp">
-      <Filter>qbe_ir</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

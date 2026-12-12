@@ -1,0 +1,177 @@
+#pragma once
+#include "../../frontend/SourceManager.h"
+
+#include <cstdint>
+#include <deque>
+#include <map>
+#include <ostream>
+#include <string>
+#include <variant>
+#include <vector>
+
+namespace dumlet::backend {
+
+// Indices are append-only. Including the declaring function in each local ID
+// catches accidental cross-function uses even when the indices coincide.
+template<class Tag> struct Id {
+    int index = -1;
+    int owner = -1;
+    explicit operator bool() const { return index >= 0; }
+    bool operator==(Id x) const { return index == x.index && owner == x.owner; }
+    bool operator!=(Id x) const { return !(*this == x); }
+    bool operator<(Id x) const { return owner == x.owner ? index < x.index : owner < x.owner; }
+};
+using ValueId = Id<struct ValueTag>;
+using BlockId = Id<struct BlockTag>;
+using SymbolId = Id<struct SymbolTag>;
+using SlotId = Id<struct SlotTag>;
+
+enum class ValueType { Void, I32, F32, Ptr };
+enum class Predicate { Eq, Ne, Lt, Le, Gt, Ge };
+enum class Op {
+    Invalid, ConstI32, ConstF32, Null, SymbolAddr, Copy,
+    Add, Sub, Mul, Div, Rem, Neg, And, Or, Xor, Not, Shl, Shr,
+    Compare, IntToFloat, FloatToInt, BitCast,
+    LoadSlot, StoreSlot, AddressOfSlot, PtrAdd, Load, Store,
+    Call, CallIndirect, Jump, Branch, Return
+};
+
+struct Signature {
+    ValueType result = ValueType::Void;
+    std::vector<ValueType> params;
+    bool operator==(const Signature& x) const { return result == x.result && params == x.params; }
+};
+struct Symbol {
+    std::string name;
+    Signature signature;
+    bool isFunction = false;
+    bool external = false;
+};
+struct Relocation { SymbolId symbol; int offset = 0; };
+// A string contains decoded bytes, without its implicit trailing zero.
+// Integer words also carry the bit patterns of floating point initializers.
+using Initializer = std::variant<int32_t, std::string, Relocation>;
+struct DataObject {
+    SymbolId symbol;
+    std::vector<Initializer> items;
+    int alignment = 4;
+    bool exported = true;
+};
+
+struct Effects {
+    bool readsMemory = false, writesMemory = false, mayTrap = false, hasSideEffects = false;
+};
+struct Instruction {
+    Op op = Op::Invalid;
+    ValueType type = ValueType::Void;
+    ValueId result;
+    std::vector<ValueId> args;
+    SlotId slot;
+    SymbolId symbol;
+    int32_t bits = 0;
+    Predicate pred = Predicate::Eq;
+    Signature signature; // CallIndirect has the table slot address before its arguments.
+    BlockId yes, no;
+    SourceSpan span;
+    bool breakpoint = false;
+    int width = 4, alignment = 4;
+    Effects effects() const;
+};
+
+struct Phi {
+    ValueId result;
+    SlotId slot;
+    std::map<BlockId, ValueId> inputs;
+    SourceSpan span;
+};
+using Copies = std::vector<std::pair<ValueId, ValueId>>; // destination, source
+struct BasicBlock {
+    BlockId id;
+    bool removed = false;
+    std::vector<Phi> phis;
+    std::vector<Instruction> instructions;
+    Instruction term;
+    Copies entryCopies, exitCopies; // Machine boundary only, after SSA verification.
+};
+struct Slot {
+    ValueType type;
+    std::string name;
+    bool pinned = false, exposed = false, promoted = false;
+    int size = 4, alignment = 4;
+    SourceSpan declaration;
+};
+struct Function {
+    SymbolId symbol;
+    std::vector<ValueId> params;
+    BlockId entry;
+    std::vector<BasicBlock> blocks;
+    std::vector<Slot> slots;
+    std::vector<ValueType> values;
+    ValueType type(ValueId) const;
+    ValueId value(ValueType);
+    BlockId addBlock();
+    BasicBlock& get(BlockId);
+    const BasicBlock& get(BlockId) const;
+};
+struct Module {
+    std::vector<Symbol> symbols;
+    std::vector<DataObject> data;
+    std::deque<Function> functions;
+    std::string debugJson;
+    std::vector<std::string> files;
+    SymbolId declareFunction(const std::string&, Signature);
+    SymbolId declareData(const std::string&);
+    Function& define(SymbolId);
+    const Symbol& get(SymbolId) const;
+private:
+    std::map<std::string, SymbolId> names;
+    SymbolId declare(Symbol);
+};
+
+class IRBuilder {
+    const Module& module;
+    Function& f;
+    BlockId insertion;
+    Instruction make(Op, ValueType, std::vector<ValueId>);
+    Instruction& end(Op, std::vector<ValueId>);
+public:
+    SourceSpan span;
+    bool breakpoint = false;
+    IRBuilder(const Module& m, Function& function)
+        : module(m), f(function), insertion(f.entry) {}
+    BlockId block() { return f.addBlock(); }
+    BlockId current() const { return insertion; }
+    void at(BlockId id) { f.get(id); insertion = id; }
+    bool terminated() const { return f.get(insertion).term.op != Op::Invalid; }
+    SlotId slot(ValueType, std::string name = {}, bool pinned = false);
+    ValueId emit(Op, ValueType, std::vector<ValueId> args = {});
+    Instruction& last() { return f.get(insertion).instructions.back(); }
+    ValueId integer(int32_t);
+    ValueId floating(float);
+    ValueId null() { return emit(Op::Null, ValueType::Ptr); }
+    ValueId address(SymbolId);
+    ValueId load(SlotId);
+    void store(SlotId, ValueId);
+    ValueId compare(Predicate, ValueId, ValueId);
+    ValueId call(SymbolId, std::vector<ValueId>);
+    ValueId indirect(ValueId, Signature, std::vector<ValueId>);
+    void jump(BlockId);
+    void branch(ValueId, BlockId, BlockId);
+    void ret(ValueId = {});
+};
+
+struct ControlFlow {
+    std::vector<std::vector<BlockId>> pred, succ, children, frontier;
+    std::vector<BlockId> rpo, idom;
+    std::vector<int> rank, pre, post;
+    explicit ControlFlow(const Function&);
+    bool dominates(BlockId a, BlockId b) const;
+    bool reachable(BlockId id) const { return rank.at(id.index) >= 0; }
+};
+void redirect(Instruction& term, BlockId from, BlockId to);
+const char* name(Op);
+const char* name(ValueType);
+void verify(const Module&, const std::string& stage = "verify");
+void dump(const Module&, std::ostream&);
+
+} // namespace dumlet::backend

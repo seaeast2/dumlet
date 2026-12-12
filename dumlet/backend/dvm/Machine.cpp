@@ -1,0 +1,402 @@
+#include "Machine.h"
+#include <algorithm>
+#include <deque>
+#include <stdexcept>
+#include <tuple>
+
+namespace dumlet::backend::dvm {
+
+namespace {
+constexpr Reg integers[] = {Reg::Edi, Reg::Esi, Reg::Edx, Reg::Ecx, Reg::R8, Reg::R9};
+constexpr Reg floats[] = {Reg::Xmm0, Reg::Xmm1, Reg::Xmm2, Reg::Xmm3, Reg::Xmm4, Reg::Xmm5, Reg::Xmm6, Reg::Xmm7};
+
+// Eax/Xmm0 hold arithmetic results and returns. Ecx/Xmm1 are reserved for
+// address calculation or the second operand. R11/Xmm15 break copy cycles.
+const std::vector<Reg> generalPool = {
+    Reg::R10, Reg::Edi, Reg::Esi, Reg::Edx, Reg::R8, Reg::R9,
+    Reg::Ebx, Reg::R12, Reg::R13, Reg::R14, Reg::R15
+};
+const std::vector<Reg> floatPool = {
+    Reg::Xmm8, Reg::Xmm9, Reg::Xmm10, Reg::Xmm11, Reg::Xmm12, Reg::Xmm13, Reg::Xmm14,
+    Reg::Xmm2, Reg::Xmm3, Reg::Xmm4, Reg::Xmm5, Reg::Xmm6, Reg::Xmm7
+};
+
+void require(bool condition, const char* message) {
+    if (!condition) throw std::runtime_error(message);
+}
+
+const std::vector<Reg>& pool(ValueType type) {
+    return type == ValueType::F32 ? floatPool : generalPool;
+}
+
+Operand frameSlot(int index) {
+    require(index >= 0 && index < INT_MAX / 4, "DVM frame slot overflow");
+    return mem(Reg::Ebp, -4 * (index + 1));
+}
+} // namespace
+
+DvmAbi::DvmAbi(const std::vector<ValueType>& types, const std::vector<int>& values, bool incoming) {
+    size_t i = 0, f = 0;
+    for (int value : values) {
+        bool fp = types.at(value) == ValueType::F32;
+        if (fp && f < std::size(floats)) args.push_back(reg(floats[f++]));
+        else if (!fp && i < std::size(integers)) args.push_back(reg(integers[i++]));
+        else {
+            // Ordinary displacements are bytes, but CALL and PUSH each decrement
+            // ESP by ONE and save a word in the VM's separate indexed stack.
+            require(outgoingBytes < INT_MAX - 6, "DVM argument area overflow");
+            args.push_back(incoming ? mem(Reg::Ebp, 2 + outgoingBytes) : mem(Reg::Esp, outgoingBytes));
+            outgoingBytes += 4;
+        }
+    }
+}
+
+Reg DvmAbi::result(ValueType type) {
+    return type == ValueType::F32 ? Reg::Xmm0 : Reg::Eax;
+}
+
+bool DvmAbi::preserved(Reg r) {
+    return r == Reg::Ebx || (r >= Reg::R12 && r <= Reg::R15);
+}
+
+int FrameLayout::bytes() const {
+    int64_t size = 4LL * (int64_t(locals) + spillWords + int64_t(saved.size())) + outgoingBytes;
+    require(size >= 0 && size <= INT_MAX - 15, "DVM frame size overflow");
+    // The initial ESP is MAX_MEMORY_SIZE / 4 - 1 (dvm_reset_stack).
+    require(size <= 512 * 1024 / 4 - 16, "DVM function frame exceeds VM stack");
+    return (int(size) + 15) & ~15;
+}
+
+Operand FrameLayout::savedSlot(int index) const {
+    return frameSlot(locals + spillWords + index);
+}
+
+std::vector<Move> resolveParallelCopies(std::vector<Move> moves) {
+    auto checkOverlap = [](Operand a, Operand b) {
+        if (a.memory() && b.memory() && a.reg == b.reg) {
+            int64_t distance = int64_t(a.number) - b.number;
+            require(distance == 0 || distance <= -4 || distance >= 4,
+                    "DVM partially overlapping parallel copy operands");
+        }
+    };
+    std::vector<Move> pending, result;
+    for (auto move : moves) {
+        require(move.to.memory() || move.to.kind == Kind::Register, "DVM invalid copy destination");
+        checkOverlap(move.from, move.to);
+        for (auto previous : pending) {
+            require(previous.to != move.to, "DVM conflicting parallel copy destinations");
+            checkOverlap(previous.to, move.to);
+            checkOverlap(previous.from, move.to);
+            checkOverlap(previous.to, move.from);
+        }
+        pending.push_back(move);
+    }
+    pending.erase(std::remove_if(pending.begin(), pending.end(),
+        [](Move m) { return m.from == m.to; }), pending.end());
+
+    while (!pending.empty()) {
+        auto ready = std::find_if(pending.begin(), pending.end(), [&](Move move) {
+            return std::none_of(pending.begin(), pending.end(), [&](Move other) {
+                return move.to == other.from;
+            });
+        });
+        if (ready != pending.end()) {
+            result.push_back(*ready);
+            pending.erase(ready);
+            continue;
+        }
+        // Break one cycle, including all uses of the saved value.
+        Move first = pending.front();
+        Operand temp = reg(first.floating ? Reg::Xmm15 : Reg::R11);
+        result.push_back({first.to, temp, first.floating});
+        for (auto& move : pending)
+            if (move.from == first.to) move.from = temp;
+    }
+    return result;
+}
+
+namespace {
+MachineInstr select(const Instruction& ir, const std::vector<Operand>& slots) {
+    MachineInstr ins{Code::Movi};
+    ins.span = ir.span;
+    ins.breakpoint = ir.breakpoint;
+    ins.pred = ir.pred;
+    ins.yes = ir.yes.index;
+    ins.no = ir.no.index;
+    for (auto arg : ir.args) ins.uses.push_back(arg.index);
+    if (ir.result) ins.defs.push_back(ir.result.index);
+    if (ir.slot) ins.operand = slots.at(ir.slot.index);
+    if (ir.symbol) ins.operand = symbol(ir.symbol.index);
+    bool fp = ir.type == ValueType::F32;
+    switch (ir.op) {
+    case Op::ConstI32: case Op::ConstF32: case Op::Null:
+        ins.operand = imm(ir.bits);
+        break;
+    case Op::SymbolAddr: case Op::AddressOfSlot: ins.code = Code::Lea; break;
+    case Op::Copy: ins.code = fp ? Code::Movf : Code::Movi; break;
+    case Op::BitCast: ins.code = Code::Movi; break;
+    case Op::IntToFloat: ins.code = Code::I2f; break;
+    case Op::FloatToInt: ins.code = Code::F2i; break;
+    case Op::LoadSlot: ins.code = Code::LoadSlot; break;
+    case Op::StoreSlot: ins.code = Code::StoreSlot; break;
+    case Op::Load: ins.code = Code::Load; break;
+    case Op::Store: ins.code = Code::Store; break;
+    case Op::PtrAdd: case Op::Add: ins.code = fp ? Code::Addf : Code::Addi; break;
+    case Op::Sub: ins.code = fp ? Code::Subf : Code::Subi; break;
+    case Op::Mul: ins.code = fp ? Code::Mulf : Code::Muli; break;
+    case Op::Div: ins.code = fp ? Code::Divf : Code::Divi; break;
+    case Op::Neg:
+        ins.code = fp ? Code::Mulf : Code::Neg;
+        if (fp) ins.operand = imm(-1082130432); // -1.0f
+        break;
+    case Op::Not: ins.code = Code::Not; break;
+    case Op::Rem: ins.code = Code::Modi; break; // MODI + REM are inseparable
+    case Op::And: ins.code = Code::And; break;
+    case Op::Or: ins.code = Code::Or; break;
+    case Op::Xor: ins.code = Code::Xor; break;
+    case Op::Shl: ins.code = Code::Shl; break;
+    case Op::Shr: ins.code = Code::Shr; break;
+    case Op::Compare: ins.code = Code::Compare; break;
+    case Op::Call: case Op::CallIndirect: ins.code = Code::Call; break;
+    case Op::Jump: ins.code = Code::Jmp; break;
+    case Op::Branch: ins.code = Code::Branch; break;
+    case Op::Return: ins.code = Code::Return; break;
+    default: throw std::runtime_error("DVM invalid IR operation");
+    }
+    return ins;
+}
+
+void selectCopies(MachineBlock& block, const Copies& copies) {
+    if (copies.empty()) return;
+    MachineInstr ins{Code::ParallelCopy};
+    for (const auto& copy : copies) {
+        ins.defs.push_back(copy.first.index);
+        ins.uses.push_back(copy.second.index);
+    }
+    block.instructions.push_back(std::move(ins));
+}
+
+std::vector<int> callArgs(const MachineInstr& ins) {
+    if (ins.operand.kind == Kind::Symbol) return ins.uses;
+    require(!ins.uses.empty(), "DVM missing indirect target");
+    return {ins.uses.begin() + 1, ins.uses.end()};
+}
+} // namespace
+
+MachineFunction selectInstructions(const Function& function) {
+    MachineFunction mf;
+    mf.types = function.values;
+    mf.blocks.resize(function.blocks.size());
+    std::vector<Operand> slots;
+    for (const auto& slot : function.slots)
+        slots.push_back(slot.promoted ? Operand{} : frameSlot(mf.frame.locals++));
+
+    ControlFlow cfg(function);
+    for (BlockId id : cfg.rpo) {
+        const auto& source = function.get(id);
+        require(source.phis.empty(), "DVM Phi survived SSA destruction");
+        auto& block = mf.blocks.at(id.index);
+        block.id = id.index;
+        mf.order.push_back(id.index);
+        for (BlockId s : cfg.succ.at(id.index)) {
+            block.successors.push_back(s.index);
+            mf.blocks.at(s.index).predecessors.push_back(id.index);
+        }
+
+        if (id == function.entry && !function.params.empty()) {
+            MachineInstr parameters{Code::Parameters};
+            for (ValueId value : function.params) parameters.defs.push_back(value.index);
+            block.instructions.push_back(std::move(parameters));
+        }
+        selectCopies(block, source.entryCopies);
+        for (const auto& ir : source.instructions) {
+            auto ins = select(ir, slots);
+            if (ins.code == Code::Call) {
+                DvmAbi abi(mf.types, callArgs(ins), false);
+                mf.frame.outgoingBytes = std::max(mf.frame.outgoingBytes, abi.outgoingBytes);
+            }
+            block.instructions.push_back(std::move(ins));
+        }
+        selectCopies(block, source.exitCopies);
+        block.instructions.push_back(select(source.term, slots));
+    }
+    return mf;
+}
+
+namespace {
+using Live = std::set<int>;
+
+void liveness(MachineFunction& mf) {
+    std::vector<Live> uses(mf.blocks.size()), defs(mf.blocks.size());
+    int time = 0;
+    for (int id : mf.order) {
+        auto& block = mf.blocks[id];
+        block.liveIn.clear();
+        block.liveOut.clear();
+        for (auto& ins : block.instructions) {
+            ins.position = time;
+            time += 2;
+            for (int value : ins.uses)
+                if (!defs[id].count(value)) uses[id].insert(value);
+            defs[id].insert(ins.defs.begin(), ins.defs.end());
+        }
+    }
+
+    std::deque<int> queue(mf.order.rbegin(), mf.order.rend());
+    std::vector<bool> queued(mf.blocks.size(), true);
+    while (!queue.empty()) {
+        int id = queue.front();
+        queue.pop_front();
+        queued[id] = false;
+        auto& block = mf.blocks[id];
+        Live in = uses[id];
+        for (int s : block.successors)
+            for (int value : mf.blocks[s].liveIn) {
+                block.liveOut.insert(value);
+                if (!defs[id].count(value)) in.insert(value);
+            }
+        if (in == block.liveIn) continue;
+        block.liveIn.swap(in);
+        for (int p : block.predecessors)
+            if (!queued[p]) {
+                queue.push_back(p);
+                queued[p] = true;
+            }
+    }
+
+    mf.intervals.assign(mf.types.size(), Interval{});
+    auto touch = [&](int v, int pos) {
+        auto& interval = mf.intervals.at(v);
+        interval.begin = std::min(interval.begin, pos);
+        interval.end = std::max(interval.end, pos + 1);
+    };
+    for (int id : mf.order) {
+        const auto& block = mf.blocks[id];
+        Live live = block.liveOut;
+        for (auto it = block.instructions.rbegin(); it != block.instructions.rend(); ++it) {
+            const auto& ins = *it;
+            for (int v : live) touch(v, ins.position + 1);
+            for (int v : ins.defs) {
+                touch(v, ins.position + 1);
+                live.erase(v);
+            }
+            if (ins.code == Code::Call)
+                for (int v : live) mf.intervals.at(v).crossesCall = true;
+            live.insert(ins.uses.begin(), ins.uses.end());
+            for (int v : live) touch(v, ins.position);
+            mf.peakLive = std::max(mf.peakLive, int(live.size()));
+        }
+        require(live == block.liveIn, "DVM inconsistent block liveness");
+    }
+}
+
+void scan(MachineFunction& mf, const std::vector<int>& sorted, int limit) {
+    auto& intervals = mf.intervals;
+    std::vector<int> active;
+    for (int v : sorted) {
+        auto& current = intervals[v];
+        active.erase(std::remove_if(active.begin(), active.end(),
+            [&](int a) { return intervals[a].end <= current.begin; }), active.end());
+
+        const auto& candidates = pool(mf.types[v]);
+        int victim = v;
+        for (int i = 0; i < std::min(limit, int(candidates.size())); ++i) {
+            Reg r = candidates[i];
+            if (current.crossesCall && !DvmAbi::preserved(r)) continue;
+            auto owner = std::find_if(active.begin(), active.end(),
+                [&](int a) { return intervals[a].home == reg(r); });
+            if (owner == active.end()) {
+                current.home = reg(r);
+                break;
+            }
+            if (intervals[*owner].end > intervals[victim].end) victim = *owner;
+        }
+        if (current.home.kind == Kind::None && victim != v) {
+            std::swap(current.home, intervals[victim].home);
+            active.erase(std::find(active.begin(), active.end(), victim));
+        }
+        if (current.home.kind == Kind::Register) active.push_back(v);
+    }
+}
+} // namespace
+
+void allocate(MachineFunction& mf, bool linear, bool reuseSlots, int registerLimit) {
+    mf.spills = mf.reloads = mf.peakLive = mf.frame.spillWords = 0;
+    mf.frame.saved.clear();
+    liveness(mf);
+    std::vector<int> sorted;
+    for (int v = 0; v < int(mf.types.size()); ++v)
+        if (mf.intervals[v].end) sorted.push_back(v);
+    std::sort(sorted.begin(), sorted.end(), [&](int a, int b) {
+        const auto& x = mf.intervals[a];
+        const auto& y = mf.intervals[b];
+        return std::tie(x.begin, x.end, a) < std::tie(y.begin, y.end, b);
+    });
+    if (linear) scan(mf, sorted, registerLimit);
+
+    std::vector<int> slotEnds;
+    std::set<Reg> saved;
+    for (int v : sorted) {
+        auto& range = mf.intervals[v];
+        if (range.home.kind == Kind::Register) {
+            if (DvmAbi::preserved(range.home.reg)) saved.insert(range.home.reg);
+            continue;
+        }
+        // Don't alias values read/written in the same parallel copy, even
+        // though the half-open intervals touch only at the write position.
+        int slot = int(slotEnds.size());
+        if (linear && reuseSlots)
+            for (int i = 0; i < slot; ++i)
+                if (slotEnds[i] < range.begin) { slot = i; break; }
+        if (slot == int(slotEnds.size())) slotEnds.push_back(0);
+        slotEnds[slot] = range.end;
+        range.home = frameSlot(mf.frame.locals + slot);
+        ++mf.spills;
+    }
+    mf.frame.saved.assign(saved.begin(), saved.end());
+    mf.frame.spillWords = int(slotEnds.size());
+    verifyAllocation(mf);
+}
+
+void verifyAllocation(const MachineFunction& mf) {
+    const auto& frame = mf.frame;
+    require(frame.bytes() % 16 == 0, "DVM unaligned frame");
+    auto check = [&](const Live& live, bool acrossCall) {
+        std::set<Reg> registers;
+        std::set<int> offsets;
+        for (int value : live) {
+            auto loc = mf.intervals.at(value).home;
+            if (loc.memory()) {
+                require(loc.reg == Reg::Ebp && loc.number % 4 == 0 &&
+                        loc.number < -4 * frame.locals && loc.number >= -4 * (frame.locals + frame.spillWords),
+                        "DVM spill outside frame");
+                require(offsets.insert(loc.number).second, "DVM overlapping spills");
+            } else {
+                const auto& valid = pool(mf.types.at(value));
+                require(loc.kind == Kind::Register &&
+                        std::find(valid.begin(), valid.end(), loc.reg) != valid.end(),
+                        "DVM reserved or invalid register");
+                require(registers.insert(loc.reg).second, "DVM overlapping registers");
+                if (DvmAbi::preserved(loc.reg))
+                    require(std::find(frame.saved.begin(), frame.saved.end(), loc.reg) != frame.saved.end(),
+                            "DVM unsaved callee register");
+                else require(!acrossCall, "DVM caller register live across call");
+            }
+        }
+    };
+    for (int id : mf.order) {
+        const auto& block = mf.blocks.at(id);
+        Live live = block.liveOut;
+        for (auto it = block.instructions.rbegin(); it != block.instructions.rend(); ++it) {
+            // Even a dead result writes its assigned location.
+            live.insert(it->defs.begin(), it->defs.end());
+            check(live, false);
+            for (int d : it->defs) live.erase(d);
+            if (it->code == Code::Call) check(live, true);
+            live.insert(it->uses.begin(), it->uses.end());
+            check(live, false);
+        }
+    }
+}
+
+} // namespace dumlet::backend::dvm

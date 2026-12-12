@@ -25,7 +25,6 @@ x64/
 x86/
 [Aa][Rr][Mm]/
 [Aa][Rr][Mm]64/
-!/qbe/arm64/
 bld/
 [Bb]in/
 [Oo]bj/
@@ -357,10 +356,6 @@ MigrationBackup/
 /dumlet/Win32Debug
 /dumlet/Win32Release
 
-/qbe/x64Debug
-/qbe/x64Release
-/qbe/Win32Debug
-/qbe/Win32Release
 
 /dvm/x64Debug
 /dvm/x64Release

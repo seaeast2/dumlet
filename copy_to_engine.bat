@@ -1,26 +1,22 @@
 @echo off
+setlocal
 cd /d "%~dp0" || exit /b 1
-
-rem dvm.lib과 dvm.pdb 파일 이동
-move /y "Win32Debug\dvm.lib" "..\engine-wrapper-cpp\dvm\Lib\x86Debug"
-move /y "Win32Release\dvm.lib" "..\engine-wrapper-cpp\dvm\Lib\x86Release"
-move /y "Win32Debug\dvm.pdb" "..\engine-wrapper-cpp\dvm\Lib\x86Debug"
-
-
-move /y "x64Debug\dvm.lib" "..\engine-wrapper-cpp\dvm\Lib\x64Debug"
-move /y "x64Release\dvm.lib" "..\engine-wrapper-cpp\dvm\Lib\x64Release"
-move /y "x64Debug\dvm.pdb" "..\engine-wrapper-cpp\dvm\Lib\x64Debug"
-
-rem 하위 폴더에서 exe, lib, dll 파일 복사
-rem (dvm.lib과 dvm.pdb는 제외)
-xcopy "x64Debug\*.exe" "..\engine-wrapper-cpp\dvm\dumlet" /e /y
-xcopy "x64Debug\*.lib" "..\engine-wrapper-cpp\dvm\dumlet" /e /y
-xcopy "x64Debug\*.dll" "..\engine-wrapper-cpp\dvm\dumlet" /e /y
-
-xcopy "test\lib\*.cs" "..\engine-wrapper-cpp\dvm\script\lib" /e /y
-
-xcopy "dvm\include\*.h" "..\engine-wrapper-cpp\dvm\include" /e /y
-
-
-rem 완료 메시지 출력
-echo "파일 복사가 완료되었습니다."
+rem Pass an empty directory to stage the distribution before installing it.
+set "dest=%~1"
+if not defined dest set "dest=%~dp0..\engine-wrapper-cpp\dvm"
+for %%D in (dumlet include script\lib Lib\x86Debug Lib\x86Release Lib\x64Debug Lib\x64Release) do (
+    if not exist "%dest%\%%D\" mkdir "%dest%\%%D" || exit /b 1
+)
+for %%F in (dl.exe dumlet.exe dvm.exe ddb.exe dvm_ffi.dll dvm_ffi.lib) do (
+    copy /y "x64Debug\%%F" "%dest%\dumlet\%%F" >nul || exit /b 1
+)
+for %%C in (Debug Release) do (
+    copy /y "Win32%%C\dvm.lib" "%dest%\Lib\x86%%C\dvm.lib" >nul || exit /b 1
+    copy /y "x64%%C\dvm.lib" "%dest%\Lib\x64%%C\dvm.lib" >nul || exit /b 1
+)
+copy /y "Win32Debug\dvm.pdb" "%dest%\Lib\x86Debug\dvm.pdb" >nul || exit /b 1
+copy /y "x64Debug\dvm.pdb" "%dest%\Lib\x64Debug\dvm.pdb" >nul || exit /b 1
+copy /y "dvm\LICENSE.qbe.txt" "%dest%\LICENSE.qbe.txt" >nul || exit /b 1
+xcopy "test\lib\*.cs" "%dest%\script\lib\" /e /y /q || exit /b 1
+xcopy "dvm\include\*.h" "%dest%\include\" /e /y /q || exit /b 1
+echo Staged dumlet in "%dest%"

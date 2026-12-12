@@ -53,51 +53,28 @@ static inline unsigned int htab_hash(const char *k, const unsigned int size)
 	return hash % size;
 }
 
-static void htab_rehash(dvm_htab_ctx  *orig, unsigned int size)
+static void htab_rehash(dvm_htab_ctx *orig, unsigned int size)
 {
-	int i;
-	dvm_htab_node *node, *next;
-	dvm_htab_ctx  *new;
-
-	new = (dvm_htab_ctx  *)calloc(1, sizeof(dvm_htab_ctx));
-	if (!new)
+	/* Operand bases point directly into nodes via dvm_htab_find_ptr.
+	 * Relink existing nodes so both resolved and forward labels stay valid.
+	 */
+	dvm_htab_node **buckets = calloc(size, sizeof(*buckets));
+	if (!buckets)
 		return;
 
-	new->nodes = (dvm_htab_node **)calloc(size, sizeof(dvm_htab_node *));
-	new->size = size;
-	new->num_nodes = 0;
-
-	/* Traverse the original hash table, rehashing
-	 * every entry into the new table and deleting
-	 * original entries
-	 */
-	for (i = 0; i < orig->size; i++) {
-		node = orig->nodes[i];
+	for (int i = 0; i < orig->size; ++i) {
+		dvm_htab_node *node = orig->nodes[i];
 		while (node) {
-			next = node->next;
-			if (node->valptr) {
-				dvm_htab_add_ref(
-					new, node->key,
-					node->valptr,
-					strlen(node->valptr) + 1
-				);
-
-				free(node->valptr);
-
-			} else
-				dvm_htab_add(new, node->key, node->value);
-
-			free(node->key);
-			free(node);
+			dvm_htab_node *next = node->next;
+			unsigned int bucket = htab_hash(node->key, size);
+			node->next = buckets[bucket];
+			buckets[bucket] = node;
 			node = next;
 		}
 	}
-
 	free(orig->nodes);
-
-	/* Transpose the new hash table onto the old one */
-	memcpy(orig, new, sizeof(struct dvm_htab_ctx));
-	free(new);
+	orig->nodes = buckets;
+	orig->size = size;
 }
 
 static dvm_htab_node *htab_add_core(dvm_htab_ctx *htab, const char *k)

@@ -90,7 +90,7 @@ int dvm_interpret(dvm_ctx* vm, char* filename)
 	dvm_mem_set_fheap(HEAP_KIND_32, (uint8_t*)vm->mem->mem_space + vm->mem->heap_offset);
 	dvm_mem_set_fheap(HEAP_KIND_128, (uint8_t*)vm->mem->mem_space + vm->mem->heap_offset + dvm_mem_get_fheap_size(HEAP_KIND_32));
 
-	qbe_freeall();
+	dvm_freeall();
 
 	return 0;
 }

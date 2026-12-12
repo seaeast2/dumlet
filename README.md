@@ -29,6 +29,25 @@ msbuild dumlet.sln /m /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=
 
 문제가 있으면 재현할 수 있는 스크립트와 실행 명령, 예상 결과와 실제 결과를 GitHub 이슈에 남겨 주세요.
 
+## 백엔드 선택과 진단
+
+기본 설정은 O0과 스택 할당입니다. 컴파일러를 직접 호출할 때는 이전의 `-o out.ssa` 대신 `-o out.vm`을 지정합니다. 드라이버의 출력 기본명은 확장자를 뺀 형태를 유지합니다. 두 도구 모두 `--backend=dvm`을 허용합니다.
+
+* `--opt=1`은 SSA 변환, 상수 전파, 분기·중복식·죽은 코드 정리를 수행합니다.
+* `--opt=2`는 지배 관계를 이용한 공통식 제거, 지역 메모리 접근 정리, 루프 불변식 이동과 기계 명령 정리를 추가합니다.
+* `--regalloc=linear`로 선형 스캔 할당을 켭니다. `-d`는 `--opt=0 --regalloc=stack`에서만 동작합니다.
+* `--verify-ir`는 패스별 검증을 켭니다. `--dump-ir`에 매번 새 폴더를 지정하면 소스 위치가 포함된 IR, 각 변환 결과, 기계 명령과 할당 위치를 대조할 수 있습니다.
+
+```powershell
+.\x64Debug\dl.exe --opt=1 --regalloc=linear --verify-ir --dump-ir=test\tmp\ir1 test\arr_01.cs -o x64Debug\arr
+.\x64Debug\dvm.exe x64Debug\arr.vm
+.\x64Debug\dl.exe --opt=0 --regalloc=stack test\arr_01.cs -o x64Debug\reference
+```
+
+결과가 다르면 두 실행의 명령, 소스와 덤프를 함께 보관합니다. [검사 실행 방법](test/backend/README.md)과 [전환 검증 기록](test/backend/results.md)에서 비교 대상과 기존 실패를 확인할 수 있습니다.
+
+배포 파일을 확인하려면 네 가지 구성을 빌드하고 `.\copy_to_engine.bat test\tmp\package`처럼 **빈 준비 폴더**를 지정합니다. 인자를 생략하면 기존 엔진 경로에 직접 복사합니다. [배포 검사](test/backend/cutover.py)는 별도 임시 폴더에서 도구 목록과 DLL 의존성, 산술 스크립트의 실행 결과를 확인합니다.
+
 ## 구문 분석
 
 [dumlet 문법](docs/dumlet-grammar.md)에 정의된 구문을 C++17 렉서와 재귀 하향 파서가 읽고 바로 AST를 만듭니다. 빌드나 실행에 ANTLR4, Java 또는 별도 코드 생성 과정이 필요하지 않습니다. [dumlet.g4](dumlet.g4)는 전환 당시의 문법을 비교할 수 있도록 보관합니다.
@@ -41,7 +60,7 @@ msbuild dumlet.sln /m /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=
 
 `--dump-tokens`는 한 파일의 토큰 배열을 JSON으로 출력합니다. `--parse-only`는 여러 입력과 import를 검사하며 `main` 함수나 출력 파일을 요구하지 않습니다. `--dump-ast`는 제네릭을 인스턴스화하기 전의 AST를 JSON으로 출력합니다. 파일 위치는 1부터 시작하는 행과 0부터 시작하는 열로 표시합니다.
 
-연산자 오버로딩 선언, 향상된 `for`, `instanceof`, 식에 붙는 명시적 타입 인자, 레이블을 지정하는 `break`와 `continue`는 구문만 인식합니다. 실행 코드가 필요한 경우에는 해당 위치에 미지원 오류를 출력합니다. 컴파일 오류가 발생하면 `dl.exe`는 QBE를 실행하지 않습니다.
+연산자 오버로딩 선언, 향상된 `for`, `instanceof`, 식에 붙는 명시적 타입 인자, 레이블을 지정하는 `break`와 `continue`는 구문만 인식합니다. 실행 코드가 필요한 경우에는 해당 위치에 미지원 오류를 출력합니다. 컴파일 오류가 발생하면 드라이버는 실패를 반환하며 기존 실행 파일을 교체하지 않습니다.
 
 ## 주요 특징
 
@@ -136,14 +155,14 @@ a += 5;
 ## 증감 연산자
 * ++, --
  * 참고 1 : 후치표현만 허용됩니다. 전치표현은 지원되지 않습니다.
- * 참고 2 : C/C++ 과는 다르게 언제나 먼저 증감이 이루어지고 대입이 일어납니다.
+ * 후위 증감식의 결과는 변경 전 값입니다. 함수 호출에서 변수의 주소를 먼저 계산한 뒤 모든 인자 식의 처리가 끝나고 그 값을 읽는 경우에 주의하세요.
 
 ``` java
 int a = 0, b;
 a++; // 1 이 된다.
 ++a; // 오류
 
-b = a++; // c/c++ 과는 다르게 b 에 2가 대입됩니다.
+b = a++; // b는 1이고 a는 2입니다.
 ```
 
 ## new, delete 연산자
@@ -638,9 +657,8 @@ int main() {
 
 | 파일 | 역할 |
 | --- | --- |
-| `dl.exe` | [컴파일러 드라이버](ddriver/README.md). 컴파일러 전단부와 후단부를 순서대로 실행합니다. |
-| `dumlet.exe` | 스크립트를 QBE 중간 코드(`.ssa`)로 변환합니다. |
-| `qbe.exe` | 기본 대상인 `dvm32`용 실행 코드(`.vm`)를 생성합니다. |
+| `dl.exe` | [컴파일러 드라이버](ddriver/README.md). 입력과 옵션을 정리해 컴파일러를 한 번 실행합니다. |
+| `dumlet.exe` | 스크립트에서 직접 DVM 실행 코드(`.vm`)를 생성합니다. |
 | `dvm.exe` | 가상머신에서 실행 코드를 실행합니다. |
 | `dvm_ffi.dll` | 가상머신과 외부 함수를 연결합니다. |
 | `ddb.exe` | 디버그 정보가 포함된 스크립트를 디버깅합니다. |

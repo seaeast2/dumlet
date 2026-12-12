@@ -1,0 +1,43 @@
+#pragma once
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+namespace dumlet {
+struct CompileOptions {
+    int level = 0;
+    bool linear = false, debug = false, verify = false, roundtrip = false;
+    std::string dump;
+    std::vector<std::string> forwarded;
+    std::set<std::string> seen;
+
+    void unique(const std::string& key) {
+        if (!seen.insert(key).second) throw std::invalid_argument("duplicate option " + key);
+    }
+    void parse(const std::string& arg) {
+        const auto pos = arg.find('=');
+        const auto key = arg.substr(0,pos);
+        unique(key);
+        const auto value = pos == std::string::npos ? "" : arg.substr(pos+1);
+        if (arg == "-d") debug = true;
+        else if (arg == "--verify-ir") verify = true;
+        else if (arg == "--ssa-roundtrip") roundtrip = true;
+        else if (key == "--dump-ir" && !value.empty()) dump = value;
+        else if (key == "--backend") {
+            if (value != "dvm")
+                throw std::invalid_argument("unsupported backend, use --backend=dvm");
+        } else if (key == "--regalloc" && (value == "linear" || value == "stack"))
+            linear = value == "linear";
+        else if (key == "--opt" && (value == "0" || value == "1" || value == "2"))
+            level = value[0]-'0';
+        else throw std::invalid_argument("unknown option " + arg);
+        forwarded.push_back(arg);
+    }
+    void validate() const {
+        if (debug && (level || linear || roundtrip))
+            throw std::invalid_argument("-d requires --opt=0 --regalloc=stack");
+        if (roundtrip && level) throw std::invalid_argument("--ssa-roundtrip requires --opt=0");
+    }
+};
+}

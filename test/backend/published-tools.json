@@ -1,0 +1,198 @@
+{
+  "x64Debug": {
+    "ddb.exe": {
+      "sha256": "8415113b9fd50879108210ff7e118424784cc6779929fb0e0afdf624d84e3131",
+      "dependencies": [
+        "dvm_ffi.dll",
+        "KERNEL32.dll"
+      ]
+    },
+    "dl.exe": {
+      "sha256": "b5b0d41efd5b65cfb78e8b784391ac71286fd8c7a048e3d2cf60812b0e6f5d12",
+      "dependencies": [
+        "MSVCP140D.dll",
+        "VCRUNTIME140D.dll",
+        "VCRUNTIME140_1D.dll",
+        "ucrtbased.dll",
+        "KERNEL32.dll"
+      ]
+    },
+    "dumlet.exe": {
+      "sha256": "41ce32a045be2d4e365f737b987444a2ab5af2e8ef3a1f767b8422822fe6fb5b",
+      "dependencies": [
+        "MSVCP140D.dll",
+        "VCRUNTIME140D.dll",
+        "VCRUNTIME140_1D.dll",
+        "ucrtbased.dll",
+        "KERNEL32.dll"
+      ]
+    },
+    "dvm.exe": {
+      "sha256": "a6dbbc15c82c0e6e351218f93938419e3f67dcfccabfed6b75e278702aebcb60",
+      "dependencies": [
+        "dvm_ffi.dll",
+        "KERNEL32.dll"
+      ]
+    },
+    "dvm_ffi.dll": {
+      "sha256": "63ad52eb1ee1484ea4a780f80e0d47aa3fc7fabddbc133ab68bd2a241f8c427e",
+      "dependencies": [
+        "VCRUNTIME140D.dll",
+        "ucrtbased.dll",
+        "KERNEL32.dll"
+      ]
+    }
+  },
+  "Win32Debug": {
+    "ddb.exe": {
+      "sha256": "14324db5727816e54f74e6ffca7a9d382e5a93c79d63c052230c46ccff11efab",
+      "dependencies": [
+        "dvm_ffi.dll",
+        "KERNEL32.dll"
+      ]
+    },
+    "dl.exe": {
+      "sha256": "e3e3f28b3641ffa41099bc842f5c9a231052270e9d0385f7ae857bb09d0abdcb",
+      "dependencies": [
+        "MSVCP140D.dll",
+        "VCRUNTIME140D.dll",
+        "ucrtbased.dll",
+        "KERNEL32.dll"
+      ]
+    },
+    "dumlet.exe": {
+      "sha256": "3ff2c43e5672055736cc3d2c7c119adca7c1b832ae8159a0d1c6e6cef2e2c5e5",
+      "dependencies": [
+        "MSVCP140D.dll",
+        "VCRUNTIME140D.dll",
+        "ucrtbased.dll",
+        "KERNEL32.dll"
+      ]
+    },
+    "dvm.exe": {
+      "sha256": "98fefdf532dd4e97f8331471c583ef38649c248a3db108d7fa21d3f20d3cd09c",
+      "dependencies": [
+        "dvm_ffi.dll",
+        "KERNEL32.dll"
+      ]
+    },
+    "dvm_ffi.dll": {
+      "sha256": "3528ad632f793b1ddc94b3582602c5ceba1834ed5c873471af7d132bb4720d62",
+      "dependencies": [
+        "VCRUNTIME140D.dll",
+        "ucrtbased.dll",
+        "KERNEL32.dll"
+      ]
+    }
+  },
+  "x64Release": {
+    "ddb.exe": {
+      "sha256": "d8c44c62c1066e87fb839b4eec2b7160031bc4e90c3a9040f0bae638cf72f684",
+      "dependencies": [
+        "dvm_ffi.dll",
+        "KERNEL32.dll"
+      ]
+    },
+    "dl.exe": {
+      "sha256": "f09dee36232ba0d2283bd99371bdb293dc154d2e01424f3863f58b7e329255e7",
+      "dependencies": [
+        "MSVCP140.dll",
+        "VCRUNTIME140_1.dll",
+        "VCRUNTIME140.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-filesystem-l1-1-0.dll",
+        "api-ms-win-crt-process-l1-1-0.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-math-l1-1-0.dll",
+        "api-ms-win-crt-locale-l1-1-0.dll",
+        "KERNEL32.dll"
+      ]
+    },
+    "dumlet.exe": {
+      "sha256": "215624924b8d8ee6228373b55ca8e82e1a5c0daad23381f1dee892b57fac3518",
+      "dependencies": [
+        "MSVCP140.dll",
+        "VCRUNTIME140_1.dll",
+        "VCRUNTIME140.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-filesystem-l1-1-0.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-locale-l1-1-0.dll",
+        "api-ms-win-crt-math-l1-1-0.dll",
+        "KERNEL32.dll"
+      ]
+    },
+    "dvm.exe": {
+      "sha256": "b072b33a3059ab1269dbf7fe626246cb210f08fc7df5dad188b024bca75752d6",
+      "dependencies": [
+        "dvm_ffi.dll",
+        "KERNEL32.dll"
+      ]
+    },
+    "dvm_ffi.dll": {
+      "sha256": "e20139ad7e754f05384c91ddcbdf8a9f92b05cc932866fcace56c1517ececb18",
+      "dependencies": [
+        "VCRUNTIME140.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "KERNEL32.dll"
+      ]
+    }
+  },
+  "Win32Release": {
+    "ddb.exe": {
+      "sha256": "ab84cf1afa207425259ec5049c4ee6370af24e2f95584d7006d16ec434defe6d",
+      "dependencies": [
+        "dvm_ffi.dll",
+        "KERNEL32.dll"
+      ]
+    },
+    "dl.exe": {
+      "sha256": "35629c813e79114feeb12af470e19f12594cbb323b9499b806964618546fcef5",
+      "dependencies": [
+        "MSVCP140.dll",
+        "VCRUNTIME140.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-filesystem-l1-1-0.dll",
+        "api-ms-win-crt-process-l1-1-0.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-math-l1-1-0.dll",
+        "api-ms-win-crt-locale-l1-1-0.dll",
+        "KERNEL32.dll"
+      ]
+    },
+    "dumlet.exe": {
+      "sha256": "e7f0afca28fc9629f6ef671cb88db0094804a44b24ed71a868e93e601ed604c2",
+      "dependencies": [
+        "MSVCP140.dll",
+        "VCRUNTIME140.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "api-ms-win-crt-heap-l1-1-0.dll",
+        "api-ms-win-crt-stdio-l1-1-0.dll",
+        "api-ms-win-crt-filesystem-l1-1-0.dll",
+        "api-ms-win-crt-string-l1-1-0.dll",
+        "api-ms-win-crt-locale-l1-1-0.dll",
+        "api-ms-win-crt-math-l1-1-0.dll",
+        "KERNEL32.dll"
+      ]
+    },
+    "dvm.exe": {
+      "sha256": "cae2030ee6ba615370de5d1c21b48d9a46d544ebeb68661b43a442fe5eb8f096",
+      "dependencies": [
+        "dvm_ffi.dll",
+        "KERNEL32.dll"
+      ]
+    },
+    "dvm_ffi.dll": {
+      "sha256": "8ae8500ca663230260276be65c9553ea0e6d84b2295dd32418c778b57f448932",
+      "dependencies": [
+        "VCRUNTIME140.dll",
+        "api-ms-win-crt-runtime-l1-1-0.dll",
+        "KERNEL32.dll"
+      ]
+    }
+  }
+}

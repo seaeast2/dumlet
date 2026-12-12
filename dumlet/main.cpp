@@ -2,11 +2,103 @@
 #include "ASTContext.h"
 #include "Sema.h"
 #include "ASTPrinter.h"
-#include "QBEIRGen.h"
+#include "backend/CompileOptions.h"
+#include "backend/lowering/AstLowerer.h"
+#include "backend/passes/Passes.h"
+#include "backend/dvm/Dvm.h"
+#include <cstring>
+#include <filesystem>
+#include <process.h>
 #include "frontend/FrontendSession.h"
 #include "frontend/AstDump.h"
 
-int main(int argc, char** argv) {
+namespace fs = std::filesystem;
+using namespace dumlet::backend;
+
+static void writeFile(const fs::path& path, const std::string& text) {
+    std::ofstream file(path, std::ios::binary);
+    file.write(text.data(), text.size());
+    file.close();
+    if (!file) throw std::runtime_error("cannot write " + path.string());
+}
+
+// Stage both files in the destination directory. If the final rename fails,
+// restore the previous debug file so that it still matches the previous VM.
+static void publish(fs::path target, const std::string& program, bool debug, const std::string& json) {
+    if (program.empty() || (debug && json.empty())) throw std::runtime_error("empty compiler output");
+    auto obj = target;
+    obj.replace_extension(".obj.json");
+    const auto suffix = ".tmp." + std::to_string(_getpid());
+    const fs::path vmTemp = target.string()+suffix, objTemp = obj.string()+suffix;
+    const fs::path backup = objTemp.string()+".bak";
+    bool saved = false, installed = false;
+    try {
+        if ((fs::exists(target) && !fs::is_regular_file(target)) ||
+            (debug && fs::exists(obj) && !fs::is_regular_file(obj)))
+            throw std::runtime_error("cannot write output file " + target.string());
+        writeFile(vmTemp,program);
+        if (debug) {
+            writeFile(objTemp,json);
+            if (fs::exists(obj)) {
+                fs::rename(obj,backup);
+                saved = true;
+            }
+            fs::rename(objTemp,obj);
+            installed = true;
+        }
+        fs::rename(vmTemp,target);
+    } catch (...) {
+        std::error_code ec;
+        fs::remove(vmTemp,ec);
+        fs::remove(objTemp,ec);
+        if (installed) fs::remove(obj,ec);
+        if (saved) fs::rename(backup,obj);
+        throw;
+    }
+    std::error_code ec;
+    if (saved) fs::remove(backup,ec);
+}
+
+static void compile(dumlet::Sema& sema, const dumlet::CompileOptions& options, const fs::path& output) {
+    if (_stricmp(output.extension().string().c_str(), ".ssa") == 0)
+        throw std::invalid_argument("use -o out.vm for DVM output");
+    auto module = lower(sema,options.debug);
+    if (sema.context_->has_error()) throw std::runtime_error("lowering failed");
+    verify(module,"lowered");
+    PassOptions passes;
+    passes.level = options.level;
+    passes.roundtrip = options.roundtrip;
+    passes.verifyEach = options.verify;
+    std::ostringstream allocations, machine, stats, timings;
+    auto save = [&](const std::string& stage,const std::string& contents) {
+        writeFile(fs::path(options.dump)/(stage+".txt"),contents);
+    };
+    if (!options.dump.empty()) {
+        fs::create_directories(options.dump);
+        passes.stats = &stats;
+        passes.timings = &timings;
+        passes.snapshot = [&](const std::string& stage, const Module& m) {
+            std::ostringstream text;
+            dump(m,text);
+            save(stage,text.str());
+        };
+        passes.snapshot("lowered",module);
+    }
+    optimize(module,passes);
+    auto program = emitDvm(module,options.debug,options.linear,options.level,
+                           passes.stats ? &allocations : nullptr, passes.stats ? &machine : nullptr);
+    if (passes.stats) {
+        save("machine",machine.str());
+        save("allocated",allocations.str());
+        save("stats",stats.str());
+        save("timings",timings.str());
+        save("final",program);
+    }
+    publish(output,program,options.debug,module.debugJson);
+}
+
+int main(int argc, char** argv) try {
+    dumlet::CompileOptions options;
     dumlet::ASTContext context;
     bool verbose = false, init_once = false;
     bool parse_only = false, dump_ast = false, dump_tokens = false;
@@ -14,6 +106,14 @@ int main(int argc, char** argv) {
     std::string output;
     for (int i = 1; i < argc; ++i) {
         const std::string arg(argv[i]);
+        if (arg == "--help") {
+            std::cout << "dumlet [-I dir] [-r] [-d] [-init_once] [-v] [--backend=dvm] "
+                         "[--opt=0|1|2] [--regalloc=stack|linear] [--verify-ir] "
+                         "[--dump-ir=dir] -o out.vm file.cs ...\n";
+            return 0;
+        }
+        if (arg == "-o" || arg == "-r" || arg == "-v" || arg == "-init_once" ||
+            arg == "--dump-ast" || arg == "--dump-tokens" || arg == "--parse-only") options.unique(arg);
         if (arg == "-o" || arg == "-I") {
             if (++i == argc || !*argv[i]) {
                 std::cerr << "Error: missing argument for " << arg << '\n';
@@ -23,19 +123,19 @@ int main(int argc, char** argv) {
             else context.AddImportPath(argv[i]);
         } else if (arg == "-v") verbose = true;
         else if (arg == "-init_once") init_once = true;
-        else if (arg == "-d") context.set_debug_enabled(true);
+        else if (arg == "-d") { options.parse(arg); context.set_debug_enabled(true); }
         else if (arg == "-r") context.set_arc_enabled(true);
         else if (arg == "--parse-only") parse_only = true;
         else if (arg == "--dump-ast") dump_ast = true;
         else if (arg == "--dump-tokens") dump_tokens = true;
         else if (!arg.empty() && arg.front() == '-') {
-            std::cerr << "Error: unknown option " << arg << '\n';
-            return 1;
+            options.parse(arg);
         } else inputs.push_back(arg);
     }
+    options.validate();
     if (inputs.empty() || (dump_tokens && (inputs.size() != 1 || dump_ast || parse_only))) {
         std::cerr << "Usage: dumlet [-I dir] [-r] [-d] [-init_once] [-v] "
-                     "(-o out.ssa | --parse-only | --dump-ast) file.cs ...\n"
+                     "(-o out.vm | --parse-only | --dump-ast) file.cs ...\n"
                      "       dumlet --dump-tokens file.cs\n";
         return 1;
     }
@@ -63,19 +163,7 @@ int main(int argc, char** argv) {
             dumlet::ASTPrinter printer;
             printer.Print(&context);
         }
-        dumlet::QBEIRGen ir(&sema);
-        ir.Generate();
-        if (context.has_error()) return 1;
-        std::ofstream out(output);
-        out << ir.GetTypeStream().str() << '\n' << ir.GetIRStream().str()
-            << '\n' << ir.GetGlobalStream().str() << '\n';
-        out.close();
-        if (!out) {
-            std::cerr << "Error: cannot write " << output << '\n';
-            return 1;
-        }
-        std::string obj = ExtractFilename(output) + ".obj.json";
-        ir.WriteDebugInfo(obj);
+        compile(sema,options,output);
         if (verbose) std::cout << "End !!!!\n";
         return 0;
     } catch (const dumlet::DumletException& error) {
@@ -83,5 +171,8 @@ int main(int argc, char** argv) {
     } catch (const std::exception& error) {
         std::cerr << "Error: " << error.what() << '\n';
     }
+    return 1;
+} catch (const std::exception& e) {
+    std::cerr << "Error: " << e.what() << '\n';
     return 1;
 }

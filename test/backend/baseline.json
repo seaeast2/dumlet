@@ -1,0 +1,292 @@
+{
+  "commit": "d704aa6cea6f42f5ed52cfc51512b6b7b6087deb",
+  "trackedChanges": false,
+  "toolset": "MSVC 14.38.33130",
+  "sdk": "10.0.26100.0",
+  "rapidjson": "1.1.0",
+  "fixtures": 159,
+  "libraries": 17,
+  "sourceHashesSha256": "5f13fb1e3b8f4585a22554f7566b5f38a2a19eda4fb8468d1ec041b9b35bfe94",
+  "builds": {
+    "x64Debug": {
+      "tools": {
+        "ddb.exe": "d51ac40791d67ba75c39ff880de9a1ab997b1396330da4d397f873cfa2a91d06",
+        "dl.exe": "8f602f01ebcf9062ddefc25a40dd9f3b9fa303d45638274390a400e33284553c",
+        "dumlet.exe": "6ac69dacc80e37093e10fff1df77724fbbacdddc285b56c21f30ef9282ff2c6d",
+        "dvm.exe": "5e4b3b001c541054ea9e9615aa895412044e6476a98f22d983e086bf47913128",
+        "dvm_ffi.dll": "63ad52eb1ee1484ea4a780f80e0d47aa3fc7fabddbc133ab68bd2a241f8c427e",
+        "qbe.exe": "0ac57cd6695d52dc1a923fd84a91fbcc09aba534a23b712a3178a60e59252051"
+      },
+      "total": 159,
+      "passed": 150,
+      "failures": {
+        "error_03.cs": {
+          "stage": "compile",
+          "expected": "hello 55",
+          "output": "",
+          "exitCode": 1,
+          "source": "22:11"
+        },
+        "lib_engine_01.cs": {
+          "stage": "output",
+          "expected": "hello",
+          "output": "",
+          "exitCode": 0
+        },
+        "lib_list_01.cs": {
+          "stage": "compile",
+          "expected": "0_1_2_3_4_5_6_7_8_9_10_11_12_13_14_15_16_17_18_19_",
+          "output": "",
+          "exitCode": 1,
+          "source": "15:26"
+        },
+        "lib_list_05.cs": {
+          "stage": "output",
+          "expected": "010123",
+          "output": "010101012301230123",
+          "exitCode": 0
+        },
+        "new_01.cs": {
+          "stage": "output",
+          "expected": "24 60 96",
+          "output": "32 72 112",
+          "exitCode": 0
+        },
+        "new_02.cs": {
+          "stage": "output",
+          "expected": "16",
+          "output": "24",
+          "exitCode": 0
+        },
+        "refcnt_08.cs": {
+          "stage": "output",
+          "expected": "01234",
+          "output": "",
+          "exitCode": 0
+        },
+        "return_01.cs": {
+          "stage": "external",
+          "expected": "45",
+          "output": "",
+          "exitCode": 1
+        },
+        "test_fail_test.cs": {
+          "stage": "expectation",
+          "expected": null,
+          "output": null,
+          "exitCode": null
+        }
+      }
+    },
+    "Win32Debug": {
+      "tools": {
+        "ddb.exe": "8b41a7770baf3fac0beac3c3231afc64165a2909b2041aaeb78bd1a928b5d396",
+        "dl.exe": "81f05df2e7a59f0cc2dd747a85bb1599c135fb935e885f2377965a13cd4aaf85",
+        "dumlet.exe": "105eb2f6c9106222f1511435a4ceabd522fbf6630a1d14b3d77aff420545ff98",
+        "dvm.exe": "97dcbf20fcfa1a9d3320220550ff424adf3f4aefafcd9df9d40b9034f08fa087",
+        "dvm_ffi.dll": "3528ad632f793b1ddc94b3582602c5ceba1834ed5c873471af7d132bb4720d62",
+        "qbe.exe": "01731713fa34a1821b6157f59dea687e72cbe577df32e949584099b2362a6074"
+      },
+      "total": 159,
+      "passed": 150,
+      "failures": {
+        "error_03.cs": {
+          "stage": "compile",
+          "expected": "hello 55",
+          "output": "",
+          "exitCode": 1,
+          "source": "22:11"
+        },
+        "lib_engine_01.cs": {
+          "stage": "output",
+          "expected": "hello",
+          "output": "",
+          "exitCode": 0
+        },
+        "lib_list_01.cs": {
+          "stage": "compile",
+          "expected": "0_1_2_3_4_5_6_7_8_9_10_11_12_13_14_15_16_17_18_19_",
+          "output": "",
+          "exitCode": 1,
+          "source": "15:26"
+        },
+        "lib_list_05.cs": {
+          "stage": "output",
+          "expected": "010123",
+          "output": "010101012301230123",
+          "exitCode": 0
+        },
+        "new_01.cs": {
+          "stage": "output",
+          "expected": "24 60 96",
+          "output": "28 64 100",
+          "exitCode": 0
+        },
+        "new_02.cs": {
+          "stage": "output",
+          "expected": "16",
+          "output": "20",
+          "exitCode": 0
+        },
+        "refcnt_08.cs": {
+          "stage": "output",
+          "expected": "01234",
+          "output": "",
+          "exitCode": 0
+        },
+        "return_01.cs": {
+          "stage": "external",
+          "expected": "45",
+          "output": "",
+          "exitCode": 1
+        },
+        "test_fail_test.cs": {
+          "stage": "expectation",
+          "expected": null,
+          "output": null,
+          "exitCode": null
+        }
+      }
+    },
+    "x64Release": {
+      "tools": {
+        "ddb.exe": "fa2738fbb1b711f923f4701097b7b35f82e4a6a6bac6eeb57423703459b8db6d",
+        "dl.exe": "becf9e26e4e1abc5a6d1c7da02acab647a2f8c500e84f3e7354eda6923fea672",
+        "dumlet.exe": "1ec48d04f864645a9c4c573804212639b5260f7aebc6106be0567cba4922d779",
+        "dvm.exe": "1eebe94769cb69dbfb5d8c4de217f3c4146299d311f8250b8f5995dba5512a47",
+        "dvm_ffi.dll": "e20139ad7e754f05384c91ddcbdf8a9f92b05cc932866fcace56c1517ececb18",
+        "qbe.exe": "f046e36face15ca235dd80f2f2b6b7dbe96dcccac5a0fe0e1a8a5d935b1393de"
+      },
+      "total": 159,
+      "passed": 150,
+      "failures": {
+        "error_03.cs": {
+          "stage": "compile",
+          "expected": "hello 55",
+          "output": "",
+          "exitCode": 1,
+          "source": "22:11"
+        },
+        "lib_engine_01.cs": {
+          "stage": "output",
+          "expected": "hello",
+          "output": "",
+          "exitCode": 0
+        },
+        "lib_list_01.cs": {
+          "stage": "compile",
+          "expected": "0_1_2_3_4_5_6_7_8_9_10_11_12_13_14_15_16_17_18_19_",
+          "output": "",
+          "exitCode": 1,
+          "source": "15:26"
+        },
+        "lib_list_05.cs": {
+          "stage": "output",
+          "expected": "010123",
+          "output": "010101012301230123",
+          "exitCode": 0
+        },
+        "new_01.cs": {
+          "stage": "output",
+          "expected": "24 60 96",
+          "output": "32 72 112",
+          "exitCode": 0
+        },
+        "new_02.cs": {
+          "stage": "output",
+          "expected": "16",
+          "output": "24",
+          "exitCode": 0
+        },
+        "refcnt_08.cs": {
+          "stage": "output",
+          "expected": "01234",
+          "output": "",
+          "exitCode": 0
+        },
+        "return_01.cs": {
+          "stage": "external",
+          "expected": "45",
+          "output": "",
+          "exitCode": 1
+        },
+        "test_fail_test.cs": {
+          "stage": "expectation",
+          "expected": null,
+          "output": null,
+          "exitCode": null
+        }
+      }
+    },
+    "Win32Release": {
+      "tools": {
+        "ddb.exe": "74a47f4a5e133a3799e2a98fcf061ea1bb8fee079bef36f8113b72deb394d26e",
+        "dl.exe": "4efabce18b75f4288087838dd87606a47c95c9063820f45fa15b76f9603ac180",
+        "dumlet.exe": "1f556bae5cf46cf9d4b96eb30024038f0788315f7d6574ed11eba3a10a5d5efd",
+        "dvm.exe": "13922035573826da7cde88794faf93381d6e07d663e69649e29862a775dba133",
+        "dvm_ffi.dll": "8ae8500ca663230260276be65c9553ea0e6d84b2295dd32418c778b57f448932",
+        "qbe.exe": "080715340dc49e959478ff71076a89bbb931f5e5f3c226b5938dc0fe82947ab1"
+      },
+      "total": 159,
+      "passed": 150,
+      "failures": {
+        "error_03.cs": {
+          "stage": "compile",
+          "expected": "hello 55",
+          "output": "",
+          "exitCode": 1,
+          "source": "22:11"
+        },
+        "lib_engine_01.cs": {
+          "stage": "output",
+          "expected": "hello",
+          "output": "",
+          "exitCode": 0
+        },
+        "lib_list_01.cs": {
+          "stage": "compile",
+          "expected": "0_1_2_3_4_5_6_7_8_9_10_11_12_13_14_15_16_17_18_19_",
+          "output": "",
+          "exitCode": 1,
+          "source": "15:26"
+        },
+        "lib_list_05.cs": {
+          "stage": "output",
+          "expected": "010123",
+          "output": "010101012301230123",
+          "exitCode": 0
+        },
+        "new_01.cs": {
+          "stage": "output",
+          "expected": "24 60 96",
+          "output": "28 64 100",
+          "exitCode": 0
+        },
+        "new_02.cs": {
+          "stage": "output",
+          "expected": "16",
+          "output": "20",
+          "exitCode": 0
+        },
+        "refcnt_08.cs": {
+          "stage": "output",
+          "expected": "01234",
+          "output": "",
+          "exitCode": 0
+        },
+        "return_01.cs": {
+          "stage": "external",
+          "expected": "45",
+          "output": "",
+          "exitCode": 1
+        },
+        "test_fail_test.cs": {
+          "stage": "expectation",
+          "expected": null,
+          "output": null,
+          "exitCode": null
+        }
+      }
+    }
+  }
+}

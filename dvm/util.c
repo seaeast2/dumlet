@@ -1,3 +1,4 @@
+/* Vector and pool utilities adapted from QBE. See LICENSE.qbe.txt. */
 #include "dvm.h"
 
 
@@ -45,7 +46,7 @@ static void** pool = ptr;
 static int nptr = 1;
 
 uint32_t
-qbe_hash(char* s) {
+dvm_hash(char* s) {
 	uint32_t h;
 
 	for (h = 0; *s; ++s)
@@ -53,7 +54,7 @@ qbe_hash(char* s) {
 	return h;
 }
 
-void qbe_die_(char* file, char* s, ...) {
+void dvm_die_(char* file, char* s, ...) {
 	va_list ap;
 
 	fprintf(stderr, "%s: dying: ", file);
@@ -65,7 +66,7 @@ void qbe_die_(char* file, char* s, ...) {
 }
 
 // size n 만큼의 메모리 블록 1개를 생성
-void* qbe_emalloc(size_t n) {
+void* dvm_emalloc(size_t n) {
 	void* p;
 
 	p = calloc(1, n);
@@ -74,7 +75,7 @@ void* qbe_emalloc(size_t n) {
 	return p;
 }
 
-void* qbe_alloc(size_t n) {
+void* dvm_alloc(size_t n) {
 	void** pp;
 
 	if (n == 0)
@@ -90,16 +91,16 @@ void* qbe_alloc(size_t n) {
 		|old|new|new|new|...|
 		+---+---+---+---+---+
 		*/
-		pp = qbe_emalloc(NPtr * sizeof(void*));
+		pp = dvm_emalloc(NPtr * sizeof(void*));
 		pp[0] = pool;
 		pool = pp;
 		nptr = 1;
 	}
-	return pool[nptr++] = qbe_emalloc(n);
+	return pool[nptr++] = dvm_emalloc(n);
 }
 
 // memory pool 전체 해제
-void qbe_freeall() {
+void dvm_freeall() {
 	void** pp;
 
 	for (;;) {
@@ -122,7 +123,7 @@ void qbe_freeall() {
 * ex) 1byte 문자열을 할당한다고 하면
 *  vnew(strlen("hello"), 1, PFn);
 */
-void* qbe_vnew(ulong len, size_t esz, Pool pool) {
+void* dvm_vnew(ulong len, size_t esz, Pool pool) {
 	void* (*f)(size_t);
 	ulong cap;
 	Vec* v;
@@ -139,7 +140,7 @@ void* qbe_vnew(ulong len, size_t esz, Pool pool) {
 	// cap : len 보다 큰 최소의 2승수 값
 	for (cap = VMin; cap < len; cap *= 2)
 		;
-	f = pool == PHeap ? qbe_emalloc : qbe_alloc;
+	f = pool == PHeap ? dvm_emalloc : dvm_alloc;
 	v = f(cap * esz + sizeof(Vec));
 	v->mag = VMag;
 	v->cap = cap; // 2 <= cap <= 2^n
@@ -148,7 +149,7 @@ void* qbe_vnew(ulong len, size_t esz, Pool pool) {
 	return v + 1;
 }
 
-void qbe_vfree(void* p) {
+void dvm_vfree(void* p) {
 	Vec* v;
 
 	v = (Vec*)p - 1;
@@ -160,7 +161,7 @@ void qbe_vfree(void* p) {
 }
 
 // vnew 로 할당한 객체를 len 만큼 확장. realloc 과 비슷
-void qbe_vgrow(void* vp, ulong len) {
+void dvm_vgrow(void* vp, ulong len) {
 	Vec* v;
 	void* v1;
 
@@ -168,14 +169,14 @@ void qbe_vgrow(void* vp, ulong len) {
 	assert(v + 1 && v->mag == VMag);
 	if (v->cap >= len)
 		return;
-	v1 = qbe_vnew(len, v->esz, v->pool);
+	v1 = dvm_vnew(len, v->esz, v->pool);
 	memcpy(v1, v + 1, v->cap * v->esz);
-	qbe_vfree(v + 1);
+	dvm_vfree(v + 1);
 	*(Vec**)vp = v1;
 }
 
 void
-qbe_strf(char str[NString], char* s, ...) {
+dvm_strf(char str[NString], char* s, ...) {
 	va_list ap;
 
 	va_start(ap, s);

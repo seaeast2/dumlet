@@ -30,7 +30,7 @@
 #define TOK_INCLUDE "%include"
 #define TOK_DEFINE "%define"
 
-#define die(...) qbe_die_(__FILE__, __VA_ARGS__)
+#define die(...) dvm_die_(__FILE__, __VA_ARGS__)
 
 /* 주소 크기 32BIT : 4, 64BIT : 8 */
 #define ADDR_SIZE			4
@@ -431,16 +431,16 @@ typedef enum {
 } Pool;
 
 /* qbe 에서 가져온 유틸리티 함수들임 */
-uint32_t qbe_hash(char*);
+uint32_t dvm_hash(char*);
 //void die_(char*, char*, ...) __attribute__((noreturn));
-void	qbe_die_(char*, char*, ...);
-void*	qbe_emalloc(size_t);
-void*	qbe_alloc(size_t);
-void	qbe_freeall(void);
-void*	qbe_vnew(ulong, size_t, Pool);
-void	qbe_vfree(void*);
-void	qbe_vgrow(void*, ulong);
-void	qbe_strf(char[NString], char*, ...);
+void	dvm_die_(char*, char*, ...);
+void*	dvm_emalloc(size_t);
+void*	dvm_alloc(size_t);
+void	dvm_freeall(void);
+void*	dvm_vnew(ulong, size_t, Pool);
+void	dvm_vfree(void*);
+void	dvm_vgrow(void*, ulong);
+void	dvm_strf(char[NString], char*, ...);
 
 /* 환형큐 함수 인터페이스 ========================== */
 void	cque_init(cqueue* cq);

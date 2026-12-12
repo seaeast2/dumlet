@@ -1,12 +1,19 @@
 # ddriver
 
-dumlet의 컴파일러 드라이버입니다. `dl.exe`는 같은 폴더에 있는 `dumlet.exe`와 `qbe.exe`를 순서대로 실행합니다. `-o`에 지정한 이름을 기준으로 중간 코드(`.ssa`)와 실행 코드(`.vm`)를 만듭니다.
+`dl.exe`는 같은 폴더의 `dumlet.exe`를 한 번 호출합니다. `-o`에 확장자를 뺀 이름을 지정하면 `.vm`이 생성됩니다. `-d`를 지정한 경우 같은 이름의 `.obj.json`도 필요합니다. 컴파일러를 직접 호출할 때는 `-o out.vm`처럼 확장자를 붙입니다.
 
-실제 스크립트를 컴파일하려면 [dumlet.sln](../dumlet.sln)을 빌드하세요. 아래 예시는 저장소 루트에서 x64 Debug 빌드를 사용합니다.
+[기본 솔루션](../dumlet.sln)을 빌드한 뒤 저장소 루트에서 실행합니다.
 
 ```powershell
 .\x64Debug\dl.exe -v test\arr_01.cs -o x64Debug\out
 .\x64Debug\dvm.exe x64Debug\out.vm
+.\x64Debug\dl.exe -d test\arr_01.cs -o x64Debug\arr
+.\x64Debug\ddb.exe x64Debug\arr.vm
 ```
 
-[ddriver.sln](ddriver.sln)은 드라이버의 인자 전달을 확인하는 별도 솔루션입니다. 여기서 빌드하는 `testapp1`과 `testapp2`는 각각 `dumlet.exe`와 `qbe.exe`라는 이름으로 전달받은 인자를 출력합니다.
+* `-v`는 입력 경로와 자식 프로세스의 명령행을 출력합니다. `-I`로 검색 경로를 여러 개 지정할 수 있습니다.
+* `-c`는 컴파일러의 `-init_once`로 전달합니다. `-r`로 참조 횟수 관리를 켰다면 실행기에도 `-r`을 전달합니다.
+* `--opt=0|1|2`와 `--regalloc=stack|linear`를 독립적으로 지정합니다. 기본값은 `0`과 `stack`입니다. 디버그 모드는 이 조합만 허용합니다.
+* 문제가 생기면 `--verify-ir --dump-ir=새폴더`를 추가해 [단계별 덤프](../README.md#백엔드-선택과-진단)를 확인합니다. 오류 시 드라이버는 0이 아닌 값을 반환합니다. 디스크에 남아 있는 이전 실행 파일을 이번 결과로 사용하지 마세요.
+
+[ddriver.sln](ddriver.sln)은 인자 전달을 검사하는 별도 솔루션입니다. 이 솔루션의 `testapp1`은 전달된 인자를 출력하고 테스트용 파일을 만드는 대역입니다. 실제 스크립트 실행은 기본 솔루션으로 빌드한 도구를 사용하세요.

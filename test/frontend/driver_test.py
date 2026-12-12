@@ -1,4 +1,4 @@
-"""Integration checks for dl, QBE, dvm and ddb on a Windows build."""
+"""Integration checks for dl, dumlet, dvm and ddb on a Windows build."""
 import json
 from pathlib import Path
 import subprocess
@@ -28,11 +28,12 @@ class DriverTests(unittest.TestCase):
         self.vm = self.output.with_suffix(".vm")
 
     def test_breakpoint(self):
-        tool("dl", "-d", "test/arr_01.cs", "-o", self.output)
+        dump = self.folder / "IR dump"
+        tool("dl", "-d", f"--dump-ir={dump}", "test/arr_01.cs", "-o", self.output)
         debug = json.loads(self.output.with_suffix(".obj.json").read_bytes())
         self.assertIn("main.i", debug["debug_infos"]["arr_01.cs"])
         column = (ROOT / "test/arr_01.cs").read_text(encoding="utf-8").splitlines()[9].index("=")
-        self.assertIn(f"dbgloc 10, {column}", self.output.with_suffix(".ssa").read_text())
+        self.assertIn(f"arr_01.cs:10:{column}", (dump / "lowered.txt").read_text())
         self.assertIn('.file 1 "arr_01.cs"', self.vm.read_text())
         self.assertIn(f".loc 1 10 {column}", self.vm.read_text())
         self.assertEqual(tool("dvm", self.vm), b"100")
@@ -74,18 +75,26 @@ class DriverTests(unittest.TestCase):
         self.assertFalse(self.output.with_suffix(".ssa").exists())
         self.assertFalse(self.vm.exists())
 
-    def test_partial_qbe_output(self):
+    def test_invalid_return(self):
         # This fixture returns a void expression from a float function.
         # The backend may have written earlier functions before it detects that.
-        tool("dl", "test/return_01.cs", "-o", self.output, success=False)
+        log = tool("dl", "test/return_01.cs", "-o", self.output, success=False)
+        self.assertRegex(log, rb"return_01.cs\s*:\s*10:")
         self.assertFalse(self.vm.exists())
 
-    def test_qbe_failure(self):
-        # Force QBE output creation to fail independently of the compiler.
+    def test_failed_output(self):
+        # A directory cannot be replaced by a VM or by the debug sidecar.
         self.vm.mkdir()
         log = tool("dl", "-v", "test/arr_01.cs", "-o", self.output, success=False)
-        self.assertIn(b"qbe.exe", log)
-        self.assertGreater(self.output.with_suffix(".ssa").stat().st_size, 0)
+        self.assertIn(b"dumlet.exe", log)
+        self.assertTrue(self.vm.is_dir())
+        self.vm.rmdir()
+        self.vm.write_bytes(b"previous")
+        obj = self.output.with_suffix(".obj.json")
+        obj.mkdir()
+        tool("dl", "-d", "test/arr_01.cs", "-o", self.output, success=False)
+        self.assertEqual(self.vm.read_bytes(), b"previous")
+        self.assertEqual(set(self.folder.iterdir()), {self.vm, obj})
 
 
 if __name__ == "__main__":

@@ -35,12 +35,13 @@ class ParserTest(unittest.TestCase):
         self.index += 1
         path = self.work / f"case{self.index}.cs"
         path.write_bytes(source.encode("utf-8"))
-        out = path.with_suffix(".ssa")
-        mode = ["-o", out] if compile_ir else ["--parse-only"]
+        out = path.with_suffix(".vm")
+        dump = self.work / f"ir{self.index}"
+        mode = ["--verify-ir", f"--dump-ir={dump}", "-o", out] if compile_ir else ["--parse-only"]
         text = self.invoke(COMPILER, *options, *mode, path, error=error)
         if compile_ir and error is None:
             self.assertTrue(out.is_file() and out.stat().st_size, text)
-            return out.read_text(encoding="utf-8", errors="replace")
+            return (dump / "lowered.txt").read_text(encoding="utf-8")
         self.assertFalse(out.exists(), text)
         self.assertFalse(path.with_suffix(".obj.json").exists(), text)
         return text
@@ -365,24 +366,22 @@ class ParserTest(unittest.TestCase):
             with self.subTest(op=op):
                 ir = self.check(f"int main() {{ int n = 15; n {op} 2; return n; }}",
                                 compile_ir=True)
-                self.assertRegex(ir, rf"\b{opcode}\s")
-                self.assertNotRegex(ir, r"\bdiv\s")
+                self.assertRegex(ir, rf"\b{opcode.title()}\b")
+                self.assertNotRegex(ir, r"\bDiv\b")
 
-    def test_qbe(self):
+    def test_lowered_ir(self):
         ir = self.check(SMOKE, "-d", compile_ir=True)
-        self.assertIn("$main.i(", ir)
-        self.assertIn("$printf", ir)
-        self.assertLess(ir.index("mul "), ir.index("add "))
-        self.assertIn('dbgfile "case1.cs"', ir)
-        self.assertIn("dbgloc 2,", ir)
+        self.assertIn("main.i", ir)
+        self.assertIn("printf", ir)
+        self.assertLess(ir.index(" = Mul "), ir.index(" = Add "))
+        self.assertRegex(ir, r"@\d+:[^\r\n]*case1\.cs:2:\d+")
         debug = json.loads((self.work / "case1.obj.json").read_bytes())
         main = debug["debug_infos"]["case1.cs"]["main.i"]
         self.assertIn("2", main["line_infos"])
 
     def test_runtime(self):
         driver, vm = (COMPILER.with_name(tool) for tool in ("dl.exe", "dvm.exe"))
-        if not (driver.is_file() and vm.is_file() and COMPILER.with_name("qbe.exe").is_file()):
-            self.skipTest("Integration requires dl.exe, qbe.exe and dvm.exe alongside dumlet.exe")
+        self.assertTrue(driver.is_file() and vm.is_file(), "missing dl.exe or dvm.exe")
         path = self.work / "main.cs"
         path.write_text("int main() { return 1 + ; }", encoding="utf-8")
         self.invoke(driver, path, "-o", self.work / "bad", error="syntax error")

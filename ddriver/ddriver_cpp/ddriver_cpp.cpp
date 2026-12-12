@@ -12,6 +12,7 @@
 #include <stdlib.h>
 
 #include "Context.h"
+#include "../../dumlet/backend/CompileOptions.h"
 #include "Utils.h"
 
 #define MAX_PATH 512
@@ -144,47 +145,31 @@ static bool RunTool(std::vector<std::string> args, const std::string& output, bo
     return true;
 }
 
-bool RunDumlet(Context& context)
+bool RunDumlet(Context& context, const dumlet::CompileOptions& options)
 {
     std::vector<std::string> args{context.compiler_path() + "\\dumlet.exe"};
     if (context.verbos()) args.push_back("-v");
     if (context.init_once()) args.push_back("-init_once");
     if (context.arc()) args.push_back("-r");
-    if (context.debug()) args.push_back("-d");
+    args.insert(args.end(), options.forwarded.begin(), options.forwarded.end());
     for (const auto& path : context.GetFinalImportPaths()) {
         args.push_back("-I");
         args.push_back(path);
     }
     for (const auto& file : context.GetFinalInputFiles())
         args.push_back(file);
-    const auto output = context.final_output_file() + ".ssa";
+    const auto output = context.final_output_file() + ".vm";
     args.push_back("-o");
     args.push_back(output);
     return RunTool(std::move(args), output, context.verbos());
 }
 
-bool RunQBE(Context& context)
+int main(int argc, char* argv[]) try
 {
-    std::vector<std::string> args{context.compiler_path() + "\\qbe.exe"};
-    if (context.debug()) args.push_back("-g");
-    const auto output = context.final_output_file() + ".vm";
-    args.push_back("-o");
-    args.push_back(output);
-    args.push_back(context.final_output_file() + ".ssa");
-    const bool existed = IsPathExist(output);
-    if (RunTool(std::move(args), output, context.verbos())) return true;
-    // QBE can fail after emitting a prefix of the program. Discard a new
-    // incomplete file, leaving any path that predated this invocation alone.
-    if (!existed) std::remove(output.c_str());
-    return false;
-}
-
-int main(int argc, char* argv[])
-{
+    dumlet::CompileOptions options;
     Context context;
     char buf[MAX_PATH];
 
-    // 컴파일러 경로 얻기 (dl.exe 위치에 dumlet.exe, qbe.exe 가 항상 같이 있다고 가정)
     std::string dl_fullpath = argv[0];
     std::string dl_path, dl_filename;
     SplitFilenameAndPath(dl_fullpath, dl_path, dl_filename);
@@ -202,10 +187,10 @@ int main(int argc, char* argv[])
     if (context.compiler_path().empty())
         context.set_compiler_path(context.cwd());
 
-    if (argc == 1)
+    if (argc == 1 || (argc == 2 && std::string(argv[1]) == "--help"))
     {
         std::cout << "Usage : " << std::endl;
-        std::cout << "      dl.exe [-v] [-c] [-r] [-d] [-I import_path] input -o output" << std::endl;
+        std::cout << "      dl.exe [-v] [-c] [-r] [-d] [-I import_path] [--backend=dvm] [--opt=0|1|2] [--regalloc=stack|linear] [--verify-ir] [--dump-ir=dir] input.cs ... -o base" << std::endl;
         std::cout << "          -v : verbose" << std::endl;
         std::cout << "          -c : init once" << std::endl;
         std::cout << "          -I : import path" << std::endl;
@@ -218,7 +203,8 @@ int main(int argc, char* argv[])
     // 옵션 처리
     for (int i = 1; i < argc; i++) {
         std::string arg = argv[i];
-        if ((arg == "-o" || arg == "-I") && i + 1 == argc) {
+        if (arg == "-v" || arg == "-r" || arg == "-c" || arg == "-o") options.unique(arg);
+        if ((arg == "-o" || arg == "-I") && (i + 1 == argc || !*argv[i+1])) {
             std::cerr << "Missing argument for " << arg << '\n';
             return 1;
         }
@@ -246,14 +232,17 @@ int main(int argc, char* argv[])
             context.set_arc(true);
         }
         else if (arg == "-d") { // 디버그
+            options.parse(arg);
             context.set_debug(true);
         }
         else { // 원시 입력파일
-            context.AddRawInputFile(arg);
+            if (!arg.empty() && arg[0] == '-') options.parse(arg);
+            else context.AddRawInputFile(arg);
         }
     }
 
     // 가능한 import 경로 생성
+    options.validate();
     MakeImportPaths(context);
 
     // Input file들의 절대 경로 생성
@@ -280,9 +269,8 @@ int main(int argc, char* argv[])
     }
 
     // 컴파일러 실행
-    if (!RunDumlet(context))
-        return 1;
-
-    // qbe 실행
-    return RunQBE(context) ? 0 : 1;
+    return RunDumlet(context, options) ? 0 : 1;
+} catch (const std::exception& e) {
+    std::cerr << "Error: " << e.what() << '\n';
+    return 1;
 }

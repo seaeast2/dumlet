@@ -1,0 +1,89 @@
+#include "../../dumlet/stdafx.h"
+#include "../../dumlet/ASTContext.h"
+#include "../../dumlet/Sema.h"
+#include "../../dumlet/frontend/FrontendSession.h"
+#include "../../dumlet/backend/lowering/AstLowerer.h"
+
+#include <stdexcept>
+
+namespace {
+using namespace dumlet;
+using namespace dumlet::backend;
+
+void require(bool condition, const std::string& detail) {
+    if (!condition) throw std::runtime_error(detail);
+}
+
+void check(const std::string& filename, bool arc = false, bool once = false) {
+    ASTContext context;
+    context.set_debug_enabled(true);
+    context.set_arc_enabled(arc);
+    context.AddImportPath("test/lib");
+    context.AddImportPath("test/test_import");
+    FrontendSession frontend(context, false);
+    require(frontend.Parse({"test/" + filename}), "parse " + filename);
+    GenericsInstantiator generics(&context);
+    require(generics.Instantiate() && !context.has_error(), "instantiate " + filename);
+    context.CreateGlobalVarInitFunc(once);
+    Sema sema(&context);
+    require(sema.Analyze() != EResult::eError && !context.has_error(), "analyze " + filename);
+
+    // Use one session and one resolved AST. Reparsing would hide mutations of
+    // the import order, vtables and declaration numbering on the first run.
+    const auto files = context.imported_files();
+    auto first = lower(sema, true);
+    auto second = lower(sema, true);
+    verify(first);
+    verify(second);
+    require(context.imported_files() == files, "import order changed: " + filename);
+    for (auto* cd : context.GetClassDecls()) {
+        require(cd->GetVtableFuncNames().empty() && cd->GetInterfaceVtableOffsets().empty(),
+                "lowering modified class " + cd->GetName());
+    }
+
+    std::ostringstream before, after;
+    dump(first, before);
+    dump(second, after);
+    require(!before.str().empty() && before.str() == after.str(), "IR differs: " + filename);
+    require(!first.debugJson.empty() && first.debugJson == second.debugJson,
+            "debug information differs: " + filename);
+    require(first.files == second.files && first.data.size() == second.data.size() &&
+            first.symbols.size() == second.symbols.size(), "module layout differs: " + filename);
+    for (size_t i = 0; i < first.symbols.size(); ++i) {
+        const auto& a = first.symbols[i];
+        const auto& b = second.symbols[i];
+        require(a.name == b.name && a.signature == b.signature && a.external == b.external,
+                "symbol differs: " + a.name);
+    }
+    for (size_t i = 0; i < first.data.size(); ++i) {
+        require(first.data[i].symbol == second.data[i].symbol &&
+                first.data[i].items.size() == second.data[i].items.size(), "data differs: " + filename);
+    }
+    for (const auto& fn : first.functions) {
+        for (const auto& slot : fn.slots)
+            require(slot.name.empty() || slot.pinned, "unpinned debug slot: " + slot.name);
+    }
+    std::cout << "OK " << filename << '\n';
+}
+}
+
+int main() try {
+    check("backend/lowering_control.cs");
+    check("enum_03.cs");
+    check("enum_05.cs");
+    check("generics_04.cs");
+    check("generics_07.cs");
+    check("arr_06.cs");
+    check("arr_10.cs");
+    check("class_05.cs");
+    check("closure_11.cs");
+    check("interface_03.cs");
+    check("refcnt_03.cs", true);
+    check("global_var_03.cs", false, true);
+    check("debug_01.cs");
+    check("switch_02.cs");
+    return 0;
+} catch (const std::exception& ex) {
+    std::cerr << "lowering test failure: " << ex.what() << '\n';
+    return 1;
+}

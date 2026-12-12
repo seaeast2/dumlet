@@ -27,10 +27,12 @@ class ExecutionTest(unittest.TestCase):
                 'void printf(string s, int n);\n' + helpers + '\nint main(){\n' +
                 body + '\nreturn 0;\n}\n', encoding="utf-8"
             )
-            invoke("dl.exe", source, "-o", root / "program")
-            bytecode = root / "program.vm"
-            self.assertGreater(bytecode.stat().st_size, 0)
-            self.assertEqual(invoke("dvm.exe", bytecode), expected)
+            for name, flags in (("default", []), ("stack", ["--opt=0", "--regalloc=stack"])):
+                with self.subTest(mode=name):
+                    invoke("dl.exe", *flags, source, "-o", root / name)
+                    bytecode = root / f"{name}.vm"
+                    self.assertGreater(bytecode.stat().st_size, 0)
+                    self.assertEqual(invoke("dvm.exe", bytecode), expected)
 
     def test_conditional(self):
         self.check_output("""

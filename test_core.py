@@ -19,6 +19,41 @@ def get_dvm_option(contents):
     return match.group(1) if match else ""
 
 
+def split_options(text):
+    """Read fixture arguments with Windows quoting, preserving path separators."""
+    args = []
+    i = 0
+    while i < len(text):
+        if text[i].isspace():
+            i += 1
+            continue
+        word = []
+        quoted = False
+        while i < len(text) and (quoted or not text[i].isspace()):
+            start = i
+            while i < len(text) and text[i] == "\\":
+                i += 1
+            slashes = i - start
+            if i < len(text) and text[i] == '"':
+                # Pairs escape a backslash before a quote. An odd last
+                # backslash escapes the quote itself, per the Windows CRT.
+                word.append("\\" * (slashes // 2))
+                if slashes % 2:
+                    word.append('"')
+                else:
+                    quoted = not quoted
+                i += 1
+            else:
+                word.append("\\" * slashes)
+                if i < len(text) and (quoted or not text[i].isspace()):
+                    word.append(text[i])
+                    i += 1
+        if quoted:
+            raise ValueError("unclosed quote in fixture options")
+        args.append("".join(word))
+    return args
+
+
 def invoke(command):
     result = subprocess.run(command, cwd=ROOT, capture_output=True, timeout=60)
     if result.returncode:
@@ -39,18 +74,18 @@ def run_test(build, source, output):
         if not expected:
             return "missing >>> ... <<< expectation"
         base = output / source.name
-        ssa, vm, obj = (output / (source.name + suffix) for suffix in (".ssa", ".vm", ".obj.json"))
-        for path in (ssa, vm, obj):
+        vm, obj = (output / (source.name + suffix) for suffix in (".vm", ".obj.json"))
+        for path in (vm, obj):
             path.unlink(missing_ok=True)
-        flags = get_dl_option(contents).split()
+        flags = split_options(get_dl_option(contents))
         invoke([build / "dl.exe", *flags, source, "-o", base])
-        for path in ([ssa, vm, obj] if "-d" in flags else [ssa, vm]):
+        for path in ([vm, obj] if "-d" in flags else [vm]):
             if not path.is_file() or not path.stat().st_size:
                 return f"missing or empty output {path.name}"
-        actual = invoke([build / "dvm.exe", *get_dvm_option(contents).split(), vm])
+        actual = invoke([build / "dvm.exe", *split_options(get_dvm_option(contents)), vm])
         if actual != expected.group(1):
             return f"expected {expected.group(1)!r}, got {actual!r}"
-    except (OSError, RuntimeError, subprocess.TimeoutExpired, UnicodeError) as error:
+    except (OSError, RuntimeError, subprocess.TimeoutExpired, ValueError) as error:
         return str(error)
     return None
 
@@ -62,10 +97,10 @@ def main(single=False):
         parser.add_argument("filename", help="one file in test/")
     else:
         parser.add_argument("--jobs", type=int, default=1)
-    parser.add_argument("--output-dir", type=Path, help="directory for SSA, VM, debug files and test_log.txt")
+    parser.add_argument("--output-dir", type=Path, help="directory for VM, debug files and test_log.txt")
     args = parser.parse_args()
     build = args.build.resolve()
-    for name in ("dl.exe", "dumlet.exe", "qbe.exe", "dvm.exe", "dvm_ffi.dll"):
+    for name in ("dl.exe", "dumlet.exe", "dvm.exe", "dvm_ffi.dll"):
         if not (build / name).is_file():
             parser.error(f"cannot find {build / name}")
     output = (args.output_dir or TESTS / "tmp").resolve()

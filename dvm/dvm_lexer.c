@@ -19,7 +19,7 @@ static void err(char* s, ...)
 	va_list ap;
 
 	va_start(ap, s);
-	fprintf(stderr, "qbe:%s:%d: ", inpath, lnum);
+	fprintf(stderr, "dvm:%s:%d: ", inpath, lnum);
 	vfprintf(stderr, s, ap);
 	fprintf(stderr, "\n");
 	va_end(ap);
@@ -133,14 +133,14 @@ Start:
 	if (c == '"') { // 문자열 처리
 		t = Tstr;
 	Quoted:
-		tokval.str = qbe_vnew(2, 1, PFn); // 2byte 할당
+		tokval.str = dvm_vnew(2, 1, PFn); // 2byte 할당
 		tokval.str[0] = c;
 		esc = 0; // escape
 		for (i = 1;; i++) {
 			c = ggetc();
 			if (c == EOF)
 				err("unterminated string");
-			qbe_vgrow(&tokval.str, i + 2);
+			dvm_vgrow(&tokval.str, i + 2);
 			tokval.str[i] = c;
 			if (c == '"' && !esc) {
 				tokval.str[i + 1] = 0;
@@ -202,7 +202,7 @@ Alpha:
 		!strcmp(".loc", tok))
 		return Tdbg;
 
-	t = lexh[qbe_hash(tok) * K >> M];
+	t = lexh[dvm_hash(tok) * K >> M];
 
 	// instruction
 	if (t > Txxx && t < NInst + 1 &&
@@ -239,7 +239,7 @@ void dvm_lex_init(char* src, char* path)
 	assert(Ntok <= UCHAR_MAX);
 	for (i = 0; i < Ntok; ++i)
 		if (kwmap[i]) { // 값이 있으면
-			h = qbe_hash(kwmap[i]) * K >> M;
+			h = dvm_hash(kwmap[i]) * K >> M;
 			assert(lexh[h] == Txxx);
 			lexh[h] = i;
 		}
