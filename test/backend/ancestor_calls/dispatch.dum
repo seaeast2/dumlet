@@ -1,0 +1,22 @@
+void printf(string s);
+class A {
+    void hello() { printf("A"); }
+}
+class B extends A {
+    void hello() { printf("B"); }
+}
+class C extends B {
+    void hello() {
+        A.hello();
+        B.hello();
+        printf("C");
+    }
+}
+int main() {
+    C c = new C();
+    c.hello();
+    delete c;
+    return 0;
+}
+/* @>> -d @<<
+>>>ABC<<< */

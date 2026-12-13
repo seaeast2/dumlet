@@ -203,6 +203,9 @@ namespace dumlet
 	public:
 		FuncCallNode() = delete;
 		bool implicitArcCall = false;
+		// Non-null only for a source-qualified ancestor call. The implementation
+		// in func_decl_ can belong to an even earlier base.
+		ClassDecl* qualifiedAncestor = nullptr;
 		FuncCallNode(ExprNode* func_expr, ExprListNode* args);
 		virtual ~FuncCallNode() = default;
 

@@ -28,6 +28,24 @@ void check(const std::string& filename, bool arc = false, bool once = false) {
     Sema sema(&context);
     require(sema.Analyze() != EResult::eError && !context.has_error(), "analyze " + filename);
 
+    if (filename == "backend/ancestor_calls/inherited.dum") {
+        auto* a = context.FindClassDecl("A");
+        auto* b = context.FindClassDecl("B");
+        auto* c = context.FindClassDecl("C");
+        require(a && b && c && c->IsBaseClassOf(b) && c->IsBaseClassOf(a) &&
+                !c->IsBaseClassOf(c) && !a->IsBaseClassOf(c), "ancestor direction");
+        // B.hello() inherits A.hello(). The qualifier is not the implementation owner.
+        auto* stmt = dynamic_cast<ExprStmtNode*>(c->FindMethod("hello")->GetBody()->GetStmts().at(1));
+        auto* call = stmt ? dynamic_cast<FuncCallNode*>(stmt->GetExpr()) : nullptr;
+        require(call && call->qualifiedAncestor == b && call->GetFuncDecl() == a->FindMethod("hello"),
+                "inherited implementation");
+        auto* copy = static_cast<FuncCallNode*>(call->Clone());
+        auto* member = dynamic_cast<MemberRefNode*>(copy->GetFuncExpr());
+        require(copy->qualifiedAncestor == b && copy->GetFuncDecl() == call->GetFuncDecl() &&
+                member && member->GetChildExpr() == copy && member->GetParentExpr()->GetParentNode() == member,
+                "cloned ancestor call");
+    }
+
     // Use one session and one resolved AST. Reparsing would hide mutations of
     // the import order, vtables and declaration numbering on the first run.
     const auto files = context.imported_files();
@@ -68,6 +86,9 @@ void check(const std::string& filename, bool arc = false, bool once = false) {
 }
 
 int main() try {
+    check("backend/ancestor_calls/inherited.dum");
+    check("backend/ancestor_calls/generic.dum");
+    check("backend/ancestor_calls/closure.dum", true);
     check("backend/lowering_control.dum");
     check("enum_03.dum");
     check("enum_05.dum");

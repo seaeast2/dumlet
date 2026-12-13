@@ -1,0 +1,29 @@
+void printf(string s, int n);
+
+class Box<T> { T item; }
+class Parent {
+    int read() { return 3; }
+    <T> T value(T x) { return x; }
+    <T> int number(Box<T> x) { return 1; }
+}
+class Middle extends Parent {
+    <S> S value(S x) { return x + 1; }
+    <U> int number(Box<U> x) { return 2; }
+}
+class Child<T> extends Middle {
+    int test() { return Parent.read() + Middle.value(1) + Parent.value(1); }
+}
+class Final extends Middle {
+    int readBox(Box<int> b) { return Middle.number(b) + Parent.number(b); }
+}
+
+int main() {
+    local Child<int> i = new Child<int>();
+    local Child<float> f = new Child<float>();
+    printf("%d", i.test() + f.test());
+    local Box<int> b = new Box<int>();
+    local Final c = new Final();
+    printf("%d", c.readBox(b));
+    return 0;
+}
+/* >>>123<<< */

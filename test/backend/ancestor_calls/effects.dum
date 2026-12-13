@@ -1,0 +1,26 @@
+void printf(string format, int n);
+int count = 0;
+int tick() { count++; return count; }
+class Parent {
+    int value;
+    Parent update(int n) {
+        value += n;
+        return this;
+    }
+    void show() { printf("P%d", value); }
+}
+class Child extends Parent {
+    void show() { printf("C%d", value); }
+    void test() {
+        value = 5;
+        Parent.update(tick()).show();
+        Parent.show();
+        printf("N%d", count);
+    }
+}
+int main() {
+    local Child child = new Child();
+    child.test();
+    return 0;
+}
+/* >>>C6P6N1<<< */

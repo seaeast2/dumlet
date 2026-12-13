@@ -1,0 +1,20 @@
+void printf(string s);
+class A {
+    void hello() { printf("A"); }
+}
+class B extends A {}
+class C extends B {
+    void hello() { A.hello(); B.hello(); printf("C"); }
+    void skip() { A.hello(); printf("C"); }
+}
+class D extends C {
+    void hello() { C.hello(); }
+}
+int main() {
+    D obj = new D();
+    obj.hello();
+    obj.skip();
+    delete obj;
+    return 0;
+}
+/* >>>AACAC<<< */

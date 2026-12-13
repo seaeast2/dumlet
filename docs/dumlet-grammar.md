@@ -291,6 +291,8 @@ castExpression ::= '(' Identifier ')' unaryExpressionNotPlusMinus
 
 선언한 연산자 함수는 `a.operator&(mask)`, `operator&(a, mask)`, `a.operator[](i)`처럼 이름으로도 호출할 수 있다. 명시적 호출은 일반 함수와 같은 인수 목록을 사용한다.
 
+`A.f(args)`에서 `A`가 보이는 변수나 필드이면 기존 객체 호출 규칙을 따른다. 값이 없고 `A`가 현재 인스턴스 메서드의 조상 클래스라면 [조상 메서드 명시 호출](dumlet-ancestor-method-call-plan.md)로 해석한다. 지정한 클래스부터 부모 방향으로 재정의와 오버로드를 확인하고, 선택한 구현을 현재 객체에 직접 호출한다. 클로저에서는 바깥 메서드의 객체를 캡처한다. `A.f().g()`의 `g()`는 반환 객체의 일반 메서드 호출이다. `super`는 일반 식별자로 읽는다.
+
 ```ebnf
 primary ::= parExpression | 'this' | literal | 'new' creator | 'operator' operatorOp arguments
           | Identifier ('.' Identifier)* typeArguments? identifierSuffix?
@@ -367,7 +369,6 @@ RETURN ::= 'return'
 SHORT ::= 'short'
 STATIC ::= 'static'
 STRING ::= 'string'
-SUPER ::= 'super'
 SWITCH ::= 'switch'
 THIS ::= 'this'
 VOID ::= 'void'

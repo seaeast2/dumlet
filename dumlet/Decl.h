@@ -11,6 +11,7 @@ namespace dumlet
 	class BlockNode;
 	class FunctionType;
 	class ClassDecl;
+	class GenericClassDecl;
 	class TypeNode;
 	class AssignNode;
 
@@ -331,6 +332,8 @@ namespace dumlet
 		std::vector<std::string> vtable_func_names_; // vtable ÇÔ¼ö¸í
 
 	public:
+		// All specializations share the same source declaration.
+		GenericClassDecl* sourceDeclaration = nullptr;
 		ClassDecl();
 		ClassDecl(std::string name);
 		virtual ~ClassDecl();

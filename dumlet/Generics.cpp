@@ -225,6 +225,7 @@ void dumlet::GenericsInstantiator::SetupCtorDtor(ClassDecl* in_cd)
 
 void dumlet::GenericsInstantiator::SetupClassDecl(ClassDecl* new_cd, GenericClassDecl* gcd)
 {
+	new_cd->sourceDeclaration = gcd;
 	// Setting ClassDecl
 	// 1. Setting the base class
 	ClassDecl* base_cd = ConvertGenericTypeToClassDecl(gcd->GetBaseClassTy());

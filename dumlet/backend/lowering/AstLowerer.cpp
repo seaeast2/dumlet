@@ -1011,7 +1011,7 @@ ValueId Body::call(FuncCallNode* node) {
         if (auto* member = dynamic_cast<MemberRefNode*>(node->GetFuncExpr()))
             self = value(member->GetParentExpr());
         else self = receiver();
-        if (!target->IsCtor() && !target->IsDtor())
+        if (!node->qualifiedAncestor && !target->IsCtor() && !target->IsDtor())
             indirect = methodSlot(self, owner->GetMethodIndex(target->GetMangledName()));
     }
     pin(self);

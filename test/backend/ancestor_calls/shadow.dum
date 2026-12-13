@@ -1,0 +1,37 @@
+void printf(string s);
+class Target { void run() { printf("V"); } }
+class Base { void run() { printf("B"); } }
+class Child extends Base {
+    void parameter(Target Base) { Base.run(); }
+    void test() {
+        local Target Base = new Target();
+        Base.run();
+        parameter(Base);
+        ()->void use = ()->void { Base.run(); };
+        use();
+        delete use;
+    }
+}
+class WithField extends Base {
+    Target Base;
+    void test() { Base.run(); }
+}
+class GlobalBase { void run() { printf("G"); } }
+Target GlobalBase;
+class WithGlobal extends GlobalBase {
+    void test() { GlobalBase.run(); }
+}
+int main() {
+    local Child child = new Child();
+    local WithField field = new WithField();
+    local WithGlobal global = new WithGlobal();
+    local Target super = new Target();
+    GlobalBase = super;
+    field.Base = super;
+    child.test();
+    field.test();
+    global.test();
+    super.run();
+    return 0;
+}
+/* >>>VVVVVV<<< */

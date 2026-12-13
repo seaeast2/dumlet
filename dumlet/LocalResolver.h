@@ -35,13 +35,16 @@ namespace dumlet
 		bool Resolve();
 
 	private:
-		struct OperatorInstance
+		struct GenericInstance
 		{
 			GenericFunctionDecl* declaration;
 			std::vector<Type*> arguments;
 			FunctionDecl* function;
 		};
-		std::vector<OperatorInstance> operator_instances_;
+		std::vector<GenericInstance> instances_;
+		FunctionDecl* InstantiateMethod(GenericFunctionDecl* generic, std::vector<Type*>& types);
+		ClassDecl* BindAncestor(MemberRefNode* member);
+		std::any ResolveAncestor(FuncCallNode* call, MemberRefNode* member, ClassDecl* ancestor);
 
 		bool ValidateOperators();
 		std::any ResolveOperator(ExprNode* node, const std::string& name,
@@ -162,7 +165,7 @@ namespace dumlet
 
 		// 클로저에서 변수 포획
 		void CaptureVariable(VariableNode* node);
-		VarDecl* CaptureReceiver(Type* type);
+		VarDecl* CaptureReceiver(Type* type, ClassDecl* closure = nullptr);
 		// 클로저에서 멤버 함수 호출을 위해 클래스 캡쳐. cty : 캡쳐할 class 의 타입
 		void CaptureClassForFunc(ClassType* cty, VariableNode* func_name);
 

@@ -120,11 +120,11 @@ bool dumlet::LocalResolver::Resolve()
 		}
 	}
 	
-	// Operators instantiated from a class body can be discovered after
+	// Specializations requested from a class body can be discovered after
 	// the declaring class or the global functions have already been visited.
-	for (size_t i = 0; !has_error_ && i < operator_instances_.size(); ++i)
+	for (size_t i = 0; !has_error_ && i < instances_.size(); ++i)
 	{
-		auto* fd = operator_instances_[i].function;
+		auto* fd = instances_[i].function;
 		if (fd->GetScope())
 			continue;
 		auto* owner = fd->GetMotherClass();
@@ -327,6 +327,58 @@ std::any dumlet::LocalResolver::Visit(AssignNode* node)
 	return std::any();
 }
 
+ClassDecl* LocalResolver::BindAncestor(MemberRefNode* member)
+{
+	auto* qualifier = dynamic_cast<VariableNode*>(member->GetParentExpr());
+	if (!qualifier || qualifier->GetThis() || qualifier->GetVarDecl())
+		return nullptr;
+
+	// Do a non-capturing lookup first. A visible value always wins, even
+	// when the requested method is missing from its type.
+	const auto name = qualifier->GetName();
+	auto* context = sema_->context_;
+	if (ss_->Top()->FindVarDecl(name) || context->FindEnumDecl(name))
+		return nullptr;
+	auto* declaration = context->FindGenericClassDecl(name);
+	if (!declaration)
+		return nullptr;
+
+	// Each active closure introduces a synthetic function with its own this.
+	auto functions = cur_fd_stack_;
+	for (size_t i = 0; i < closure_cd_stack_.size() && !functions.empty(); ++i)
+		functions.pop();
+	auto* owner = functions.empty() ? nullptr : functions.top()->GetMotherClass();
+	if (!owner)
+		throw DumletSemaException(qualifier->GetToken(), "no instance receiver for " + name);
+	if (declaration->IsInterface())
+		throw DumletSemaException(qualifier->GetToken(), "cannot qualify with interface " + name);
+	auto* ancestor = owner->GetBaseClass();
+	while (ancestor && ancestor->sourceDeclaration != declaration)
+		ancestor = ancestor->GetBaseClass();
+	if (!ancestor)
+		throw DumletSemaException(qualifier->GetToken(),
+			name + " is not an ancestor of " + owner->GetName());
+
+	// Keep the qualifier's span but make it a real receiver for later visitors.
+	VarDecl* receiver = functions.top()->GetParams().front();
+	if (!closure_cd_stack_.empty())
+	{
+		auto closures = closure_cd_stack_;
+		while (!closures.empty())
+		{
+			CaptureReceiver(owner->GetType(), closures.top());
+			closures.pop();
+		}
+		receiver = closure_cd_stack_.top()->GetField("this_");
+	}
+	qualifier->SetName(receiver->GetName());
+	qualifier->SetThis(true);
+	qualifier->SetVarDecl(receiver);
+	receiver->Refered();
+	receiver->AddRefNode(qualifier);
+	return ancestor;
+}
+
 std::any dumlet::LocalResolver::Visit(FuncCallNode* node)
 {
 	/*
@@ -456,6 +508,8 @@ std::any dumlet::LocalResolver::Visit(FuncCallNode* node)
 		mrn->SetFuncCall(true); // 해당 MemberRefNode가 함수호출임을 표시
 
 		// 클래스 멤버 변수에 접근하기 위하여 부모 클래스 검색
+		if (auto* ancestor = BindAncestor(mrn))
+			return ResolveAncestor(node, mrn, ancestor);
 		if (mrn->GetParentExpr())
 			result = Visit(mrn->GetParentExpr());
 		if (IsOperatorName(mrn->GetName()))
@@ -1455,25 +1509,7 @@ FunctionDecl* dumlet::LocalResolver::DeduceGenericFuncImpl(std::vector<GenericFu
 		if (type_arguments.size() != gfd->GetGenericTypeParams().size())
 			continue;
 
-		// 6. type arguments 로 generic 함수를 instantiation 한다.
-		GenericsInstantiator gi(sema_->context_);
-		FunctionDecl* result_fd = gi.Instantiate(gfd, type_arguments);
-
-		// 7. ASTContext 와 scope 에 등록
-		if (gfd->GetMotherClass())
-		{ // 클래스 멤버 변수로 등록
-			gfd->GetMotherClass()->AddMethod(result_fd);
-			if (gfd->GetMotherClass()->GetScope())
-				gfd->GetMotherClass()->GetScope()->AddFuncDecl(result_fd);
-			result_fd->SetThisPtr(static_cast<ClassType*>(gfd->GetMotherClass()->GetType()));
-		}
-		else
-		{ // 전역 함수로 등록
-			sema_->context_->AddFuncDecl(result_fd);
-			sema_->top_level_scope_->AddFuncDecl(result_fd);
-		}
-
-		return result_fd;
+		return InstantiateMethod(gfd, type_arguments);
 	}
 	return nullptr;
 }
@@ -1927,6 +1963,8 @@ FunctionDecl* dumlet::LocalResolver::CreateClosureCtorImpl(ClassDecl* mother_cd,
 	{
 		VarDecl* cur_param = static_cast<VarDecl*>(param_vd->Clone()); // 복사
 		cur_param->SetMotherClass(nullptr);
+		// A captured local is owned by the enclosing scope, not this synthetic parameter.
+		cur_param->SetModifier(ModifierOpt{});
 
 		closure_ctor->AddParam(cur_param);
 		// 왼쪽값
@@ -2017,9 +2055,10 @@ void dumlet::LocalResolver::CaptureVariable(VariableNode* node)
 	}
 }
 
-VarDecl* dumlet::LocalResolver::CaptureReceiver(Type* type)
+VarDecl* dumlet::LocalResolver::CaptureReceiver(Type* type, ClassDecl* closure)
 {
-	auto* closure = closure_cd_stack_.top();
+	if (!closure)
+		closure = closure_cd_stack_.top();
 	if (auto* receiver = closure->GetField("this_"))
 		return receiver;
 

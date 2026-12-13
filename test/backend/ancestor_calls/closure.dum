@@ -1,0 +1,31 @@
+import refcnt;
+void printf(string format, int n);
+class Base {
+    int value;
+    int read() { return value; }
+}
+class Child extends Base {
+    int read() { return 100; }
+    ~Child() { printf("D%d", value); }
+    ()->int make() {
+        return ()->int { return Base.read() + Base.read(); };
+    }
+}
+()->int saved() {
+    Child child = new Child();
+    child.value = 12;
+    return child.make();
+}
+int main() {
+    {
+        ()->int reader = saved();
+        clearmem();
+        printf("V%d", reader());
+    }
+    clearmem();
+    printf("E%d", 0);
+    return 0;
+}
+/* @>> -r -I test\lib @<<
+>>@ -r <<@
+>>>V24D12E0<<< */

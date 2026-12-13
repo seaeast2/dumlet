@@ -1,0 +1,30 @@
+void printf(string s);
+class A {
+    void f(int x) { printf("A"); }
+    void mix(int i, float f) { printf("I"); }
+    void mix(float f, int i) { printf("F"); }
+}
+class B extends A {
+    void f(float x) { printf("B"); }
+}
+class C extends B {
+    void f(int x) { printf("C"); }
+    void mix(float f, int i) { printf("c"); }
+}
+class D extends C {
+    void test() {
+        B.f(10);
+        B.f(1.5f);
+        C.f(10);
+        C.f(1.5f);
+        C.mix(2, 3.0f);
+        C.mix(3.0f, 2);
+        A.mix(3.0f, 2);
+    }
+}
+int main() {
+    local D d = new D();
+    d.test();
+    return 0;
+}
+/* >>>ABCBIcF<<< */

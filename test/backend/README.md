@@ -2,6 +2,10 @@
 
 저장소 루트에서 실행한다. Python 3.12와 해당 구성의 `dl.exe`, `dumlet.exe`, `dvm.exe`, `ddb.exe`, `dvm_ffi.dll`을 사용한다. 경로를 포함한 옵션은 각 인자를 분리해 전달한다. 결과가 섞이지 않도록 실행할 때마다 새 출력 폴더를 고른다.
 
+## 조상 메서드 명시 호출
+
+[ancestor_calls.py](ancestor_calls.py)는 [호출 예제](ancestor_calls/)를 9개 모드에서 실행하고, 오류 사례는 잘못된 토큰의 행과 열, 진단 내용, 종료 코드와 VM 파일 미생성을 검사한다. `dispatch.dum`은 최적화 전 IR의 조상 직접 호출과 일반 가상 호출, 디버거의 부모 메서드 중단점과 호출 스택까지 확인한다. ARC 예제는 해당 빌드의 계측기로 다시 실행한다. 전체 검사인 `suite.py`에서도 이 검사를 수행한다.
+
 ## 기본 검사
 
 먼저 솔루션을 빌드한다. `semantics.py`, `ssa_matrix.py`, `expansion.py`는 [최신 계측기](arc/README.md)가 필요하다. 아래 두 빌드 명령은 해당 아키텍처의 Visual Studio 개발자 명령 프롬프트에서 실행한다. DVM이나 계측기 소스를 바꿀 때마다 계측기를 다시 빌드한다.
@@ -9,6 +13,7 @@
 ```powershell
 test\backend\unit.cmd x64Debug
 test\backend\arc\build_probe.cmd x64Debug
+python test/backend/ancestor_calls.py --bin x64Debug --out test/tmp/ancestor-calls
 python test/backend/machine_smoke.py --bin x64Debug --tests test/tmp/units/x64Debug/machine_tests.exe
 python test/backend/runner_test.py
 python test/backend/semantics.py --bin x64Debug --out test/tmp/evaluation

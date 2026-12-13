@@ -181,7 +181,37 @@ int main() {
 }
 ```
 
-**`super`를 통한 명시적 부모 접근은 아직 지원하지 않습니다.** [렉서](dumlet/frontend/Lexer.cpp)는 `super`를 예약어로 인식하지만 [식 파서](dumlet/frontend/ParseExpr.cpp)는 `super.value`, `super.read()`, 생성자 안의 `super()`를 구문 오류로 처리합니다. `this`는 현재 객체를 가리키므로 재정의한 메서드에서 부모 구현만 지정해 호출할 수는 없습니다.
+#### 조상 클래스의 메서드 호출
+
+인스턴스 메서드에서 `클래스명.함수명(인자)`로 실행할 조상 구현을 직접 지정할 수 있습니다. 다음 [예제](test/backend/ancestor_calls/dispatch.dum)는 `ABC`를 출력합니다. `B.hello();`를 빼면 `AC`가 출력됩니다.
+
+```dum
+void printf(string s);
+class A {
+    void hello() { printf("A"); }
+}
+class B extends A {
+    void hello() { printf("B"); }
+}
+class C extends B {
+    void hello() {
+        A.hello();
+        B.hello();
+        printf("C");
+    }
+}
+int main() {
+    C c = new C();
+    c.hello();
+    delete c;
+    return 0;
+}
+```
+
+- `B.hello()`는 `B`부터 부모 방향으로 구현을 찾습니다. `B`가 `A.hello`를 그대로 상속했다면 `A.hello`가 실행됩니다.
+- 객체는 그대로 유지됩니다. [부모 메서드 안의 `this.hello()`](test/backend/ancestor_calls/virtual.dum)는 실제 객체가 재정의한 메서드를 호출합니다.
+- 같은 이름의 변수나 필드가 보이면 그 값의 메서드를 호출합니다. 값에서 메서드를 찾지 못하면 오류가 납니다.
+- 클래스 지정은 조상 인스턴스 메서드에만 적용됩니다. 필드나 생성자를 이 방식으로 지정할 수 없습니다. `super`는 일반 식별자입니다.
 
 관련 예제는 [부모와 자식 생성자 호출 순서](test/class_06.dum), [멤버와 지역 변수 구분](test/class_07.dum), [메서드 재정의](test/class_08.dum)입니다.
 
@@ -328,7 +358,7 @@ ARC를 켜고 생성한 VM 파일은 `!arc_v2`로 시작합니다. 컴파일러�
 
 | 상태 | 기능 |
 | --- | --- |
-| 구현 | 클래스 단일 상속, 상속 멤버 접근, 메서드 재정의, 인터페이스, 제네릭 클래스·함수, 고차 함수와 클로저, 열거형 플래그, 연산자 재정의, `local`, ARC |
+| 구현 | 클래스 단일 상속, 상속 멤버 접근, [조상 메서드 명시 호출](#조상-클래스의-메서드-호출), 메서드 재정의, 인터페이스, 제네릭 클래스·함수, 고차 함수와 클로저, 열거형 플래그, 연산자 재정의, `local`, ARC |
 | 부분 지원 | `const` 매개변수는 읽을 수 있고 재대입은 거부됩니다. 지역 변수의 `const int n = 1;`은 초기화 단계에서 컴파일 오류가 납니다. |
 | 조합 제한 | [인터페이스 예제](#인터페이스와-제네릭)의 `class Box implements Reader<int>`는 동작합니다. `class Box<T> implements Reader<T>`로 바꾸고 `Box<int>`를 생성하면 컴파일러가 `T`를 찾지 못합니다. |
 | 구문만 인식 | `<T extends Base>`를 선언할 수 있지만 타입 경계를 검사하지 않습니다. 예를 들어 `class Box<T extends Base>`에 `Box<int>`를 사용해도 컴파일됩니다. |
@@ -336,7 +366,6 @@ ARC를 켜고 생성한 VM 파일은 `!arc_v2`로 시작합니다. 컴파일러�
 
 ### 미구현 기능 목록
 
-- `super.field`, `super.method()`, `super()`를 통한 [부모 클래스 명시적 접근](#클래스와-상속)
 - 클래스 멤버 접근 제한자 `public`, `private`, `protected`와 `static`
 - 내부 클래스, 가변 인자 선언(`...`), 코루틴
 
@@ -385,7 +414,7 @@ python test\frontend\execution_test.py x64Debug\dumlet.exe
 python test\frontend\driver_test.py x64Debug\dumlet.exe
 ```
 
-[문법 검사](test/grammar/README.md)는 [공식 문법](docs/dumlet-grammar.md)의 구문 규칙 121개와 어휘 규칙 148개를 대조합니다. 정상 입력의 토큰·AST, 잘못된 입력의 진단, 실행 가능한 예제의 VM 출력을 검사합니다. 문법 문서에 추가된 규칙에 대응하는 사례가 없으면 실패합니다.
+[문법 검사](test/grammar/README.md)는 [공식 문법](docs/dumlet-grammar.md)의 구문 규칙 121개와 어휘 규칙 147개를 대조합니다. 정상 입력의 토큰·AST, 잘못된 입력의 진단, 실행 가능한 예제의 VM 출력을 검사합니다. 문법 문서에 추가된 규칙에 대응하는 사례가 없으면 실패합니다.
 
 전체 회귀 검사는 `test` 바로 아래의 `.dum` 파일을 실행합니다. 실패한 테스트가 있으면 종료 코드 1을 반환합니다. 기본 산출물 폴더는 `test/tmp`이고 실패 목록은 루트의 `test_log.txt`에 기록합니다. `--output-dir`을 지정하면 해당 폴더에 두 결과를 모두 저장합니다.
 

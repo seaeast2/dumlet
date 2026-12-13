@@ -38,7 +38,7 @@ class LexerTest(unittest.TestCase):
             assert bool break byte case catch char class const continue default do
             double else enum extends float for if goto implements import instanceof
             int interface long local new object operator package private protected
-            public return short static string super switch this void volatile while
+            public return short static string switch this void volatile while
         """.split()
         expected = [(word.upper(), word) for word in keywords]
         expected += [
@@ -46,7 +46,7 @@ class LexerTest(unittest.TestCase):
             ("BooleanLiteral", "false"), ("NullLiteral", "null")
         ]
         expected += [("Identifier", word) for word in
-                     "$ _ $A1 _x2 a$ className deleteX operator2 abstract var Boolean true_".split()]
+                     "$ _ $A1 _x2 a$ className deleteX operator2 abstract var Boolean true_ super".split()]
         self.expect(" ".join(text for _, text in expected), expected)
 
     def test_longest_symbols(self):

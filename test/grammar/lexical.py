@@ -10,7 +10,7 @@ WORDS = """
     assert bool break byte case catch char class const continue default do double
     else enum extends float for if goto implements import instanceof int interface
     long local new object operator package private protected public return short
-    static string super switch this void volatile while
+    static string switch this void volatile while
 """.split()
 SYMBOLS = {
     "(": "LPAREN", ")": "RPAREN", "{": "LBRACE", "}": "RBRACE",
@@ -84,7 +84,7 @@ def run(compiler: Path, work: Path) -> tuple[int, set[str]]:
     check("keywords", words)
     check("boundaries", [("Identifier", variant) for _, word in words
                          for variant in (word.upper(), word + "_", word + "0", "$" + word)])
-    check("identifiers", [("Identifier", s) for s in "$ _ zZ $0 __ x$_9 A9a _A_0".split()],
+    check("identifiers", [("Identifier", s) for s in "$ _ zZ $0 __ x$_9 A9a _A_0 super".split()],
           "JavaLetter JavaLetterOrDigit")
     check("symbols", [(kind, text) for text, kind in SYMBOLS.items()])
     check("longest", [(SYMBOLS[s], s) for s in

@@ -1,0 +1,16 @@
+void printf(string s);
+class A {
+    void run() { this.hello(); }
+    void hello() { printf("A"); }
+}
+class C extends A {
+    void hello() { printf("C"); }
+    void test() { A.run(); }
+}
+int main() {
+    C c = new C();
+    c.test();
+    delete c;
+    return 0;
+}
+/* >>>C<<< */

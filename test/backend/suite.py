@@ -6,6 +6,7 @@ import sys
 import time
 from pathlib import Path
 
+import ancestor_calls
 import generate
 import expansion
 import integration
@@ -74,6 +75,7 @@ def optimization_tests(build, out, jobs):
 
 def matrix(build, out, baseline, modes, jobs, snapshots=None):
     start = time.monotonic()
+    ancestor_calls.check(build, out / "ancestor_calls", modes, jobs)
     arc(build, out / "arc", jobs)
     grammar = [sys.executable, TESTS / "grammar/run.py", build / "dumlet.exe"]
     proc = subprocess.run(grammar, cwd=ROOT, capture_output=True, timeout=900)

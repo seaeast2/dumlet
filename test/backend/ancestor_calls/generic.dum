@@ -1,0 +1,41 @@
+void printf(string format, int n);
+class Base<T> {
+    T saved;
+    T read() { return saved; }
+}
+class Number extends Base<int> {
+    int read() { return Base.read() + 1; }
+}
+class Real extends Base<float> {
+    float read() { return Base.read() + 2.0f; }
+}
+class Parent {
+    <T> T identity(T value) { return value; }
+    <T> T unwrap(Base<T> box) { return box.saved; }
+    int choose(float x) { return 1; }
+    <T> int choose(T x) { return 2; }
+}
+class Middle extends Parent {}
+class Child extends Middle {
+    void run() {
+        printf("%d", Middle.identity(7));
+        printf("%d", (int)Parent.identity(9.0f));
+        printf("%d", Parent.identity(8));
+        local Base<int> box = new Base<int>();
+        box.saved = 6;
+        printf("%d", Parent.unwrap(box));
+        printf("%d", Parent.choose(3));
+    }
+}
+int main() {
+    local Number i = new Number();
+    local Real f = new Real();
+    local Child c = new Child();
+    i.saved = 3;
+    f.saved = 4.0f;
+    printf("%d", i.read());
+    printf("%d", (int)f.read());
+    c.run();
+    return 0;
+}
+/* >>>4679861<<< */

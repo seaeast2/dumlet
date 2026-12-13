@@ -61,6 +61,103 @@ namespace
 		return 1;
 	}
 
+	// Overrides may rename type parameters, including inside e.g. Box<T>.
+	std::string ParameterKey(Type* type, const std::vector<GenericType*>& variables)
+	{
+		if (!type->IsGenericTy()) return type->GetName();
+		auto* pattern = static_cast<GenericType*>(type);
+		if (pattern->IsTerminal())
+		{
+			for (size_t i = 0; i < variables.size(); ++i)
+				if (variables[i]->GetName() == pattern->GetName())
+					return "#" + std::to_string(i);
+			return pattern->GetName();
+		}
+		std::string key = pattern->GetName() + "<";
+		for (Type* part : pattern->GetTypeVars())
+			key += ParameterKey(part, variables) + ",";
+		return key + ">";
+	}
+
+	// Resolve a formal type against an actual argument without instantiating
+	// a function. For Box<T>, use the type tree preserved by Generics.cpp.
+	Type* MatchParameter(ASTContext* context, Candidate& candidate, Type* param, Type* actual)
+	{
+		if (!param->IsGenericTy() || !actual)
+			return param;
+		auto* pattern = static_cast<GenericType*>(param);
+		auto& variables = candidate.generic->GetGenericTypeParams();
+		if (pattern->IsTerminal())
+		{
+			for (size_t i = 0; i < variables.size(); ++i)
+			{
+				if (variables[i]->GetName() != pattern->GetName()) continue;
+				auto& type = candidate.arguments[i];
+				if (type && type != actual) return nullptr;
+				type = actual;
+				return type;
+			}
+		}
+		const auto name = pattern->GetGenericName();
+		if (auto* concrete = context->FindClassType(name)) return concrete;
+		if (auto* concrete = context->FindEnumType(name)) return concrete;
+		auto* origin = dynamic_cast<GenericType*>(actual->GetGenericOriginTy());
+		if (!origin || origin->GetName() != pattern->GetName() ||
+			origin->GetTypeVars().size() != pattern->GetTypeVars().size())
+			return nullptr;
+		for (size_t i = 0; i < origin->GetTypeVars().size(); ++i)
+		{
+			auto* inner = origin->GetTypeVars()[i];
+			if (auto* nested = dynamic_cast<GenericType*>(inner))
+			{
+				inner = context->FindClassType(nested->GetGenericName());
+				if (!inner) inner = context->FindEnumType(nested->GetGenericName());
+			}
+			if (!inner || MatchParameter(context, candidate, pattern->GetTypeVars()[i], inner) != inner)
+				return nullptr;
+		}
+		return actual;
+	}
+
+	// Infer type arguments without instantiating losing candidates. A
+	// repeated type parameter must deduce to the same type at every use.
+	void ConsiderGeneric(ASTContext* context, GenericFunctionDecl* decl,
+		const std::vector<Type*>& types, const std::vector<ExprNode*>& operands,
+		std::vector<Candidate>& matches, bool includeReceiver)
+	{
+		auto& params = decl->GetParams();
+		auto& variables = decl->GetGenericTypeParams();
+		auto* owner = includeReceiver ? decl->GetMotherClass() : nullptr;
+		const size_t start = owner ? 1 : 0;
+		if (params.size() + start != types.size())
+			return;
+		Candidate candidate{ nullptr, {}, decl, std::vector<Type*>(variables.size()) };
+		if (owner)
+		{
+			int rank = ConversionRank(context, owner->GetType(), types[0], operands[0]);
+			if (rank < 0)
+				return;
+			candidate.ranks.push_back(rank);
+		}
+		for (size_t i = start; i < types.size(); ++i)
+		{
+			Type* param = params[i - start]->GetType();
+			if (param->IsGenericTy() && operands[i]->GetNodeKind() == EAstNodeKind::eNullLiteralNode)
+			{
+				// null may match a known reference type, but cannot infer a type variable.
+				param = context->FindClassType(static_cast<GenericType*>(param)->GetGenericName());
+			}
+			else
+				param = MatchParameter(context, candidate, param, types[i]);
+			int rank = ConversionRank(context, param, types[i], operands[i]);
+			if (rank < 0)
+				return;
+			candidate.ranks.push_back(rank);
+		}
+		if (std::find(candidate.arguments.begin(), candidate.arguments.end(), nullptr) == candidate.arguments.end())
+			matches.push_back(std::move(candidate));
+	}
+
 	std::any ResultClass(FunctionDecl* function)
 	{
 		auto* type = function->GetReturnTypeNode()->GetType();
@@ -175,6 +272,117 @@ std::any LocalResolver::Visit(SuffixOpNode* node)
 	return {};
 }
 
+FunctionDecl* LocalResolver::InstantiateMethod(GenericFunctionDecl* generic, std::vector<Type*>& types)
+{
+	for (auto& entry : instances_)
+		if (entry.declaration == generic && entry.arguments == types)
+			return entry.function;
+
+	GenericsInstantiator instantiate(sema_->context_);
+	auto* function = instantiate.Instantiate(generic, types);
+	if (!function)
+		throw DumletSemaException(generic->GetToken(), "could not instantiate " + generic->GetName());
+	if (auto* owner = generic->GetMotherClass())
+	{
+		owner->AddMethod(function);
+		function->SetThisPtr(static_cast<ClassType*>(owner->GetType()));
+		if (auto* scope = owner->GetScope())
+			scope->AddFuncDecl(function);
+	}
+	else
+	{
+		sema_->context_->AddFuncDecl(function);
+		sema_->top_level_scope_->AddFuncDecl(function);
+	}
+	instances_.push_back({ generic, types, function });
+	return function;
+}
+
+std::any LocalResolver::ResolveAncestor(FuncCallNode* call, MemberRefNode* member, ClassDecl* ancestor)
+{
+	auto* context = sema_->context_;
+	const auto name = member->GetName();
+	const auto qualified = ancestor->sourceDeclaration->GetName() + "." + name;
+	if (IsOperatorName(name))
+		throw DumletSemaException(member->GetToken(), "cannot qualify operator " + qualified);
+
+	auto& args = call->GetArgs()->GetExprs();
+	TypeEvaluator evaluator(context);
+	std::vector<Type*> types;
+	for (auto* arg : args)
+		types.push_back(evaluator.Evaluate(arg));
+
+	// Search from the named class upwards. Hide overridden signatures only,
+	// retaining distinct inherited overloads. Do not rank the implicit this.
+	std::vector<Candidate> matches;
+	std::set<std::string> seen;
+	std::string candidates;
+	auto record = [&](auto* method, const std::vector<GenericType*>& variables)
+	{
+		std::string key, display;
+		for (auto* param : method->GetParams())
+		{
+			if (param->GetName() == "this") continue;
+			auto* type = param->GetType();
+			const auto spelling = type->IsGenericTy() ?
+				static_cast<GenericType*>(type)->GetGenericName() : type->GetName();
+			if (!display.empty()) display += ", ";
+			display += spelling;
+			key += "," + ParameterKey(type, variables);
+		}
+		if (!seen.insert(key).second) return false;
+		candidates += candidates.empty() ? " candidates: " : ", ";
+		candidates += method->GetMotherClass()->GetName() + "." + name + "(" + display + ")";
+		return true;
+	};
+	for (auto* cd = ancestor; cd; cd = cd->GetBaseClass())
+	{
+		for (auto* method : cd->GetOwnMethods())
+		{
+			if (method->GetName() != name || method->IsCtor() || method->IsDtor() ||
+				!method->GetBody() || !record(method, {})) continue;
+			auto& params = method->GetParams();
+			if (params.size() != args.size() + 1) continue;
+			Candidate candidate{ method };
+			for (size_t i = 0; i < args.size(); ++i)
+			{
+				int rank = ConversionRank(context, params[i + 1]->GetType(), types[i], args[i]);
+				if (rank < 0) break;
+				candidate.ranks.push_back(rank);
+			}
+			if (candidate.ranks.size() == args.size())
+				matches.push_back(std::move(candidate));
+		}
+	}
+	if (matches.empty())
+	{
+		seen.clear();
+		for (auto* cd = ancestor; cd; cd = cd->GetBaseClass())
+			for (auto* method : cd->GetOwnGenericMethods())
+				if (method->GetName() == name && method->GetBody() &&
+					record(method, method->GetGenericTypeParams()))
+					ConsiderGeneric(context, method, types, args, matches, false);
+	}
+
+	Candidate* winner = nullptr;
+	for (auto& candidate : matches)
+	{
+		if (std::any_of(matches.begin(), matches.end(),
+			[&](const Candidate& other) { return Better(other, candidate); }))
+			continue;
+		if (winner)
+			throw DumletSemaException(member->GetToken(), "ambiguous ancestor call " + qualified + candidates);
+		winner = &candidate;
+	}
+	if (!winner)
+		throw DumletSemaException(member->GetToken(), "no matching ancestor method " + qualified + candidates);
+
+	auto* function = winner->generic ? InstantiateMethod(winner->generic, winner->arguments) : winner->function;
+	call->qualifiedAncestor = ancestor;
+	call->SetFuncDecl(function);
+	return ResultClass(function);
+}
+
 std::any LocalResolver::ResolveOperator(ExprNode* node, const std::string& name,
 	const std::vector<ExprNode*>& operands, FuncCallNode* direct)
 {
@@ -227,57 +435,10 @@ std::any LocalResolver::ResolveOperator(ExprNode* node, const std::string& name,
 		for (auto* fd : sema_->top_level_scope_->FindFuncDecls(name))
 			consider(fd);
 
-	// Infer type arguments without instantiating losing candidates. A
-	// repeated type parameter must deduce to the same type at every use.
 	auto considerGeneric = [&](GenericFunctionDecl* decl)
 	{
-		if (decl->GetName() != name || !hasClass)
-			return;
-		auto& params = decl->GetParams();
-		auto& variables = decl->GetGenericTypeParams();
-		auto* owner = decl->GetMotherClass();
-		const size_t start = owner ? 1 : 0;
-		if (params.size() + start != types.size())
-			return;
-		Candidate candidate{ nullptr, {}, decl, std::vector<Type*>(variables.size()) };
-		if (owner)
-		{
-			int rank = ConversionRank(context, owner->GetType(), types[0], operands[0]);
-			if (rank < 0)
-				return;
-			candidate.ranks.push_back(rank);
-		}
-		for (size_t i = start; i < types.size(); ++i)
-		{
-			Type* param = params[i - start]->GetType();
-			if (param->IsGenericTy())
-			{
-				auto* pattern = static_cast<GenericType*>(param);
-				auto it = std::find_if(variables.begin(), variables.end(),
-					[&](GenericType* var) { return var->GetName() == pattern->GetName(); });
-				if (it != variables.end() && pattern->IsTerminal())
-				{
-					auto& type = candidate.arguments[it - variables.begin()];
-					if ((type && type != types[i]) || operands[i]->GetNodeKind() == EAstNodeKind::eNullLiteralNode)
-						return;
-					type = types[i];
-					param = type;
-				}
-				else
-				{
-					const auto typeName = pattern->GetGenericName();
-					param = context->FindClassType(typeName);
-					if (!param)
-						param = context->FindEnumType(typeName);
-				}
-			}
-			int rank = ConversionRank(context, param, types[i], operands[i]);
-			if (rank < 0)
-				return;
-			candidate.ranks.push_back(rank);
-		}
-		if (std::find(candidate.arguments.begin(), candidate.arguments.end(), nullptr) == candidate.arguments.end())
-			matches.push_back(std::move(candidate));
+		if (decl->GetName() == name && hasClass)
+			ConsiderGeneric(context, decl, types, operands, matches, true);
 	};
 	for (auto* cd = receiver; cd; cd = cd->GetBaseClass())
 		for (auto* generic : cd->GetOwnGenericMethods())
@@ -304,33 +465,7 @@ std::any LocalResolver::ResolveOperator(ExprNode* node, const std::string& name,
 		throw DumletSemaException(node->GetToken(), "no matching operator: " + name);
 	}
 
-	auto* best = winner->function;
-	if (auto* generic = winner->generic)
-	{
-		for (auto& entry : operator_instances_)
-			if (entry.declaration == generic && entry.arguments == winner->arguments)
-				best = entry.function;
-		if (!best)
-		{
-			GenericsInstantiator instantiate(context);
-			best = instantiate.Instantiate(generic, winner->arguments);
-			if (!best)
-				throw DumletSemaException(node->GetToken(), "could not instantiate " + name);
-			if (auto* owner = generic->GetMotherClass())
-			{
-				owner->AddMethod(best);
-				best->SetThisPtr(static_cast<ClassType*>(owner->GetType()));
-				if (auto* scope = owner->GetScope())
-					scope->AddFuncDecl(best);
-			}
-			else
-			{
-				context->AddFuncDecl(best);
-				sema_->top_level_scope_->AddFuncDecl(best);
-			}
-			operator_instances_.push_back({ generic, winner->arguments, best });
-		}
-	}
+	auto* best = winner->generic ? InstantiateMethod(winner->generic, winner->arguments) : winner->function;
 
 	if (direct)
 		direct->SetFuncDecl(best);
