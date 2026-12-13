@@ -69,7 +69,9 @@ static void compile(dumlet::Sema& sema, const dumlet::CompileOptions& options, c
     passes.level = options.level;
     passes.roundtrip = options.roundtrip;
     passes.verifyEach = options.verify;
-    std::ostringstream allocations, machine, stats, timings;
+    passes.disabled = options.disabled;
+    passes.unrollFactor = options.unrollFactor;
+    std::ostringstream allocations, machine, stats, timings, memory;
     auto save = [&](const std::string& stage,const std::string& contents) {
         writeFile(fs::path(options.dump)/(stage+".txt"),contents);
     };
@@ -77,6 +79,7 @@ static void compile(dumlet::Sema& sema, const dumlet::CompileOptions& options, c
         fs::create_directories(options.dump);
         passes.stats = &stats;
         passes.timings = &timings;
+        passes.memoryDump = &memory;
         passes.snapshot = [&](const std::string& stage, const Module& m) {
             std::ostringstream text;
             dump(m,text);
@@ -92,6 +95,7 @@ static void compile(dumlet::Sema& sema, const dumlet::CompileOptions& options, c
         save("machine",machine.str());
         save("allocated",allocations.str());
         save("stats",stats.str());
+        if (!memory.str().empty()) save("memory-ssa",memory.str());
         save("timings",timings.str());
         save("final",program);
     }
@@ -110,7 +114,7 @@ int main(int argc, char** argv) try {
         if (arg == "--help") {
             std::cout << "dumlet [-I dir] [-r] [-d] [-init_once] [-v] [--backend=dvm] "
                          "[--opt=0|1|2] [--regalloc=stack|linear] [--verify-ir] "
-                         "[--dump-ir=dir] -o out.vm file.dum ...\n";
+                         "[--dump-ir=dir] [--disable-pass=name] [--unroll-factor=2|4] -o out.vm file.dum ...\n";
             return 0;
         }
         if (arg == "-o" || arg == "-r" || arg == "-v" || arg == "-init_once" ||

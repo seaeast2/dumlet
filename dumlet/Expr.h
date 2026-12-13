@@ -202,6 +202,7 @@ namespace dumlet
 
 	public:
 		FuncCallNode() = delete;
+		bool implicitArcCall = false;
 		FuncCallNode(ExprNode* func_expr, ExprListNode* args);
 		virtual ~FuncCallNode() = default;
 

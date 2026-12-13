@@ -12,7 +12,8 @@ set "tmp=test\tmp\units\%cfg%"
 if not exist "%tmp%" mkdir "%tmp%"
 set "flags=/nologo /std:c++17 /EHsc /W4 /permissive- %crt%"
 set "ir=%obj%\IR.obj %obj%\Verify.obj %obj%\SourceManager.obj"
-cl %flags% /Fo"%tmp%\ir_tests.obj" /Fe"%tmp%\ir_tests.exe" test\backend\ir_tests.cpp %ir% %obj%\SSA.obj %obj%\Pipeline.obj %obj%\Loops.obj %obj%\Scalar.obj || exit /b 1
+set opt=%obj%\Inline.obj %obj%\MemorySSA.obj %obj%\ArcOpt.obj %obj%\Escape.obj %obj%\StackObjects.obj %obj%\Unroll.obj
+cl %flags% /Fo"%tmp%\ir_tests.obj" /Fe"%tmp%\ir_tests.exe" test\backend\ir_tests.cpp %ir% %obj%\SSA.obj %obj%\Pipeline.obj %obj%\Loops.obj %obj%\Scalar.obj %opt% || exit /b 1
 "%tmp%\ir_tests.exe" || exit /b 1
 cl %flags% /Fo"%tmp%\machine_tests.obj" /Fe"%tmp%\machine_tests.exe" test\backend\machine_tests.cpp %ir% %obj%\Dvm.obj %obj%\Machine.obj || exit /b 1
 "%tmp%\machine_tests.exe" "%tmp%\\" || exit /b 1

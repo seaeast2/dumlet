@@ -1,4 +1,5 @@
 #include "IR.h"
+#include "FrameObjects.h"
 #include <set>
 #include <sstream>
 #include <stdexcept>
@@ -20,6 +21,47 @@ const char* name(T t) {
     static constexpr const char* names[] = {"Void","I32","F32","Ptr"};
     return names[static_cast<int>(t)];
 }
+const char* name(Ownership kind) {
+    static constexpr const char* names[] = {
+        "none","allocate","retain","release","pin","unpin","init-vtable","default-ctor",
+        "register-array","collect","delete","free","manual","observe"
+    };
+    return names[static_cast<int>(kind)];
+}
+
+// Analyses are short-lived. Include the actual operands, edges and layout in
+// their verification stamp, even when an edit did not change the IR size.
+std::uint64_t analysisFingerprint(const Function& f) {
+    std::uint64_t hash = 14695981039346656037ULL;
+    auto add = [&](auto n) { hash = (hash ^ static_cast<std::uint64_t>(n)) * 1099511628211ULL; };
+    auto id = [&](auto x) { add(x.index); add(x.owner); };
+    auto instruction = [&](const Instruction& i) {
+        add(i.op); add(i.type); id(i.result); id(i.slot); id(i.symbol);
+        add(i.bits); add(i.pred); add(i.width); add(i.alignment);
+        add(i.ownership); add(i.stackBytes); add(i.breakpoint); id(i.yes); id(i.no);
+        add(i.signature.result); add(i.signature.params.size());
+        for (auto t : i.signature.params) add(t);
+        add(i.args.size());
+        for (auto v : i.args) id(v);
+    };
+    id(f.symbol); id(f.entry); add(f.params.size()); add(f.values.size()); add(f.slots.size());
+    for (auto v : f.params) id(v);
+    for (auto t : f.values) add(t);
+    for (auto& s : f.slots) {
+        add(s.type); add(s.pinned); add(s.exposed); add(s.promoted);
+        add(s.size); add(s.alignment); add(s.ownership); add(s.frameObject);
+    }
+    for (auto& b : f.blocks) if (!b.removed) {
+        id(b.id); add(b.phis.size()); add(b.instructions.size());
+        for (auto& p : b.phis) {
+            id(p.result); id(p.slot); add(p.inputs.size());
+            for (auto [from,v] : p.inputs) { id(from); id(v); }
+        }
+        for (auto& i : b.instructions) instruction(i);
+        instruction(b.term);
+    }
+    return hash;
+}
 
 namespace {
 void location(std::ostream& out, SourceSpan span) {
@@ -40,6 +82,7 @@ void checkTypes(const Module& m, const Function& f, const Instruction& i) {
         check(i.slot && i.slot.owner == f.symbol.index,"invalid slot");
         auto& s = f.slots.at(i.slot.index);
         check(!s.promoted,"access to promoted slot");
+        check(!s.frameObject || i.op == Op::AddressOfSlot,"scalar access to frame object");
         return s.type;
     };
     auto result = [&](T t){ expect(i.type,t); };
@@ -49,6 +92,17 @@ void checkTypes(const Module& m, const Function& f, const Instruction& i) {
         check(i.width == 4 && (i.alignment == 1 || i.alignment == 2 || i.alignment == 4),"memory access");
     };
     check(bool(i.result) == (i.type != T::Void),"wrong result ID");
+    if (i.ownership != Ownership::None) {
+        check(i.ownership == Ownership::InitVtable ? i.op == Op::Store : i.op == Op::Call,
+              "invalid ownership operation");
+        if (i.ownership == Ownership::Allocate) result(T::Ptr);
+        if (i.ownership == Ownership::Retain || i.ownership == Ownership::Release ||
+            i.ownership == Ownership::Pin || i.ownership == Ownership::Unpin) {
+            count(1); expect(arg(0),T::Ptr); result(T::Void);
+        }
+    }
+    check(!i.stackBytes || (i.ownership == Ownership::Allocate && i.stackBytes > 0 &&
+          i.stackBytes % 4 == 0),"invalid allocation layout");
     if (i.result) expect(f.type(i.result),i.type);
     switch (i.op) {
     case Op::ConstI32: count(0); result(T::I32); break;
@@ -61,7 +115,9 @@ void checkTypes(const Module& m, const Function& f, const Instruction& i) {
         result(T::I32); binary(T::I32); break;
     case Op::Neg: numeric(); count(1); result(arg(0)); break;
     case Op::Not: count(1); result(T::I32); expect(arg(0),T::I32); break;
-    case Op::Compare: count(2); expect(arg(0),arg(1)); result(T::I32); break;
+    case Op::Compare:
+        check(i.pred >= Predicate::Eq && i.pred <= Predicate::Ge,"invalid comparison predicate");
+        count(2); expect(arg(0),arg(1)); result(T::I32); break;
     case Op::IntToFloat: count(1); expect(arg(0),T::I32); result(T::F32); break;
     case Op::FloatToInt: count(1); expect(arg(0),T::F32); result(T::I32); break;
     case Op::BitCast: count(1); nonVoid(); break;
@@ -101,8 +157,10 @@ void verifyFunction(const Module& m, const Function& f) {
     try {
         auto& sig = m.get(f.symbol).signature;
         check(sig.params.size() == f.params.size(),"parameter count");
-        for (auto& s : f.slots)
-            check(s.type != T::Void && s.size == 4 && s.alignment == 4,"invalid slot layout");
+        for (auto& s : f.slots) {
+            check(s.type != T::Void && s.alignment == 4,"invalid slot layout");
+            if (!s.frameObject) check(s.size == 4,"invalid slot size");
+        }
         struct Definition { BlockId block; int index = 0; };
         std::vector<Definition> defs(f.values.size());
         auto define = [&](ValueId v, BlockId at, int pos) {
@@ -148,6 +206,10 @@ void verifyFunction(const Module& m, const Function& f) {
             index = -1;
             for (auto& p : b.phis) {
                 span = p.span;
+                if (p.slot) {
+                    check(p.slot.owner == f.symbol.index,"foreign Phi slot");
+                    expect(f.slots.at(p.slot.index).type,f.type(p.result));
+                }
                 auto& preds = cfg.pred[block.index];
                 check(block != f.entry && !preds.empty() && preds.size() == p.inputs.size(),"Phi predecessor count");
                 for (auto from : preds) {
@@ -164,6 +226,7 @@ void verifyFunction(const Module& m, const Function& f) {
             for (auto& i : b.instructions) visit(i);
             visit(b.term);
         }
+        verifyFrameObjects(f);
     } catch (const std::exception& e) {
         std::ostringstream out;
         out << m.get(f.symbol).name << " B" << block.index << " #" << index;
@@ -220,9 +283,15 @@ void dump(const Module& m, std::ostream& out) {
         for (auto v : f.params) out << " v" << v.index << ':' << name(f.type(v));
         out << ") -> " << name(s.signature.result) << '\n';
         int n = 0;
-        for (auto& slot : f.slots)
+        for (auto& slot : f.slots) {
             out << "  s" << n++ << ':' << name(slot.type) << ' ' << slot.name
-                << (slot.promoted ? " promoted" : "") << '\n';
+                << (slot.promoted ? " promoted" : "");
+            if (slot.frameObject) out << " frameObject=" << slot.size;
+            if (slot.ownership == SlotOwnership::Owned) out << " owned";
+            if (slot.ownership == SlotOwnership::Borrowed) out << " borrowed";
+            if (slot.ownership == SlotOwnership::Manual) out << " manual";
+            out << '\n';
+        }
         auto copies = [&](const Copies& group) {
             if (group.empty()) return;
             out << "  ParallelCopy";
@@ -240,6 +309,8 @@ void dump(const Module& m, std::ostream& out) {
             for (auto a : i.args) out << " v" << a.index;
             if (i.yes) out << " B" << i.yes.index;
             if (i.no) out << " B" << i.no.index;
+            if (i.ownership != Ownership::None) out << " ownership=" << name(i.ownership);
+            if (i.stackBytes) out << " stackBytes=" << i.stackBytes;
             location(out,i.span);
             out << (i.breakpoint ? " breakpoint\n" : "\n");
         };

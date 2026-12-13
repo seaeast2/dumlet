@@ -343,10 +343,16 @@ static void passDiagnostics() {
     require(timings.str().find("1-ssa ")==0 && stages.front()=="1-ssa","pass sequence");
 }
 
+#include "memory_tests.h"
+#include "stack_tests.h"
+#include "expansion_tests.h"
+
 int main() try {
     verification(); graphs(); loops(); optimization();
     memoryBarriers(); overlappingWords(); distinctSlotAddresses();
     dominanceCse(); multiEntryLoop(); passDiagnostics();
+    memoryTests(); stackTests();
+    inlineTests(); unrollTests();
     std::cout<<"IR verification, CFG, SSA and pass checks passed\n";
     return 0;
 } catch (const std::exception& e) {

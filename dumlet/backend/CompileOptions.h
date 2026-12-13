@@ -11,6 +11,8 @@ struct CompileOptions {
     std::string dump;
     std::vector<std::string> forwarded;
     std::set<std::string> seen;
+    std::set<std::string> disabled;
+    int unrollFactor = 1;
 
     void unique(const std::string& key) {
         if (!seen.insert(key).second) throw std::invalid_argument("duplicate option " + key);
@@ -18,12 +20,20 @@ struct CompileOptions {
     void parse(const std::string& arg) {
         const auto pos = arg.find('=');
         const auto key = arg.substr(0,pos);
-        unique(key);
+        unique(key == "--disable-pass" ? arg : key);
         const auto value = pos == std::string::npos ? "" : arg.substr(pos+1);
         if (arg == "-d") debug = true;
         else if (arg == "--verify-ir") verify = true;
         else if (arg == "--ssa-roundtrip") roundtrip = true;
         else if (key == "--dump-ir" && !value.empty()) dump = value;
+        else if (key == "--disable-pass") {
+            static const std::set<std::string> names = {
+                "ssa-opt", "ptr-ssa", "inline", "memory-ssa", "load-cse", "arc-opt", "stack-objects", "unroll"
+            };
+            if (!names.count(value)) throw std::invalid_argument("unknown pass " + value);
+            disabled.insert(value);
+        } else if (key == "--unroll-factor" && (value == "2" || value == "4"))
+            unrollFactor = value[0]-'0';
         else if (key == "--backend") {
             if (value != "dvm")
                 throw std::invalid_argument("unsupported backend, use --backend=dvm");
@@ -35,6 +45,8 @@ struct CompileOptions {
         forwarded.push_back(arg);
     }
     void validate() const {
+        if (level != 2 && (!disabled.empty() || unrollFactor != 1))
+            throw std::invalid_argument("pass controls require --opt=2");
         if (debug && (level || linear || roundtrip))
             throw std::invalid_argument("-d requires --opt=0 --regalloc=stack");
         if (roundtrip && level) throw std::invalid_argument("--ssa-roundtrip requires --opt=0");

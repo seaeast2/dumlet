@@ -28,6 +28,13 @@ using SlotId = Id<struct SlotTag>;
 
 enum class ValueType { Void, I32, F32, Ptr };
 enum class Predicate { Eq, Ne, Lt, Le, Gt, Ge };
+// Only the lowerer can attest to compiler-generated ownership operations.
+// Calls with ordinary user names never acquire this authority by matching text.
+enum class Ownership {
+    None, Allocate, Retain, Release, Pin, Unpin, InitVtable, DefaultCtor,
+    RegisterArray, Collect, Delete, Free, Manual, Observe
+};
+enum class SlotOwnership { Unknown, Owned, Borrowed, Manual };
 enum class Op {
     Invalid, ConstI32, ConstF32, Null, SymbolAddr, Copy,
     Add, Sub, Mul, Div, Rem, Neg, And, Or, Xor, Not, Shl, Shr,
@@ -75,6 +82,8 @@ struct Instruction {
     SourceSpan span;
     bool breakpoint = false;
     int width = 4, alignment = 4;
+    Ownership ownership = Ownership::None;
+    int stackBytes = 0; // nonzero only for a source-proven plain ARC allocation
     Effects effects() const;
 };
 
@@ -92,6 +101,7 @@ struct BasicBlock {
     std::vector<Instruction> instructions;
     Instruction term;
     Copies entryCopies, exitCopies; // Machine boundary only, after SSA verification.
+    bool forbidUnroll = false; // source loop contains an early exit or continue
 };
 struct Slot {
     ValueType type;
@@ -99,6 +109,8 @@ struct Slot {
     bool pinned = false, exposed = false, promoted = false;
     int size = 4, alignment = 4;
     SourceSpan declaration;
+    SlotOwnership ownership = SlotOwnership::Unknown;
+    bool frameObject = false;
 };
 struct Function {
     SymbolId symbol;
@@ -107,6 +119,7 @@ struct Function {
     std::vector<BasicBlock> blocks;
     std::vector<Slot> slots;
     std::vector<ValueType> values;
+    int codeGrowth = 0; // shared by inlining and unrolling
     ValueType type(ValueId) const;
     ValueId value(ValueType);
     BlockId addBlock();
@@ -171,6 +184,8 @@ struct ControlFlow {
 void redirect(Instruction& term, BlockId from, BlockId to);
 const char* name(Op);
 const char* name(ValueType);
+const char* name(Ownership);
+std::uint64_t analysisFingerprint(const Function&);
 void verify(const Module&, const std::string& stage = "verify");
 void dump(const Module&, std::ostream&);
 

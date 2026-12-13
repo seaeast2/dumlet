@@ -132,6 +132,9 @@ static void dvm_run_loop(dvm_ctx* vm) {
 	// inst operand[0], operand[1]
 	for (; vm->prog->instr[*inst_idx] != -0x1; ++(*inst_idx))
 	{
+#ifdef DVM_TEST_STEP
+		const int pc = *inst_idx;
+#endif
 		opr = vm->prog->operands[*inst_idx];
 		switch (vm->prog->instr[*inst_idx]) {
 		case 0x0:/* nop */
@@ -1013,6 +1016,9 @@ static void dvm_run_loop(dvm_ctx* vm) {
 #endif
 			break;
 		};
+#ifdef DVM_TEST_STEP
+		DVM_TEST_STEP(vm->prog->instr[pc], pc, *inst_idx + 1);
+#endif
 
 #ifdef VM_DEBUG_PRINT
 		printf("eax : %d, ebx : %d, ecx : %d, edx : %d\n",

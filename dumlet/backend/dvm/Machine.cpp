@@ -1,4 +1,5 @@
 #include "Machine.h"
+#include "../ir/FrameObjects.h"
 #include <algorithm>
 #include <deque>
 #include <stdexcept>
@@ -59,8 +60,42 @@ bool DvmAbi::preserved(Reg r) {
     return r == Reg::Ebx || (r >= Reg::R12 && r <= Reg::R15);
 }
 
+int FrameLayout::objectBytes() const {
+    int total = 0;
+    for (int size : objectSizes) {
+        require(size > 0 && size <= maxObjectBytes && size % 4 == 0, "DVM invalid object size");
+        total += size;
+        require(total <= maxFunctionObjectBytes, "DVM frame object budget exceeded");
+    }
+    return total;
+}
+
+int FrameLayout::firstSpill() const {
+    require(locals >= 0 && locals <= INT_MAX / 4, "DVM invalid local count");
+    return locals + objectBytes() / 4;
+}
+
+Operand FrameLayout::objectBase(int index) const {
+    require(index >= 0 && index < int(objectSizes.size()), "DVM unknown frame object");
+    int end = firstSpill();
+    for (int i = index + 1; i < int(objectSizes.size()); ++i) end -= objectSizes[i] / 4;
+    return frameSlot(end - 1);
+}
+
+void FrameLayout::checkFrameAccess(Operand x, bool address) const {
+    if (!x.memory() || x.reg != Reg::Ebp || x.number >= 0) return;
+    require(x.number >= -bytes() + outgoingBytes && x.number % 4 == 0, "DVM frame slot out of bounds");
+    if (x.number >= -4 * firstSpill() && x.number < -4 * locals) {
+        if (address)
+            for (int i = 0; i < int(objectSizes.size()); ++i)
+                if (x == objectBase(i)) return;
+        throw std::runtime_error("DVM frame object overlap");
+    }
+}
+
 int FrameLayout::bytes() const {
-    int64_t size = 4LL * (int64_t(locals) + spillWords + int64_t(saved.size())) + outgoingBytes;
+    require(spillWords >= 0 && outgoingBytes >= 0 && outgoingBytes % 4 == 0, "DVM invalid frame area");
+    int64_t size = 4LL * (int64_t(firstSpill()) + spillWords + int64_t(saved.size())) + outgoingBytes;
     require(size >= 0 && size <= INT_MAX - 15, "DVM frame size overflow");
     // The initial ESP is MAX_MEMORY_SIZE / 4 - 1 (dvm_reset_stack).
     require(size <= 512 * 1024 / 4 - 16, "DVM function frame exceeds VM stack");
@@ -68,7 +103,9 @@ int FrameLayout::bytes() const {
 }
 
 Operand FrameLayout::savedSlot(int index) const {
-    return frameSlot(locals + spillWords + index);
+    require(index >= 0 && index < int(saved.size()), "DVM unknown saved register");
+    bytes();
+    return frameSlot(firstSpill() + spillWords + index);
 }
 
 std::vector<Move> resolveParallelCopies(std::vector<Move> moves) {
@@ -184,12 +221,19 @@ std::vector<int> callArgs(const MachineInstr& ins) {
 } // namespace
 
 MachineFunction selectInstructions(const Function& function) {
+    verifyFrameObjects(function);
     MachineFunction mf;
     mf.types = function.values;
     mf.blocks.resize(function.blocks.size());
-    std::vector<Operand> slots;
-    for (const auto& slot : function.slots)
-        slots.push_back(slot.promoted ? Operand{} : frameSlot(mf.frame.locals++));
+    std::vector<Operand> slots(function.slots.size());
+    for (size_t i = 0; i < function.slots.size(); ++i) {
+        const auto& slot = function.slots[i];
+        if (slot.frameObject) mf.frame.objectSizes.push_back(slot.size);
+        else if (!slot.promoted) slots[i] = frameSlot(mf.frame.locals++);
+    }
+    int object = 0;
+    for (size_t i = 0; i < function.slots.size(); ++i)
+        if (function.slots[i].frameObject) slots[i] = mf.frame.objectBase(object++);
 
     ControlFlow cfg(function);
     for (BlockId id : cfg.rpo) {
@@ -350,7 +394,7 @@ void allocate(MachineFunction& mf, bool linear, bool reuseSlots, int registerLim
                 if (slotEnds[i] < range.begin) { slot = i; break; }
         if (slot == int(slotEnds.size())) slotEnds.push_back(0);
         slotEnds[slot] = range.end;
-        range.home = frameSlot(mf.frame.locals + slot);
+        range.home = frameSlot(mf.frame.firstSpill() + slot);
         ++mf.spills;
     }
     mf.frame.saved.assign(saved.begin(), saved.end());
@@ -361,6 +405,7 @@ void allocate(MachineFunction& mf, bool linear, bool reuseSlots, int registerLim
 void verifyAllocation(const MachineFunction& mf) {
     const auto& frame = mf.frame;
     require(frame.bytes() % 16 == 0, "DVM unaligned frame");
+    const int firstSpill = frame.firstSpill();
     auto check = [&](const Live& live, bool acrossCall) {
         std::set<Reg> registers;
         std::set<int> offsets;
@@ -368,7 +413,7 @@ void verifyAllocation(const MachineFunction& mf) {
             auto loc = mf.intervals.at(value).home;
             if (loc.memory()) {
                 require(loc.reg == Reg::Ebp && loc.number % 4 == 0 &&
-                        loc.number < -4 * frame.locals && loc.number >= -4 * (frame.locals + frame.spillWords),
+                        loc.number < -4 * firstSpill && loc.number >= -4 * (firstSpill + frame.spillWords),
                         "DVM spill outside frame");
                 require(offsets.insert(loc.number).second, "DVM overlapping spills");
             } else {
@@ -388,6 +433,7 @@ void verifyAllocation(const MachineFunction& mf) {
         const auto& block = mf.blocks.at(id);
         Live live = block.liveOut;
         for (auto it = block.instructions.rbegin(); it != block.instructions.rend(); ++it) {
+            frame.checkFrameAccess(it->operand, it->code == Code::Lea);
             // Even a dead result writes its assigned location.
             live.insert(it->defs.begin(), it->defs.end());
             check(live, false);

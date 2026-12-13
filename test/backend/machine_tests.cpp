@@ -111,6 +111,85 @@ void testAllocation() {
     expect(mf.frame.spillWords < int(f.values.size()), "disjoint spill slots not reused");
 }
 
+void objectFrames(const std::string& prefix) {
+    FrameLayout layout{3, 2, 8, {Reg::Ebx, Reg::R12}, {8, 64}};
+    expect(layout.objectBase(0) == mem(Reg::Ebp, -20) &&
+           layout.objectBase(1) == mem(Reg::Ebp, -84) &&
+           layout.savedSlot(0) == mem(Reg::Ebp, -96) && layout.bytes() == 112, "frame partition");
+    rejects([&] { layout.checkFrameAccess(mem(Reg::Ebp, -16), true); }, "interior object address");
+    rejects([&] { layout.checkFrameAccess(layout.objectBase(0), false); }, "spill in object area");
+    rejects([&] { layout.checkFrameAccess(mem(Reg::Ebp, -108), false); }, "outgoing area overlap");
+    for (auto sizes : {std::vector<int>{0}, {6}, {68}, {64,64,64,64,4}}) {
+        layout.objectSizes = sizes;
+        rejects([&] { layout.bytes(); }, "invalid object budget");
+    }
+    layout = FrameLayout{32700, 0, 0, {}, {64,64,64,64}};
+    expect(layout.bytes() == 131056, "maximum frame");
+    ++layout.locals;
+    rejects([&] { layout.bytes(); }, "object spills past frame boundary");
+
+    Module m;
+    auto format = m.declareData("format");
+    m.data.push_back({format, {std::string("%d")}});
+    auto print = m.declareFunction("printf.vsi", {T::Void,{T::Ptr,T::I32}});
+    auto sum = m.declareFunction("sum", {T::I32,std::vector<T>(8,T::I32)});
+    auto& nested = m.define(sum);
+    IRBuilder n(m,nested);
+    auto value = nested.params.front();
+    for (size_t k = 1; k < nested.params.size(); ++k)
+        value = n.emit(Op::Add,T::I32,{value,nested.params[k]});
+    n.ret(value);
+
+    auto& f = m.define(m.declareFunction("main.i", {T::I32,{}}));
+    IRBuilder b(m,f);
+    auto area = [&](int size) {
+        auto slot = b.slot(T::Ptr,"area",true);
+        f.slots.back().size = size;
+        f.slots.back().exposed = f.slots.back().frameObject = true;
+        auto base = b.emit(Op::AddressOfSlot,T::Ptr);
+        b.last().slot = slot;
+        return base;
+    };
+    auto a = area(8);
+    auto local = b.slot(T::I32);
+    auto z = area(64);
+    auto second = b.emit(Op::PtrAdd,T::Ptr,{a,b.integer(4)});
+    auto last = b.emit(Op::PtrAdd,T::Ptr,{z,b.integer(60)});
+    b.store(local,b.integer(9));
+    b.emit(Op::Store,T::Void,{a,b.integer(17)});
+    b.emit(Op::Store,T::Void,{last,b.integer(41)});
+    std::vector<ValueId> args;
+    for (int k = 1; k <= 8; ++k) args.push_back(b.integer(k));
+    auto result = b.call(sum,args);
+    b.emit(Op::Store,T::Void,{second,result});
+    auto total = b.load(local);
+    for (auto field : {a,second,last})
+        total = b.emit(Op::Add,T::I32,{total,b.emit(Op::Load,T::I32,{field})});
+    b.call(print,{b.address(format),total});
+    b.ret(b.integer(0));
+    verify(m);
+    for (bool linear : {false,true}) {
+        auto mf = selectInstructions(f);
+        allocate(mf,linear,true);
+        expect(mf.frame.objectBytes() == 72 && mf.frame.locals == 1 &&
+               mf.frame.outgoingBytes == 8, "machine lost object layout");
+        if (!linear) {
+            mf.intervals[a.index].home = mf.frame.objectBase(0);
+            rejects([&] { verifyAllocation(mf); }, "object spill accepted");
+        }
+        std::ostringstream stats;
+        auto vm = emitDvm(m,false,linear,2,&stats);
+        expect(stats.str().find("objectBytes=72") != std::string::npos, "missing object stats");
+        if (!prefix.empty()) {
+            std::ofstream out(prefix + (linear ? "object-linear.vm" : "object-stack.vm"));
+            out << vm;
+            expect(bool(out), "could not write object fixture");
+        }
+    }
+    f.slots.front().size = 4;
+    rejects([&] { selectInstructions(f); }, "out-of-bounds field accepted");
+}
+
 void testFlow() {
     Module m;
     auto& f = m.define(m.declareFunction("flow.iii", {T::I32,{T::I32,T::I32}}));
@@ -222,6 +301,7 @@ int main(int argc, char** argv) {
         testCopies();
         testAbi();
         testAllocation();
+        objectFrames(argc > 1 ? argv[1] : "");
         testFlow();
         testOutput(argc > 1 ? argv[1] : "");
         std::cout << "machine tests passed\n";

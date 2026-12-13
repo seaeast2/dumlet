@@ -94,9 +94,7 @@ bool place(Function& f, const ControlFlow& cfg, SlotId slot) {
     }
     return true;
 }
-} // namespace
-
-int promote(Function& f) {
+int promoteSlots(Function& f, PassStats* pointers) {
     prune(f);
     if (!ControlFlow(f).pred[f.entry.index].empty()) {
         const auto old = f.entry;
@@ -109,11 +107,22 @@ int promote(Function& f) {
     int promoted = 0;
     for (int i=0; i<int(f.slots.size()); ++i) {
         auto& s = f.slots[i];
-        if (s.type == ValueType::Ptr || s.pinned || s.exposed || s.promoted) continue;
+        if ((s.type == ValueType::Ptr) != bool(pointers) || s.promoted) continue;
+        if (pointers) {
+            ++pointers->candidates;
+            if (s.ownership != SlotOwnership::Borrowed || s.frameObject) {
+                pointers->reject("ownership");
+                continue;
+            }
+        }
+        if (s.pinned || s.exposed || s.frameObject) {
+            if (pointers) pointers->reject("pinned-or-exposed");
+            continue;
+        }
         if (place(f,cfg,{i,f.symbol.index})) {
             s.promoted = true;
             ++promoted;
-        }
+        } else if (pointers) pointers->reject("address-or-initialization");
     }
     if (!promoted) return 0;
     Replacements aliases(f.values.size());
@@ -138,7 +147,10 @@ int promote(Function& f) {
         }
         auto& b = f.get(visit.block);
         work.push_back({b.id,history.size(),true});
-        for (auto& p : b.phis) assign(p.slot,p.result);
+        auto selected = [&](const Phi& p) {
+            return p.slot && (f.type(p.result) == ValueType::Ptr) == bool(pointers);
+        };
+        for (auto& p : b.phis) if (selected(p)) assign(p.slot,p.result);
         auto& code = b.instructions;
         code.erase(std::remove_if(code.begin(),code.end(),[&](const Instruction& i) {
             if (!i.slot || !f.slots[i.slot.index].promoted) return false;
@@ -149,11 +161,26 @@ int promote(Function& f) {
             return true;
         }),code.end());
         for (auto next : cfg.succ[b.id.index])
-            for (auto& p : f.get(next).phis) p.inputs.emplace(b.id,current[p.slot.index]);
+            for (auto& p : f.get(next).phis) if (selected(p))
+                p.inputs.emplace(b.id,current[p.slot.index]);
         for (auto c : cfg.children[b.id.index]) work.push_back({c,0,false});
     }
     rewrite(f,aliases);
     return promoted;
+}
+} // namespace
+
+int promote(Function& f) {
+    return promoteSlots(f, nullptr);
+}
+
+int promotePointers(Function& f, PassStats& stats) {
+    if (std::none_of(f.slots.begin(), f.slots.end(), [](const Slot& s) {
+        return s.type == ValueType::Ptr && !s.promoted;
+    })) return 0;
+    int changes = promoteSlots(f, &stats);
+    stats.applied += changes;
+    return changes;
 }
 
 int eliminatePhi(Function& f) {

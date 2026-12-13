@@ -193,6 +193,7 @@ void dumlet::GenericsInstantiator::SetupCtorDtor(ClassDecl* in_cd)
 		ctor_fd->SetToken(in_cd->GetToken());
 		ctor_fd->set_source_file(in_cd->source_file());
 		ctor_fd->SetCtor(true);
+		ctor_fd->implicitSpecialMember = true;
 		ctor_fd->SetBody(new BlockNode());
 		in_cd->AddMethod(ctor_fd);
 	}
@@ -204,6 +205,7 @@ void dumlet::GenericsInstantiator::SetupCtorDtor(ClassDecl* in_cd)
 		dtor_fd->SetToken(in_cd->GetToken());
 		dtor_fd->set_source_file(in_cd->source_file());
 		dtor_fd->SetDtor(true);
+		dtor_fd->implicitSpecialMember = true;
 		dtor_fd->SetBody(new BlockNode());
 		in_cd->AddFrontMethod(dtor_fd);
 	}

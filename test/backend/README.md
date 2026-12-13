@@ -4,11 +4,16 @@
 
 ## 기본 검사
 
+먼저 솔루션을 빌드한다. `semantics.py`, `ssa_matrix.py`, `expansion.py`는 [최신 계측기](arc/README.md)가 필요하다. 아래 두 빌드 명령은 해당 아키텍처의 Visual Studio 개발자 명령 프롬프트에서 실행한다. DVM이나 계측기 소스를 바꿀 때마다 계측기를 다시 빌드한다.
+
 ```powershell
 test\backend\unit.cmd x64Debug
+test\backend\arc\build_probe.cmd x64Debug
 python test/backend/machine_smoke.py --bin x64Debug --tests test/tmp/units/x64Debug/machine_tests.exe
 python test/backend/runner_test.py
 python test/backend/semantics.py --bin x64Debug --out test/tmp/evaluation
+python test/backend/ssa_matrix.py --bin x64Debug --out test/tmp/ssa-matrix
+python test/backend/expansion.py --bin x64Debug --out test/tmp/expansion
 python test/backend/shapes.py --bin x64Debug --out test/tmp/shapes
 python test/backend/options_test.py x64Debug
 python test/backend/integration.py --bin x64Debug --out test/tmp/abi
@@ -17,7 +22,9 @@ python test/backend/compare.py --bin x64Debug --out test/tmp/reference --jobs 4
 python test/backend/compare.py --bin x64Debug --out test/tmp/candidate --opt 1 --regalloc linear --baseline test/tmp/reference/x64Debug/dvm/0-stack --jobs 4
 ```
 
-`unit.cmd <구성>`은 솔루션을 빌드한 뒤 대상 아키텍처에 맞는 Visual Studio 개발자 명령 프롬프트에서 실행한다. 기계 명령 검사에서 만든 VM을 실행할 때도 같은 구성의 `machine_tests.exe`와 `dvm.exe`를 짝지어 사용한다. 네 구성을 빌드한 별도 체크아웃의 도구 목록과 DLL 의존성은 `dumpbin.exe`를 사용할 수 있는 환경에서 확인한다. 아래 `test/tmp/clean`을 그 체크아웃의 루트 경로로 바꾼다.
+[ssa_matrix.py](ssa_matrix.py)는 `stack`과 `linear`에서 기준 O2, 필요한 분석과 대상 패스만 켠 경우, 전체 적용, 대상 패스를 끈 경우를 비교한다. 수명 이벤트, 프레임 배치, 실행 계수와 분석 전용 빌드의 바이트코드를 검사한다. `matrix.json`에 판정을, 각 사례 폴더에 소스와 IR, VM, `metrics.json`과 `probe.stderr`를 보존한다. [expansion.py](expansion.py)는 호출 인자의 평가 횟수, 재귀, 정수 경계, 증가·감소 루프와 부분 전개를 검사한다. 두 검사와 [소유권 검사](ownership_cases.py)를 포함한 `semantics.py`는 `suite.py`에서도 실행한다.
+
+기계 명령 검사에서 만든 VM을 실행할 때도 같은 구성의 `machine_tests.exe`와 `dvm.exe`를 짝지어 사용한다. 네 구성을 빌드한 별도 체크아웃의 도구 목록과 DLL 의존성은 `dumpbin.exe`를 사용할 수 있는 환경에서 확인한다. 아래 `test/tmp/clean`을 그 체크아웃의 루트 경로로 바꾼다.
 
 ```powershell
 python test/backend/cutover.py --root test/tmp/clean --report test/tmp/tools.json
@@ -62,4 +69,17 @@ python test/backend/suite.py --bin x64Debug x64Release Win32Debug Win32Release -
 python test/backend/bench.py --bin x64Release --out test/tmp/performance --samples 30 --warmup 3
 ```
 
-`--legacy`에 보관한 Release 도구 폴더를 별도로 지정하면 비교군에 넣는다. 대상마다 먼저 체크섬을 검사하고 별도 컴파일로 명령 수·프레임·스필·재적재와 패스별 시간을 수집한다. 측정 시에는 검증·덤프 옵션을 빼고 순서를 회전하면서 `dl` 실행과 생성된 파일의 `dvm` 실행을 따로 잰다. `samples.json`과 `performance.json`에 원시 시간, 중앙값, p95, MAD, 첫 모드 대비 증감률을 남긴다. `performance.md`에서 요약을 볼 수 있다. 동적 명령 수는 계측하지 않으므로 `null`이다.
+`--legacy`에 보관한 Release 도구 폴더를 별도로 지정하면 비교군에 넣는다. 측정 순서를 회전하면서 `dl` 실행과 생성된 파일의 `dvm` 실행을 따로 재고 첫 모드를 기준으로 비교한다. `--probe test/tmp/arc-probe/x64Release/probe.exe`를 지정하면 동적 계수도 기록한다.
+
+### O2의 최적화 효과 비교
+
+x64 Release 계측기를 빌드한 뒤 다음 명령을 실행한다. `--baseline`에 `--bin`과 같은 폴더를 지정하면 기준 컴파일에만 `--disable-pass=ssa-opt`를 추가한다. 이전 컴파일러를 보관한 폴더를 지정하면 그 빌드의 O2를 기준으로 삼는다.
+
+```powershell
+python test/backend/bench.py --bin x64Release --baseline x64Release --modes 2-stack 2-linear --cases direct fields self_assign local_object fixed_loop --warmup 3 --samples 30 --out test/tmp/perf-paired
+python test/backend/bench.py --bin x64Release --baseline x64Release --cases partial_loop --unroll-factor=2 --out test/tmp/perf-partial2
+```
+
+같은 아키텍처·할당기에서 기준과 변경 빌드를 교대로 실행한다. 두 빌드 모두 `dumlet.exe`와 `dvm.exe`의 프로세스 실행 시간을 따로 잰다. 검증과 덤프, 계측은 시간 측정 전에 별도로 수행한다. `--check-only`는 출력, IR, 기계 명령, 프레임, 스필·재적재와 실행 계수만 검사한다. 9회 누적 루프 `partial_loop`는 명시적으로 선택하고, 4배 부분 전개를 측정할 때는 `--unroll-factor=4`와 새 출력 경로를 지정한다.
+
+입력과 할당기별로 최소 3회 예열하고 30회 측정한다. VM 실행 시간 중앙값이 5% 이상, 컴파일 시간 중앙값이나 VM 파일 크기가 10% 이상 증가하면 두 번 더 독립적으로 측정한다. 같은 지표가 세 번 중 두 번 이상 기준을 넘으면 실패한다. `samples.json`과 `performance.json`에 실행 명령, 도구 해시, 원시 시간, 중앙값·p95·MAD와 재측정 결과를 남긴다. `performance.md`에 정적 명령과 실제 실행 계수를 구분해 표시한다.

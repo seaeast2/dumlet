@@ -143,7 +143,7 @@ struct Body {
     std::map<ValueId, ArrayType*> allocations;
     std::map<ValueId, ValueId> rows;
     std::set<ValueId> nulls;
-    std::vector<BlockId> breaks, continues;
+    std::vector<BlockId> breaks, continues, loopHeaders;
 
     Body(Program& program, FunctionDecl* fd);
     void local(VarDecl* var, ValueId initial = {});
@@ -177,6 +177,11 @@ struct Body {
     void condition(ExprNode* node, BlockId yes, BlockId no);
     ValueId choice(ExprNode* test, ExprNode* yes = nullptr, ExprNode* no = nullptr);
     ValueId call(FuncCallNode* node);
+    ValueId ownedCall(SymbolId symbol, std::vector<ValueId> args, Ownership kind) {
+        auto result = b.call(symbol, std::move(args));
+        b.last().ownership = kind;
+        return result;
+    }
     std::vector<ValueId> arguments(ExprListNode* list, ValueId self, FunctionDecl* target);
     ValueId create(NewOpNode* node);
     void initialize(ArrayType* type, ExprListNode* items, ValueId base,
@@ -359,6 +364,9 @@ void Body::local(VarDecl* var, ValueId initial) {
     Location location(b, var);
     const T type = typeOf(var->GetType(), b.span);
     const auto slot = b.slot(type, var->GetName(), program.debug);
+    if (type == T::Ptr && program.context.arc_enabled() && var->GetType()->IsObjectTy())
+        function.slots[slot.index].ownership = var->GetName() == "this" ?
+            SlotOwnership::Borrowed : SlotOwnership::Owned;
     slots[var] = slot;
     if (debug) {
         auto& list = initial ? debug->params : debug->locals;
@@ -421,8 +429,10 @@ void Body::locals(StmtNode* node) {
     } else if (auto* expr = dynamic_cast<ExprStmtNode*>(node)) {
         auto* call = dynamic_cast<FuncCallNode*>(expr->GetExpr());
         auto slot = manualSlot(call);
+        if (slot && !call->implicitArcCall) function.slots[slot.index].ownership = SlotOwnership::Manual;
         if (slot && call->GetFuncDecl()->GetName() != "incref" && !manualOwners.count(slot)) {
             auto owner = b.slot(T::Ptr);
+            function.slots[owner.index].ownership = SlotOwnership::Manual;
             b.store(owner, b.load(slot));
             manualOwners[slot] = owner;
         }
@@ -458,6 +468,7 @@ void Body::statement(StmtNode* node) {
     if (auto* expr = dynamic_cast<ExprStmtNode*>(node)) {
         if (expr->GetExpr()) expression(expr->GetExpr());
     } else if (auto* ret = dynamic_cast<ReturnNode*>(node)) {
+        for (auto header : loopHeaders) function.get(header).forbidUnroll = true;
         auto result = ret->GetExpr() ? materialize(expression(ret->GetExpr())) : ValueId{};
         auto expected = typeOf(source->GetReturnType(), b.span);
         if ((expected != T::Void) != bool(result)) {
@@ -474,10 +485,12 @@ void Body::statement(StmtNode* node) {
         if (protect) unpin(result);
         b.ret(result);
     } else if (auto* jump = dynamic_cast<BreakNode*>(node)) {
+        for (auto header : loopHeaders) function.get(header).forbidUnroll = true;
         if (breaks.empty()) error(b.span, "A break requires an enclosing loop or switch.");
         finalize(jump->GetFinalizeActions());
         b.jump(breaks.back());
     } else if (auto* next = dynamic_cast<ContinueNode*>(node)) {
+        for (auto header : loopHeaders) function.get(header).forbidUnroll = true;
         if (continues.empty()) error(b.span, "A continue requires an enclosing loop.");
         finalize(next->GetFinalizeActions());
         b.jump(continues.back());
@@ -529,6 +542,9 @@ void Body::statement(StmtNode* node) {
 
 void Body::loop(ExprNode* cond, StmtNode* body, StmtNode* update, bool post) {
     auto check = b.block(), run = b.block(), done = b.block();
+    for (auto header : loopHeaders) function.get(header).forbidUnroll = true;
+    function.get(check).forbidUnroll = post || !loopHeaders.empty();
+    loopHeaders.push_back(check);
     auto step = update ? b.block() : check;
     b.jump(post ? run : check);
     b.at(check);
@@ -545,6 +561,7 @@ void Body::loop(ExprNode* cond, StmtNode* body, StmtNode* update, bool post) {
         jumpIfOpen(check);
     }
     continues.pop_back();
+    loopHeaders.pop_back();
     breaks.pop_back();
     b.at(done);
 }
@@ -589,11 +606,11 @@ void Body::reserveStrides(SlotId slot, size_t count) {
 }
 
 void Body::pin(ValueId object) {
-    if (object && program.context.arc_enabled()) b.call(program.pin, {object});
+    if (object && program.context.arc_enabled()) ownedCall(program.pin, {object}, Ownership::Pin);
 }
 
 void Body::unpin(ValueId object) {
-    if (object && program.context.arc_enabled()) b.call(program.unpin, {object});
+    if (object && program.context.arc_enabled()) ownedCall(program.unpin, {object}, Ownership::Unpin);
 }
 
 ValueId Body::read(const Place& place) {
@@ -751,7 +768,7 @@ Operand Body::expression(ExprNode* expr) {
         bool arc = program.context.arc_enabled() && assign->DoArc();
         pin(target.owner);
         auto rhs = convert(value(assign->GetRHS()), target.type);
-        if (arc) b.call(program.incref, {rhs});
+        if (arc) ownedCall(program.incref, {rhs}, Ownership::Retain);
         // The RHS may have replaced the contents of this exact slot.
         ValueId old;
         if (arc) {
@@ -759,7 +776,7 @@ Operand Body::expression(ExprNode* expr) {
             old = slot && manualOwners.count(*slot) ? b.load(manualOwners.at(*slot)) : read(target);
         }
         write(target, rhs);
-        if (arc) b.call(program.decref, {old});
+        if (arc) ownedCall(program.decref, {old}, Ownership::Release);
         unpin(target.owner);
         return rhs;
     }
@@ -913,6 +930,7 @@ ValueId Body::choice(ExprNode* test, ExprNode* yes, ExprNode* no) {
     T type = function.type(a);
     if (function.type(z) == T::F32 || function.type(z) == T::Ptr) type = function.type(z);
     auto slot = b.slot(type);
+    if (type == T::Ptr) function.slots[slot.index].ownership = SlotOwnership::Borrowed;
     if (strides.count(a) || strides.count(z))
         reserveStrides(slot, strides.at(strides.count(a) ? a : z).size());
     write({type, slot}, convert(z, type));
@@ -1000,6 +1018,19 @@ ValueId Body::call(FuncCallNode* node) {
     auto args = arguments(node->GetArgs(), self, target);
     auto result = indirect ? b.indirect(indirect, sig, std::move(args))
                            : b.call(program.function(target), std::move(args));
+    if (!indirect) {
+        const auto& name = target->GetName();
+        if (node->implicitArcCall && target->IsIntrinsic() && name == "incref")
+            b.last().ownership = Ownership::Retain;
+        else if (!self && name == "clearmem")
+            b.last().ownership = Ownership::Collect;
+        else if (target->IsIntrinsic()) {
+            if (name == "refcnt" || name == "vtnum") b.last().ownership = Ownership::Observe;
+            else if (name == "incref" || name == "decref" || name == "setref" ||
+                     name == "vmalloc" || name == "vmfree" || name == "deadmem" ||
+                     name == "reg_deadmem") b.last().ownership = Ownership::Manual;
+        }
+    }
     unpin(self);
     auto slot = manualSlot(node);
     if (auto it = manualOwners.find(slot); it != manualOwners.end()) {
@@ -1009,7 +1040,7 @@ ValueId Body::call(FuncCallNode* node) {
         else if (target->GetName() == "incref") b.store(it->second, b.load(slot));
         else {
             auto released = b.block(), done = b.block();
-            auto count = b.call(program.refcnt, {b.load(slot)});
+            auto count = ownedCall(program.refcnt, {b.load(slot)}, Ownership::Observe);
             b.branch(b.compare(Predicate::Eq, count, b.integer(0)), released, done);
             b.at(released);
             b.store(it->second, b.null());
@@ -1043,10 +1074,10 @@ ValueId Body::create(NewOpNode* node) {
             steps[i] = bytes;
             bytes = b.emit(Op::Mul, T::I32, {bytes, sizes[i]});
         }
-        auto object = b.call(program.allocate, {bytes, b.integer(0)});
+        auto object = ownedCall(program.allocate, {bytes, b.integer(0)}, Ownership::Allocate);
         if (program.context.arc_enabled() && array->GetOriginTy()->IsObjectTy()) {
             auto count = b.emit(Op::Div, T::I32, {bytes, b.integer(4)});
-            b.call(program.registerArray, {object, count});
+            ownedCall(program.registerArray, {object, count}, Ownership::RegisterArray);
         }
         if (init) {
             pin(object);
@@ -1063,7 +1094,21 @@ ValueId Body::create(NewOpNode* node) {
     auto* cd = program.context.FindClassDecl(type->GetName());
     if (!cd || cd->IsInterface()) error(b.span, "invalid class allocation " + type->GetName());
     int size = std::max(4, std::max(type->GetSize(), int(cd->GetAllFields().size()) * 4));
-    auto object = b.call(program.allocate, {b.integer(size), b.integer(1 + int(cd->GetInterfaces().size()))});
+    auto object = ownedCall(program.allocate, {b.integer(size), b.integer(1 + int(cd->GetInterfaces().size()))},
+                            Ownership::Allocate);
+    const auto implicit = [](FunctionDecl* fd) {
+        return fd && fd->implicitSpecialMember && fd->GetBody() &&
+               fd->GetBody()->GetStmts().empty() && fd->GetBody()->GetVarDecls().empty();
+    };
+    bool plain = program.context.arc_enabled() && !type->IsClosureTy() &&
+                 !cd->GetBaseClass() && cd->GetInterfaces().empty() &&
+                 implicit(node->GetCtorDecl()) && implicit(cd->GetDtor());
+    for (auto* field : cd->GetOwnFields()) {
+        auto* t = field->GetType();
+        if (!(t->IsIntTy() || t->IsFloatTy() || t->IsBoolTy()) || field->GetInitializer() || field->IsCaptured())
+            plain = false;
+    }
+    if (plain) b.last().stackBytes = size;
     if (auto it = program.tables.find(cd); it != program.tables.end()) {
         const auto& table = it->second;
         auto start = b.address(table.symbol);
@@ -1071,6 +1116,7 @@ ValueId Body::create(NewOpNode* node) {
         for (int adjustment : table.offsets) {
             auto pointer = adjustment ? offset(start, adjustment) : start;
             b.emit(Op::Store, T::Void, {offset(object, position), pointer});
+            b.last().ownership = Ownership::InitVtable;
             position -= 4;
         }
     }
@@ -1078,6 +1124,7 @@ ValueId Body::create(NewOpNode* node) {
         pin(object);
         auto args = arguments(init, object, ctor);
         b.call(program.function(ctor), std::move(args));
+        if (implicit(ctor)) b.last().ownership = Ownership::DefaultCtor;
         unpin(object);
     }
     return object;
@@ -1090,7 +1137,7 @@ void Body::initialize(ArrayType* type, ExprListNode* items, ValueId base,
         if (depth + 1 == type->GetDimension()) {
             auto input = convert(value(item), typeOf(type->GetOriginTy(), b.span));
             if (program.context.arc_enabled() && type->GetOriginTy()->IsObjectTy())
-                b.call(program.incref, {input});
+                ownedCall(program.incref, {input}, Ownership::Retain);
             b.emit(Op::Store, T::Void, {offset(base, 4 * index), input});
         } else if (auto* nested = dynamic_cast<ExprListNode*>(item)) {
             auto displacement = b.emit(Op::Mul, T::I32, {b.integer(index), steps.at(depth)});
@@ -1114,7 +1161,7 @@ void Body::destroy(DeleteOpNode* node) {
         write(storage, nil);
         auto run = b.block();
         after = b.block();
-        b.branch(b.call(program.beginDelete, {target}), run, after);
+        b.branch(ownedCall(program.beginDelete, {target}, Ownership::Delete), run, after);
         b.at(run);
     } else target = value(node->GetExpr());
     auto* type = TypeEvaluator(&program.context).Evaluate(node->GetExpr());
@@ -1126,7 +1173,7 @@ void Body::destroy(DeleteOpNode* node) {
         } else b.indirect(methodSlot(target, 0), {T::Void, {T::Ptr}}, {target});
     } else if (type->IsObjectTy() && !type->IsArrayTy()) {
         // An erased object may be an array without a vtable.
-        auto count = b.call(program.vtnum, {target});
+        auto count = ownedCall(program.vtnum, {target}, Ownership::Observe);
         auto run = b.block(), done = b.block();
         b.branch(b.compare(Predicate::Gt, count, b.integer(0)), run, done);
         b.at(run);
@@ -1134,7 +1181,7 @@ void Body::destroy(DeleteOpNode* node) {
         b.jump(done);
         b.at(done);
     }
-    b.call(program.release, {target});
+    ownedCall(program.release, {target}, Ownership::Free);
     if (after) {
         b.jump(after);
         b.at(after);

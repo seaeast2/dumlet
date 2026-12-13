@@ -4,22 +4,33 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <setjmp.h>
+#include <stdarg.h>
 #include <string.h>
 
 static int tracing;
+static int counting;
+static struct {
+    unsigned long long instructions, direct, indirect, external, branches, backedges;
+    unsigned long long incref, decref, pin, unpin;
+} counts;
 static void trace_event(const char* event, int offset, int before, int after);
 #define DVM_ARC_TRACE(event, offset, before, after) \
     trace_event(event, offset, before, after)
 
-/* Only the two boundary tests intercept the expected VM errors. Let the
- * actual DVM handle every other error, including all bytecode runs. */
+/* Intercept only deliberate boundary failures. Ordinary bytecode always
+ * uses the actual DVM error handler. */
 static jmp_buf boundary_error;
 static const char* expected_error;
+static char error_message[512];
 static void check_error(const char* format, ...)
 {
-    if (strstr(format, expected_error))
+    va_list ap;
+    va_start(ap, format);
+    vsnprintf(error_message, sizeof error_message, format, ap);
+    va_end(ap);
+    if (strstr(error_message, expected_error))
         longjmp(boundary_error, 1);
-    fprintf(stderr, "ARC_VM_ERROR expected %s, got %s\n", expected_error, format);
+    fprintf(stderr, "ARC_VM_ERROR expected %s, got %s\n", expected_error, error_message);
     exit(1);
 }
 
@@ -45,13 +56,52 @@ static unsigned serial(int offset)
 
 static void trace_event(const char* event, int offset, int before, int after)
 {
+    /* Count actual mutations, including releases from reference arrays. */
+    if (counting) {
+        if (!strcmp(event, "incref")) ++counts.incref;
+        else if (!strcmp(event, "decref")) ++counts.decref;
+        else if (!strcmp(event, "pin")) ++counts.pin;
+        else if (!strcmp(event, "unpin")) ++counts.unpin;
+    }
     if (tracing)
         fprintf(stderr, "ARC_TRACE id=%u offset=%d event=%s before=%d after=%d\n",
                 serial(offset), offset, event, before, after);
 }
 
+/* DVM branches write the destination minus one to EIP. The hook supplies
+ * the actual next instruction, so untaken conditional edges never count
+ * as backedges. Calls and returns are not loop branches. */
+static void count_instruction(int opcode, int pc, int next)
+{
+    int op = opcode & 0xff;
+    if (!counting)
+        return;
+    ++counts.instructions;
+    if (opcode == 0x17) ++counts.direct;
+    else if (opcode == 0x217) ++counts.indirect;
+    else if (opcode == 0x417) ++counts.external;
+    else if (op == 0x16 || (op >= 0x19 && op <= 0x1e) || op == 0x22 ||
+             op == 0x23 || (op >= 0x2b && op <= 0x2e)) {
+        ++counts.branches;
+        if (next <= pc)
+            ++counts.backedges;
+    }
+}
+
+#define DVM_TEST_STEP count_instruction
+#include "../../../dvm/dvm.c"
+#undef DVM_TEST_STEP
+
 static void report(void)
 {
+    if (counting)
+        fprintf(stderr, "DVM_COUNTS {\"instructions\":%llu,\"calls\":%llu,"
+                        "\"directCalls\":%llu,\"indirectCalls\":%llu,\"externalCalls\":%llu,"
+                        "\"branches\":%llu,\"backedges\":%llu,\"incref\":%llu,"
+                        "\"decref\":%llu,\"pin\":%llu,\"unpin\":%llu}\n",
+                counts.instructions, counts.direct + counts.indirect + counts.external,
+                counts.direct, counts.indirect, counts.external, counts.branches,
+                counts.backedges, counts.incref, counts.decref, counts.pin, counts.unpin);
     fprintf(stderr, "ARC_HEAP {\"alloc\":%u,\"free\":%u,\"live\":%u,"
                     "\"peak\":%u,\"invalid\":%u}\n",
             allocated, released, live, peak, invalid);
@@ -105,14 +155,45 @@ void dvm_mem_vmfree(dvm_ctx* vm, int offset)
 int main(int argc, char** argv)
 {
     int code;
-    if (argc > 1 && strcmp(argv[1], "--trace") == 0) {
-        tracing = 1;
+    while (argc > 1 && (!strcmp(argv[1], "--trace") || !strcmp(argv[1], "--counts"))) {
+        if (!strcmp(argv[1], "--trace"))
+            tracing = 1;
+        else
+            counting = 1;
         --argc;
         ++argv;
     }
     if (argc == 2 && strcmp(argv[1], "--self-test") == 0)
         return vm_tests();
+    if (argc >= 4 && !strcmp(argv[1], "--expect-error") && *argv[2]) {
+        expected_error = argv[2];
+        argc -= 2;
+        argv += 2;
+        if (setjmp(boundary_error)) {
+            fprintf(stderr, "DVM_EXPECTED_ERROR %s\n", error_message);
+            report();
+            return 71;
+        }
+    }
     code = arc_original_main(argc, argv);
     report();
+    if (expected_error) {
+        fprintf(stderr, "ARC_VM_ERROR missing %s\n", expected_error);
+        return 1;
+    }
     return code;
 }
+
+/* ALLOC_NewBlock raises a Debug CRT assertion before returning NULL on
+ * exhaustion. Only in the intentional exhaustion fixture let that exact
+ * failed request reach falloc's regular "VM heap exhausted" diagnostic.
+ * Preserve every ASSERT_TRUE check and the normal fault handler otherwise.
+ * This translation unit is linked only into probe.exe. */
+#include "Fault.h"
+#undef ASSERT
+#define ASSERT() do { \
+    if (!expected_error || strcmp(expected_error, "VM heap exhausted") || \
+        pBlock || self->poolIndex != self->maxBlocks) \
+        FaultHandler(__FILE__, (unsigned short)__LINE__); \
+} while (0)
+#include "../../../dvm/allocator/fb_allocator.c"

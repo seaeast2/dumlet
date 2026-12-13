@@ -36,9 +36,11 @@ msbuild dumlet.sln /m /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=
 기본 설정은 O0과 스택 할당입니다. 컴파일러를 직접 호출할 때는 이전의 `-o out.ssa` 대신 `-o out.vm`을 지정합니다. 드라이버의 출력 기본명은 확장자를 뺀 형태를 유지합니다. 두 도구 모두 `--backend=dvm`을 허용합니다.
 
 * `--opt=1`은 SSA 변환, 상수 전파, 분기·중복식·죽은 코드 정리를 수행합니다.
-* `--opt=2`는 지배 관계를 이용한 공통식 제거, 지역 메모리 접근 정리, 루프 불변식 이동과 기계 명령 정리를 추가합니다.
+* `--opt=2`는 지배 관계를 이용한 공통식 제거, 지역 메모리 접근 정리, 루프 불변식 이동과 기계 명령 정리를 추가합니다. [ARC·SSA 최적화](docs/dumlet-arc-ssa-optimization-plan.md)는 작은 스칼라 함수 인라이닝, 비소유 포인터 승격, Memory SSA 기반 중복 읽기 제거, 자동 참조 증감 제거, 제한적인 객체 스택 할당과 정수 루프 완전 전개를 수행합니다.
+* O2에서 `--disable-pass=ssa-opt`로 새 최적화를 모두 끌 수 있습니다. `--disable-pass=inline`처럼 `ptr-ssa`, `inline`, `memory-ssa`, `load-cse`, `arc-opt`, `stack-objects`, `unroll`을 개별 지정할 수도 있습니다. 여러 개를 끄려면 옵션을 반복하세요. `memory-ssa`를 끄면 이를 사용하는 읽기·ARC·스택 변환도 건너뜁니다. 부분 전개 실험에는 `--unroll-factor=2` 또는 `--unroll-factor=4`를 사용합니다.
 * `--regalloc=linear`로 선형 스캔 할당을 켭니다. `-d`는 `--opt=0 --regalloc=stack`에서만 동작합니다.
 * `--verify-ir`는 패스별 검증을 켭니다. `--dump-ir`에 매번 새 폴더를 지정하면 소스 위치가 포함된 IR, 각 변환 결과, 기계 명령과 할당 위치를 대조할 수 있습니다.
+* `stats.txt`에서 패스별 후보·적용·거부 건수와 명령·블록 증감을, `timings.txt`에서 소요 시간(ms)을 확인합니다. O2의 `memory-ssa.txt`에는 읽기 최적화 직전 각 메모리 사용·정의와 합류 지점이 기록됩니다.
 
 ```powershell
 .\x64Debug\dl.exe --opt=1 --regalloc=linear --verify-ir --dump-ir=test\tmp\ir1 test\arr_01.dum -o x64Debug\arr

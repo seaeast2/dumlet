@@ -160,7 +160,10 @@ def options(build, folder):
         out = base if name == "dl.exe" else vm
         for n, args in enumerate([["--opt=3"], ["--regalloc=unknown"], ["-d", "--opt=2"],
                                   ["-d", "--regalloc=linear"], ["--opt=0", "--opt=1"],
-                                  ["--backend=missing"], ["--unrecognized"]]):
+                                  ["--backend=missing"], ["--unrecognized"],
+                                  ["--disable-pass=inline"], ["--opt=2", "--disable-pass=bad"],
+                                  ["--opt=2", "--unroll-factor=3"],
+                                  ["--opt=2", "--disable-pass=inline", "--disable-pass=inline"]]):
             result = run(folder, f"{name}-{n}", [build / name, *args, source, "-o", out])
             check(result["exitCode"] in range(1, 256) and (result["stdout"] or result["stderr"])
                   and vm.read_bytes() == previous, str(result))

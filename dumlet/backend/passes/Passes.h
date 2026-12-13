@@ -12,7 +12,28 @@ struct PassOptions {
     std::function<void(const std::string&, const Module&)> snapshot;
     std::ostream* stats = nullptr;
     std::ostream* timings = nullptr;
+    std::ostream* memoryDump = nullptr;
+    int unrollFactor = 1;
 };
+
+struct PassStats {
+    int candidates = 0, applied = 0;
+    std::map<std::string,int> rejected;
+    void reject(const std::string& reason) { ++rejected[reason]; }
+};
+inline constexpr int MaxCodeGrowth = 32;
+struct NaturalLoop {
+    BlockId header;
+    std::set<BlockId> body;
+};
+std::vector<NaturalLoop> naturalLoops(const ControlFlow&);
+std::set<SymbolId> recursiveFunctions(const Module&);
+int inlineCalls(Module&, PassStats&);
+int promotePointers(Function&, PassStats&);
+int optimizeMemory(Function&, PassStats&);
+int optimizeArc(Function&, PassStats&);
+int stackObjects(Module&, PassStats&);
+int unrollLoops(Function&, PassStats&, int factor = 1);
 
 using Replacements = std::vector<ValueId>;
 ValueId resolve(const Replacements&, ValueId);

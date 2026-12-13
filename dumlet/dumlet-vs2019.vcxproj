@@ -177,6 +177,9 @@
     <ClInclude Include="backend\lowering\AstLowerer.h" />
     <ClInclude Include="backend\lowering\DebugInfo.h" />
     <ClInclude Include="backend\passes\Passes.h" />
+    <ClInclude Include="backend\ir\FrameObjects.h" />
+    <ClInclude Include="backend\passes\MemorySSA.h" />
+    <ClInclude Include="backend\passes\Escape.h" />
     <ClInclude Include="ASTContext.h" />
     <ClInclude Include="ASTNode.h" />
     <ClInclude Include="ASTPrinter.h" />
@@ -211,6 +214,12 @@
     <ClCompile Include="backend\ir\Verify.cpp" />
     <ClCompile Include="backend\lowering\AstLowerer.cpp" />
     <ClCompile Include="backend\passes\Loops.cpp" />
+    <ClCompile Include="backend\passes\Inline.cpp" />
+    <ClCompile Include="backend\passes\MemorySSA.cpp" />
+    <ClCompile Include="backend\passes\ArcOpt.cpp" />
+    <ClCompile Include="backend\passes\Escape.cpp" />
+    <ClCompile Include="backend\passes\StackObjects.cpp" />
+    <ClCompile Include="backend\passes\Unroll.cpp" />
     <ClCompile Include="backend\passes\Pipeline.cpp" />
     <ClCompile Include="backend\passes\SSA.cpp" />
     <ClCompile Include="backend\passes\Scalar.cpp" />

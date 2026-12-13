@@ -97,6 +97,63 @@ def fixtures(out, seed, count, size):
     return originals
 
 
+def expansion_program():
+    """Combine call-side effects and constant-trip loops with a Python oracle."""
+    helpers = ["""
+void printf(string fmt, int n);
+int twice(int x) { return x + x; }
+int ignore(int x) { return 4; }
+int trace(int x) { printf("T%d", x); return x; }
+int even(int x) { if (x == 0) return 1; return odd(x-1); }
+int odd(int x) { if (x == 0) return 0; return even(x-1); }
+int maytrap(int x) { return 42 / x; }
+int early(int n) {
+    for (int i=0; i<7; i++) {
+        if (i == n) break;
+        if (i == 3) continue;
+        if (i == 6) return 10;
+    }
+    return 9;
+}
+int swapValues(int x, int y) {
+    for (int i=0; i<7; i++) { int tmp=x; x=y; y=tmp; }
+    return x*10+y;
+}
+int overflow(int n) {
+    for (int i=2147483646; i<=2147483647; i++) n+=i;
+    return n;
+}
+int nearLimit(int n) {
+    for (int i=2147483645; i<2147483647; i++) n+=3;
+    return n;
+}
+"""]
+    statements = ["""
+    int n=3;
+    printf("%d", twice(n++));
+    printf(" %d", n);
+    printf(" %d", ignore(trace(n++)));
+    printf(" %d", n);
+    printf(" %d", twice(21));
+    printf(" %d", even(n));
+    printf(" %d", maytrap(7));
+    printf(" %d", early(n));
+    printf(" %d", swapValues(3,7));
+    printf(" %d", nearLimit(n));
+"""]
+    expected = "6 4T4 4 5 42 0 6 9 73 11"
+    for count in (0, 1, 2, 3, 7, 8, 9, 11):
+        for down in (False, True):
+            name = ("down" if down else "up") + str(count)
+            values = range(count, 0, -1) if down else range(count)
+            control = f"int i={count}; i>0; i--" if down else f"int i=0; i<{count}; i++"
+            helpers.append(f"int {name}(int x) {{ for ({control}) x+=i; return x; }}")
+            statements.append(f'    printf(" %d", {name}(n));')
+            expected += f" {5+sum(values)}"
+    code = [*helpers, "int main() {", *statements, "    return 0;", "}"]
+    return "\n".join(code) + "\n", expected
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True)

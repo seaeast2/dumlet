@@ -7,6 +7,7 @@ import time
 from pathlib import Path
 
 import generate
+import expansion
 import integration
 from compare import TESTS, ROOT, collect, compare, run, save
 
@@ -55,6 +56,20 @@ def frontend(build, out, snapshots):
             print(proc.stdout, proc.stderr, flush=True)
             raise RuntimeError(subprocess.list2cmdline(args))
         print(build.name, name, "OK", flush=True)
+
+
+def optimization_tests(build, out, jobs):
+    """Require both the bytecode and runtime evidence for the new O2 passes."""
+    expansion.exercise(build, out / "expansion")
+    for script in ("semantics", "ssa_matrix"):
+        command = [sys.executable, TESTS / "backend" / (script + ".py"),
+                   "--bin", build, "--out", out / script]
+        if script == "ssa_matrix":
+            command.extend(["--jobs", str(jobs)])
+        result = run(out, script, command, timeout=1200)
+        if result["error"] or result["exitCode"]:
+            raise RuntimeError(result)
+        print(build.name, result["stdout"].strip().splitlines()[-1], flush=True)
 
 
 def matrix(build, out, baseline, modes, jobs, snapshots=None):
@@ -112,6 +127,8 @@ def matrix(build, out, baseline, modes, jobs, snapshots=None):
                 result = json.loads((special / source.name / "result.json").read_bytes())
                 generate.shrink(build, out / "reduced" / mode / source.name,
                                 source, mode, result, *state)
+    if any(mode.startswith("2-") for mode in modes):
+        optimization_tests(build, out, jobs)
     return any(check["changed"] for row in results.values() for check in row.values())
 
 

@@ -168,6 +168,7 @@ namespace dumlet
 
 	public:
 		FunctionDecl() = delete;
+		bool implicitSpecialMember = false;
 		FunctionDecl(TypeNode* retty, std::string name);
 		virtual ~FunctionDecl();
 

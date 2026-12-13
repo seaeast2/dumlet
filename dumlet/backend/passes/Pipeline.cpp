@@ -1,6 +1,8 @@
 #include "Passes.h"
+#include "MemorySSA.h"
 #include <chrono>
 #include <stdexcept>
+#include <type_traits>
 
 namespace dumlet::backend {
 namespace {
@@ -24,6 +26,8 @@ size_t removed(size_t before, size_t after) {
 void optimize(Module& m, const PassOptions& opts) {
     if (!opts.level && !opts.roundtrip) return;
     int step = 0;
+    const bool extended = opts.level >= 2 && !opts.disabled.count("ssa-opt");
+    const bool memory = extended && !opts.disabled.count("memory-ssa");
     auto run = [&](const std::string& pass, auto transform, bool required = false) {
         if (!required && opts.disabled.count(pass)) return 0;
         const std::string stage = std::to_string(++step)+"-"+pass;
@@ -31,15 +35,29 @@ void optimize(Module& m, const PassOptions& opts) {
         if (opts.verifyEach) verify(m,stage+" input");
         auto start = std::chrono::steady_clock::now();
         int changes = 0;
+        PassStats report;
         try {
-            for (auto& f : m.functions) changes += transform(f);
+            if (!memory && (pass == "load-cse" || pass == "arc-opt" || pass == "stack-objects"))
+                report.reject("analysis-disabled");
+            else if constexpr (std::is_invocable_v<decltype(transform),Module&,PassStats&>)
+                changes = transform(m,report);
+            else if constexpr (std::is_invocable_v<decltype(transform),Function&,PassStats&>) {
+                for (auto& f : m.functions) changes += transform(f,report);
+            } else {
+                for (auto& f : m.functions) changes += transform(f);
+                report.candidates = report.applied = changes;
+            }
             if (opts.timings) {
                 auto elapsed = std::chrono::steady_clock::now()-start;
                 *opts.timings << stage << ' ' << std::chrono::duration<double,std::milli>(elapsed).count() << '\n';
             }
             // Edge copies have simultaneous definitions and are checked by
             // the machine verifier, not the single-definition SSA verifier.
-            if (opts.verifyEach && pass != "edges") verify(m,stage);
+            if (opts.verifyEach && pass != "edges") {
+                verify(m,stage);
+                if (memory && changes)
+                    for (auto& f : m.functions) MemorySSA(f).verify(f);
+            }
         } catch (const std::exception& error) {
             // Keep the preceding successful snapshot. Diagnostics must not
             // mask the original exception if the broken IR cannot be printed.
@@ -52,6 +70,10 @@ void optimize(Module& m, const PassOptions& opts) {
         if (opts.stats) {
             auto after = measure(m);
             *opts.stats << stage << " changes=" << changes
+                        << " candidates=" << report.candidates << " applied=" << report.applied;
+            for (auto& [reason,n] : report.rejected) *opts.stats << " rejected." << reason << '=' << n;
+            *opts.stats << " instructionDelta=" << int(after.instructions)-int(before.instructions)
+                        << " blockDelta=" << int(after.blocks)-int(before.blocks)
                         << " removedInstructions=" << removed(before.instructions,after.instructions)
                         << " removedBlocks=" << removed(before.blocks,after.blocks) << '\n';
         }
@@ -74,9 +96,39 @@ void optimize(Module& m, const PassOptions& opts) {
         run("local-cse",[](Function& f){return numberExpressions(f,false);});
         cleanup();
         if (opts.level >= 2) {
+            if (extended) {
+                run("ptr-ssa",promotePointers);
+                if (run("inline",inlineCalls)) {
+                    run("propagate",propagate);
+                    run("sccp",sccp);
+                    cleanup();
+                }
+            }
             run("global-cse",[](Function& f){return numberExpressions(f,true);});
             run("memory",simplifyMemory);
+            if (extended) {
+                // Analyses are scoped to their consumer. Never reuse a value,
+                // CFG or alias result across a mutating pass.
+                if (opts.memoryDump || opts.verifyEach || opts.disabled.count("load-cse"))
+                    run("memory-ssa",[&](Function& f, PassStats& stats) {
+                        MemorySSA analysis(f);
+                        if (opts.verifyEach) analysis.verify(f);
+                        if (opts.memoryDump) {
+                            *opts.memoryDump << "function " << m.get(f.symbol).name << '\n';
+                            analysis.dump(*opts.memoryDump);
+                        }
+                        ++stats.candidates;
+                        ++stats.applied;
+                        return 0;
+                    });
+                run("load-cse",optimizeMemory);
+                run("arc-opt",optimizeArc);
+                run("stack-objects",stackObjects);
+            }
             run("licm",moveInvariants);
+            if (extended) run("unroll",[&](Function& f, PassStats& stats) {
+                return unrollLoops(f,stats,opts.unrollFactor);
+            });
             run("propagate",propagate);
             run("sccp",sccp);
             cleanup();

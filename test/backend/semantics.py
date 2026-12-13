@@ -4,6 +4,7 @@ from pathlib import Path
 
 from compare import capture
 from integration import MODES
+from ownership_cases import check_ownership
 
 SOURCE = """
 void printf(string fmt, int n);
@@ -94,6 +95,7 @@ def main():
                 raise AssertionError((folder, result["stage"], result["stdout"],
                                       result["stderr"], expected))
             print(binary.name, mode, result["stdout"], flush=True)
+        check_ownership(binary.resolve(), out / binary.name / "ownership")
 
 
 if __name__ == "__main__":

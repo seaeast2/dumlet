@@ -2081,6 +2081,7 @@ FuncCallNode* dumlet::LocalResolver::CreateIncRefCall(ExprNode* expr)
 	ExprListNode* eln = new ExprListNode(ExprListNode::EExprListNodeKind::eArguments);
 	eln->AddExpr(expr);
 	FuncCallNode* fc = new FuncCallNode(new VariableNode("incref"), eln);
+	fc->implicitArcCall = true;
 	return fc;
 }
 
@@ -2088,6 +2089,7 @@ FuncCallNode* dumlet::LocalResolver::CreateClearMemCall()
 {
 	ExprListNode* eln = new ExprListNode(ExprListNode::EExprListNodeKind::eArguments);
 	FuncCallNode* fc = new FuncCallNode(new VariableNode("clearmem"), eln);
+	fc->implicitArcCall = true;
 	return fc;
 }
 

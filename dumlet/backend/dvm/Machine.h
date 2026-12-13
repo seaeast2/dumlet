@@ -84,6 +84,13 @@ struct Interval {
 struct FrameLayout {
     int locals = 0, spillWords = 0, outgoingBytes = 0;
     std::vector<Reg> saved;
+    // EBP downwards: ordinary locals, contiguous objects, spills, saved
+    // registers, alignment padding, outgoing arguments.
+    std::vector<int> objectSizes;
+    int objectBytes() const;
+    int firstSpill() const;
+    Operand objectBase(int index) const;
+    void checkFrameAccess(Operand x, bool address) const;
     int bytes() const;
     Operand savedSlot(int index) const;
 };

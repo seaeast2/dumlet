@@ -341,6 +341,8 @@ public:
 };
 
 void verifyLines(MachineFunction& mf, const std::vector<InstructionLine>& lines) {
+    const auto& frame = mf.frame;
+    const int firstSpill = frame.firstSpill();
     std::set<int> labels;
     for (auto& line : lines)
         if (line.code == Code::Label && !labels.insert(line.src.number).second)
@@ -363,17 +365,14 @@ void verifyLines(MachineFunction& mf, const std::vector<InstructionLine>& lines)
         if (code >= Code::Lea && code <= Code::Cmpf && code != Code::Rem &&
             code != Code::Neg && code != Code::Not && line.dst.kind == Kind::None)
             fail(line.span, "missing destination");
-        const auto& frame = mf.frame;
         for (Operand x : {line.src, line.dst}) {
             if (!x.memory()) continue;
-            if (x.reg == Reg::Ebp && x.number < 0 &&
-                (x.number < -frame.bytes() + frame.outgoingBytes || x.number % 4))
-                fail(line.span, "frame slot out of bounds");
+            frame.checkFrameAccess(x, code == Code::Lea && x == line.src);
             if (x.reg == Reg::Esp && (x.number < 0 || x.number >= frame.outgoingBytes || x.number % 4))
                 fail(line.span, "outgoing argument out of bounds");
         }
-        if (line.src.memory() && line.src.reg == Reg::Ebp && line.src.number < -4 * frame.locals &&
-            line.src.number >= -4 * (frame.locals + frame.spillWords))
+        if (line.src.memory() && line.src.reg == Reg::Ebp && line.src.number < -4 * firstSpill &&
+            line.src.number >= -4 * (firstSpill + frame.spillWords))
             ++mf.reloads;
         previous = code;
     }
@@ -434,10 +433,13 @@ void printData(const Module& module, std::ostream& out) {
 
 struct Stats {
     int64_t bytes = 0, spills = 0, reloads = 0, spillBytes = 0;
-    int peakLive = 0;
+    int64_t objectBytes = 0;
+    int peakLive = 0, peakFrameBytes = 0;
 
     void add(const MachineFunction& f) {
         bytes += f.frame.bytes();
+        objectBytes += f.frame.objectBytes();
+        peakFrameBytes = std::max(peakFrameBytes, f.frame.bytes());
         spills += f.spills;
         reloads += f.reloads;
         spillBytes += f.frame.spillWords * 4;
@@ -446,7 +448,9 @@ struct Stats {
 
     void print(std::ostream& out) const {
         out << " frameBytes=" << bytes << " spills=" << spills << " reloads=" << reloads
-            << " peakLive=" << peakLive << " spillBytes=" << spillBytes << "\n";
+            << " peakLive=" << peakLive << " spillBytes=" << spillBytes;
+        if (objectBytes) out << " objectBytes=" << objectBytes << " peakFrameBytes=" << peakFrameBytes;
+        out << "\n";
     }
 };
 

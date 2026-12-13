@@ -46,12 +46,8 @@ int simplifyMemory(Function& f) {
     return changed;
 }
 
-namespace {
-using Blocks=std::set<BlockId>;
-struct Loop {BlockId header; Blocks body;};
-
-std::vector<Loop> loops(const ControlFlow& cfg) {
-    std::map<BlockId,Blocks> grouped;
+std::vector<NaturalLoop> naturalLoops(const ControlFlow& cfg) {
+    std::map<BlockId,std::set<BlockId>> grouped;
     for (auto latch : cfg.rpo) for (auto h : cfg.succ[latch.index]) if (cfg.dominates(h,latch)) {
         auto& body=grouped[h];
         body.insert(h);
@@ -63,7 +59,7 @@ std::vector<Loop> loops(const ControlFlow& cfg) {
             for (auto p : cfg.pred[b.index]) work.push_back(p);
         }
     }
-    std::vector<Loop> result;
+    std::vector<NaturalLoop> result;
     for (auto& [h,body] : grouped) {
         bool legal=true;
         for (auto b : body) if (!cfg.dominates(h,b)) legal=false;
@@ -76,7 +72,8 @@ std::vector<Loop> loops(const ControlFlow& cfg) {
     return result;
 }
 
-BlockId preheader(Function& f, const Loop& loop, const ControlFlow& cfg) {
+namespace {
+BlockId preheader(Function& f, const NaturalLoop& loop, const ControlFlow& cfg) {
     std::vector<BlockId> outside;
     for (auto p : cfg.pred[loop.header.index]) if (!loop.body.count(p)) outside.push_back(p);
     if (outside.empty()) return {};
@@ -109,11 +106,11 @@ bool movable(const Function& f, const Instruction& i) {
 
 int moveInvariants(Function& f) {
     int moved=0;
-    const auto original=loops(ControlFlow(f));
+    const auto original=naturalLoops(ControlFlow(f));
     for (auto& candidate : original) {
         // An inner loop may just have acquired a new entry in the outer loop.
         ControlFlow cfg(f);
-        auto current=loops(cfg);
+        auto current=naturalLoops(cfg);
         auto it=std::find_if(current.begin(),current.end(),[&](auto& x){return x.header==candidate.header;});
         if (it==current.end()) continue;
         auto pre=preheader(f,*it,cfg);
