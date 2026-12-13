@@ -1,0 +1,5170 @@
+{
+  "baseline": "29740ff805d380f318c6424d7dfb6d510b567c7d",
+  "implementation": "ce014f5126eeb0793513f19a8162615f2a0c501c",
+  "checks": {
+    "x64Debug": {
+      "arcBefore": {
+        "alloc": 2482,
+        "free": 2482,
+        "live": 0,
+        "invalid": 0,
+        "n": 144,
+        "maxFixturePeak": 96
+      },
+      "arcAfter": {
+        "alloc": 2482,
+        "free": 2482,
+        "live": 0,
+        "invalid": 0,
+        "n": 144,
+        "maxFixturePeak": 96
+      },
+      "syntax": 36,
+      "checks": {
+        "dvm": 1431,
+        "extra": 180
+      },
+      "known": {
+        "error_03.dum": "compile",
+        "lib_engine_01.dum": "output",
+        "lib_list_01.dum": "compile",
+        "lib_list_05.dum": "output",
+        "new_01.dum": "output",
+        "new_02.dum": "output",
+        "return_01.dum": "compile",
+        "test_fail_test.dum": "expectation"
+      },
+      "matrix": 80,
+      "replay": {
+        "replay": 155,
+        "arc": 144,
+        "identical": 21
+      },
+      "unversioned": 80
+    },
+    "x64Release": {
+      "arcBefore": {
+        "alloc": 2482,
+        "free": 2482,
+        "live": 0,
+        "invalid": 0,
+        "n": 144,
+        "maxFixturePeak": 96
+      },
+      "arcAfter": {
+        "alloc": 2482,
+        "free": 2482,
+        "live": 0,
+        "invalid": 0,
+        "n": 144,
+        "maxFixturePeak": 96
+      },
+      "syntax": 36,
+      "checks": {
+        "dvm": 1431,
+        "extra": 180
+      },
+      "known": {
+        "error_03.dum": "compile",
+        "lib_engine_01.dum": "output",
+        "lib_list_01.dum": "compile",
+        "lib_list_05.dum": "output",
+        "new_01.dum": "output",
+        "new_02.dum": "output",
+        "return_01.dum": "compile",
+        "test_fail_test.dum": "expectation"
+      },
+      "matrix": 80,
+      "replay": {
+        "replay": 155,
+        "arc": 144,
+        "identical": 21
+      },
+      "unversioned": 80
+    },
+    "Win32Debug": {
+      "arcBefore": {
+        "alloc": 2482,
+        "free": 2482,
+        "live": 0,
+        "invalid": 0,
+        "n": 144,
+        "maxFixturePeak": 96
+      },
+      "arcAfter": {
+        "alloc": 2482,
+        "free": 2482,
+        "live": 0,
+        "invalid": 0,
+        "n": 144,
+        "maxFixturePeak": 96
+      },
+      "syntax": 36,
+      "checks": {
+        "dvm": 1431,
+        "extra": 180
+      },
+      "known": {
+        "error_03.dum": "compile",
+        "lib_engine_01.dum": "output",
+        "lib_list_01.dum": "compile",
+        "lib_list_05.dum": "output",
+        "new_01.dum": "output",
+        "new_02.dum": "output",
+        "return_01.dum": "compile",
+        "test_fail_test.dum": "expectation"
+      },
+      "matrix": 80,
+      "replay": {
+        "replay": 155,
+        "arc": 144,
+        "identical": 21
+      },
+      "unversioned": 80
+    },
+    "Win32Release": {
+      "arcBefore": {
+        "alloc": 2482,
+        "free": 2482,
+        "live": 0,
+        "invalid": 0,
+        "n": 144,
+        "maxFixturePeak": 96
+      },
+      "arcAfter": {
+        "alloc": 2482,
+        "free": 2482,
+        "live": 0,
+        "invalid": 0,
+        "n": 144,
+        "maxFixturePeak": 96
+      },
+      "syntax": 36,
+      "checks": {
+        "dvm": 1431,
+        "extra": 180
+      },
+      "known": {
+        "error_03.dum": "compile",
+        "lib_engine_01.dum": "output",
+        "lib_list_01.dum": "compile",
+        "lib_list_05.dum": "output",
+        "new_01.dum": "output",
+        "new_02.dum": "output",
+        "return_01.dum": "compile",
+        "test_fail_test.dum": "expectation"
+      },
+      "matrix": 80,
+      "replay": {
+        "replay": 155,
+        "arc": 144,
+        "identical": 21
+      },
+      "unversioned": 80
+    }
+  },
+  "sha256": {
+    "x64Debug": {
+      "before": {
+        "dumlet.exe": "92d8d3d4da7201f2f330d7559be00b600b1a3b8e05007a9cad287155467b53b7",
+        "dl.exe": "ea1aaaea48a4475e27ad2316df0091111fcdb21ae8aadc3ce3243f200c2a255d",
+        "dvm.exe": "50bea12e275f5e4104424afeb8d39ba61df2003687724132e4d7dfb47e4d9cd9",
+        "dvm_ffi.dll": "63ad52eb1ee1484ea4a780f80e0d47aa3fc7fabddbc133ab68bd2a241f8c427e",
+        "ddb.exe": "831b05bc245733c522933e373738d0a7f92b5789ed0edd7a34aeda8e797ebb9f",
+        "probe.exe": "a3cc6c09196fd0d136994cda9ed32ff64f09a3a10eecc913cbb7294a7da03d28"
+      },
+      "after": {
+        "dumlet.exe": "80d5e9331ea8b08a99e956a08106b0121dd68965224906917cb3c70b7cb8f23a",
+        "dl.exe": "67236efb29d40a43fe29f32502c34f8c8079f90ec13c44f1b3d63a707a0fdd48",
+        "dvm.exe": "b9bda3c7220da155d71df82dcc49787753160833fcc7cf4b3e3117e3bc326222",
+        "dvm_ffi.dll": "63ad52eb1ee1484ea4a780f80e0d47aa3fc7fabddbc133ab68bd2a241f8c427e",
+        "ddb.exe": "da17a1e136af0b67fb65c16c453fd360d48e721c1a1ee03cea0a4cd4cfe99d7c",
+        "probe.exe": "7e72e2ab922d633f031c857337f7bc57a4dc75f47c062a8f10da2fa3d47db2b2"
+      }
+    },
+    "x64Release": {
+      "before": {
+        "dumlet.exe": "a7f4f785b92bf025cc62b73e9ee539f03130c06806f12efd08104e6a7e884037",
+        "dl.exe": "728366d9d2886e323f75454ea150e2ea61f1a09e9da942ef2a7714e2c92a26f6",
+        "dvm.exe": "a6928c9e0ffd3fa9361db7dff9713153fd345dc04f2e6b8c63f3eca28935d019",
+        "dvm_ffi.dll": "e20139ad7e754f05384c91ddcbdf8a9f92b05cc932866fcace56c1517ececb18",
+        "ddb.exe": "5257d459ade047a5cb726dccee20fb2a5455c680f3d4ba0f4e871018e75a8c65",
+        "probe.exe": "06309d0d23379d3039371ce926a11c8fb8539cc424ce67df9edf65dfd44e5142"
+      },
+      "after": {
+        "dumlet.exe": "17636d0ad644932bea562aca741e8b4785c063ddbc4a6039e719e2c186b033b0",
+        "dl.exe": "797fffb45ef08fdf7005c921d3f5168ef3b17939a398e93ce4d793f29c36fb62",
+        "dvm.exe": "7447671ed7b34529bf9b2d27f5411367a0bd29b409cf50be738fdbb9cc83f418",
+        "dvm_ffi.dll": "e20139ad7e754f05384c91ddcbdf8a9f92b05cc932866fcace56c1517ececb18",
+        "ddb.exe": "8ee9174a0ad0ccde3a18f4c295142a541ee1533a886aba2085a8842ea7db697c",
+        "probe.exe": "626a86f149e3a076935560b9e0c66dfc4daaeb9193752b864e4048822129b6be"
+      }
+    },
+    "Win32Debug": {
+      "before": {
+        "dumlet.exe": "d35c533755b91c8565323001fd27aab861f7379f9df7616ca28a805ad480d251",
+        "dl.exe": "03accf9c69d8a1454acfd3c718de43db958f0b0d1fe2651bd3f670df03c14fff",
+        "dvm.exe": "096c980d07a6b15e6ea864d16619d42e6756adae9821b8ea10db1110e94ac0f1",
+        "dvm_ffi.dll": "3528ad632f793b1ddc94b3582602c5ceba1834ed5c873471af7d132bb4720d62",
+        "ddb.exe": "0feab4837aa09405b4213f6ee07104170bca756e8cd8ffdf260c498c82ef1a24",
+        "probe.exe": "5271140b70fadfd9da8211156e671285879db6721702b845b4aae74a7b924cae"
+      },
+      "after": {
+        "dumlet.exe": "14f3a5e99691a5c76c6697e5a29fc51f327665cf1cb8fa7778f58703fe23a49b",
+        "dl.exe": "425b335bac5da381dda6670e23fbbee74add6099911ec4257c0abdf0180fa0a6",
+        "dvm.exe": "f284d6ab23baeb2e730ac5ab6a54321bc30f04e5130525f99a00a734e3845058",
+        "dvm_ffi.dll": "3528ad632f793b1ddc94b3582602c5ceba1834ed5c873471af7d132bb4720d62",
+        "ddb.exe": "aee6c6ae1a2fe333a7bb8c9d5eacda07688263b95fed9f1d710a3cc8ce6de978",
+        "probe.exe": "1b4ed66f0579220bb815edb3e3192dcc22cd47f6a8e6481b2112aabca888a688"
+      }
+    },
+    "Win32Release": {
+      "before": {
+        "dumlet.exe": "3d2853ed23e8e6b6a402d4739ce2e286d775e28d87bb024907f2b66431685e74",
+        "dl.exe": "f8e670fcef9ed1f808b032e79cfd06be7c59d56cb0f068a5c50e519ac5224d5e",
+        "dvm.exe": "3cd5a96a30d5aa659adf0654d8ed746323fd16a0979ef3c9c5177bddf7d5812e",
+        "dvm_ffi.dll": "8ae8500ca663230260276be65c9553ea0e6d84b2295dd32418c778b57f448932",
+        "ddb.exe": "fc549a75a8a7b64f40b558c635e4a0d0668564009eabb5f34a475070f7444fb0",
+        "probe.exe": "5ff43c40483fe045839771b8b129f0d429e2e94d09d45804ab18bbc7ada06ffd"
+      },
+      "after": {
+        "dumlet.exe": "682121b27eccee3f50937f50d6e187004fb8bc16b91ea677dec9ecce7cc41e81",
+        "dl.exe": "fca8797bf09af46d9be6d95acd95ce74f57255e66458714d8c8a7f5ff8c3fffd",
+        "dvm.exe": "f23e127ae56c1b07aab48e614c18b7e012b1db8ce85ad4601de3a310a97f5640",
+        "dvm_ffi.dll": "8ae8500ca663230260276be65c9553ea0e6d84b2295dd32418c778b57f448932",
+        "ddb.exe": "c2d50d768918971e87fa985ad9f2017391415580137b2d9ab1eeceaefae01d99",
+        "probe.exe": "e91298e671ec74ce01655d6a0dbefc43b4f941aa146ba9f749068056bffc9e2a"
+      }
+    }
+  },
+  "samples": 30,
+  "warmup": 3,
+  "unit": "ms",
+  "limitsPct": {
+    "executeMs": 5,
+    "compileMs": 10,
+    "codeBytes": 10
+  },
+  "benchmarks": [
+    {
+      "case": "startup",
+      "mode": "2-stack",
+      "baseline": {
+        "expected": "",
+        "sourceHash": "80a7161009ffaf868641acac3f5e49bc5f86021ee1d177f3b1cbb47573513649",
+        "staticInstructions": 12,
+        "dynamicInstructions": 12,
+        "codeBytes": 407,
+        "frameBytes": 16,
+        "spills": 1,
+        "reloads": 1,
+        "peakLive": 1,
+        "spillBytes": 4,
+        "maxFrameBytes": 16,
+        "objectBytes": 0,
+        "machineInstructions": 4,
+        "finalIR": {
+          "instructions": 4,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 12,
+          "calls": 1,
+          "directCalls": 1,
+          "indirectCalls": 0,
+          "externalCalls": 0,
+          "branches": 0,
+          "backedges": 0,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 0,
+          "free": 0,
+          "live": 0,
+          "peak": 0,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 10.1524, 10.4298, 9.9763, 9.6001, 10.1354, 9.5833, 10.0838, 10.7311, 10.476, 10.9564, 10.9511, 10.2797, 10.1949, 9.9519, 9.7323, 10.7279, 9.72, 10.5303, 9.739, 9.3543, 9.9941, 10.4019, 10.3065, 10.2099, 9.9827, 10.3916, 10.0979, 9.4281, 10.7874, 9.8038 ],
+            "executeMs": [ 10.1277, 10.1317, 9.7616, 10.5033, 10.9306, 12.9596, 10.3045, 10.7721, 9.9981, 10.2277, 9.9406, 10.2428, 10.6087, 10.4574, 9.8747, 10.3158, 10.3462, 10.4606, 10.8808, 10.3875, 10.5065, 10.0491, 10.7474, 10.1837, 12.86, 14.0944, 9.7607, 10.3944, 9.9713, 10.9919 ],
+            "summary": {
+              "compileMs": {
+                "median": 10.143899999093264,
+                "p95": 10.951099997328129,
+                "mad": 0.30900000274414197,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 10.366849997808458,
+                "p95": 12.959599996975157,
+                "mad": 0.2798000023176428,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 407,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "",
+        "sourceHash": "80a7161009ffaf868641acac3f5e49bc5f86021ee1d177f3b1cbb47573513649",
+        "staticInstructions": 12,
+        "dynamicInstructions": 12,
+        "codeBytes": 407,
+        "frameBytes": 16,
+        "spills": 1,
+        "reloads": 1,
+        "peakLive": 1,
+        "spillBytes": 4,
+        "maxFrameBytes": 16,
+        "objectBytes": 0,
+        "machineInstructions": 4,
+        "finalIR": {
+          "instructions": 4,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 12,
+          "calls": 1,
+          "directCalls": 1,
+          "indirectCalls": 0,
+          "externalCalls": 0,
+          "branches": 0,
+          "backedges": 0,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 0,
+          "free": 0,
+          "live": 0,
+          "peak": 0,
+          "invalid": 0
+        },
+        "effect": null,
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 10.2378, 9.8322, 9.9182, 9.9625, 10.474, 10.9735, 10.1055, 10.2728, 10.1398, 10.7486, 10.3612, 10.3624, 10.6476, 11.8494, 10.5603, 9.6557, 10.0534, 10.1065, 10.5663, 10.3503, 10.8618, 11.8241, 9.7813, 9.9608, 10.1578, 10.1083, 10.79, 9.7426, 10.64, 10.4409 ],
+            "executeMs": [ 10.5672, 10.5391, 9.8249, 10.6061, 10.3997, 10.0276, 9.9481, 10.9637, 10.8646, 10.9247, 10.6686, 10.1654, 9.4658, 10.1788, 10.9594, 10.0573, 10.5363, 10.8202, 9.999, 10.5021, 9.9432, 10.0994, 10.8144, 10.8701, 10.6074, 11.4555, 9.7769, 10.0382, 10.1697, 9.8148 ],
+            "summary": {
+              "compileMs": {
+                "median": 10.311549998732517,
+                "p95": 11.824100001831539,
+                "mad": 0.2932999996119179,
+                "deltaPct": 1.6527173932534556,
+                "review": false
+              },
+              "executeMs": {
+                "median": 10.450900001160335,
+                "p95": 10.963699998683296,
+                "mad": 0.40315000296686776,
+                "deltaPct": 0.8107573985313143,
+                "review": false
+              }
+            },
+            "codeBytes": 407,
+            "deltaPct": {
+              "compileMs": 1.6527173932534556,
+              "executeMs": 0.8107573985313143,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "startup",
+      "mode": "2-linear",
+      "baseline": {
+        "expected": "",
+        "sourceHash": "80a7161009ffaf868641acac3f5e49bc5f86021ee1d177f3b1cbb47573513649",
+        "staticInstructions": 11,
+        "dynamicInstructions": 11,
+        "codeBytes": 383,
+        "frameBytes": 0,
+        "spills": 0,
+        "reloads": 0,
+        "peakLive": 1,
+        "spillBytes": 0,
+        "maxFrameBytes": 0,
+        "objectBytes": 0,
+        "machineInstructions": 4,
+        "finalIR": {
+          "instructions": 4,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 11,
+          "calls": 1,
+          "directCalls": 1,
+          "indirectCalls": 0,
+          "externalCalls": 0,
+          "branches": 0,
+          "backedges": 0,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 0,
+          "free": 0,
+          "live": 0,
+          "peak": 0,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 11.5436, 12.3961, 10.2795, 10.6569, 10.7421, 9.601, 9.9626, 10.4, 11.3169, 11.4218, 10.4919, 11.7543, 9.6042, 10.5618, 10.3471, 10.2445, 9.9827, 10.1756, 9.6027, 10.3668, 10.5143, 10.2073, 9.7921, 10.3891, 11.3087, 11.6126, 10.1599, 9.7074, 10.6526, 11.0351 ],
+            "executeMs": [ 11.0549, 11.0969, 10.8124, 9.9604, 10.0915, 11.1101, 9.8915, 10.8936, 10.3208, 10.7963, 11.1957, 9.998, 10.2562, 9.9569, 11.0866, 9.776, 10.182, 10.288, 11.1461, 9.9519, 10.6824, 9.4692, 11.3861, 10.3569, 10.0779, 10.75, 10.8668, 10.6095, 10.373, 10.518 ],
+            "summary": {
+              "compileMs": {
+                "median": 10.394549997727154,
+                "p95": 11.754300001484808,
+                "mad": 0.379699999029981,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 10.445500000059837,
+                "p95": 11.195699997188058,
+                "mad": 0.4343999971752055,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 383,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "",
+        "sourceHash": "80a7161009ffaf868641acac3f5e49bc5f86021ee1d177f3b1cbb47573513649",
+        "staticInstructions": 11,
+        "dynamicInstructions": 11,
+        "codeBytes": 383,
+        "frameBytes": 0,
+        "spills": 0,
+        "reloads": 0,
+        "peakLive": 1,
+        "spillBytes": 0,
+        "maxFrameBytes": 0,
+        "objectBytes": 0,
+        "machineInstructions": 4,
+        "finalIR": {
+          "instructions": 4,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 11,
+          "calls": 1,
+          "directCalls": 1,
+          "indirectCalls": 0,
+          "externalCalls": 0,
+          "branches": 0,
+          "backedges": 0,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 0,
+          "free": 0,
+          "live": 0,
+          "peak": 0,
+          "invalid": 0
+        },
+        "effect": null,
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 10.0106, 10.4933, 10.2297, 10.3435, 10.4353, 10.4008, 10.8307, 9.6969, 9.9752, 11.2395, 10.0451, 9.979, 9.9211, 9.7923, 10.1049, 10.5848, 10.4293, 10.3742, 10.483, 10.2837, 9.8061, 86.3006, 44.9305, 11.0194, 11.0327, 10.425, 10.8049, 10.3178, 10.7454, 10.3614 ],
+            "executeMs": [ 10.2478, 10.038, 10.1359, 10.2998, 9.9828, 10.3205, 10.2655, 10.0412, 10.7774, 10.8274, 10.9061, 10.3592, 10.8208, 10.1572, 11.0236, 10.248, 10.8079, 10.4103, 10.3424, 9.2596, 9.9517, 118.2551, 10.9849, 10.479, 10.8871, 10.8942, 10.0643, 10.1032, 11.0682, 10.4534 ],
+            "summary": {
+              "compileMs": {
+                "median": 10.387499998614658,
+                "p95": 44.93050000019139,
+                "mad": 0.35015000321436673,
+                "deltaPct": -0.06782399540179451,
+                "review": false
+              },
+              "executeMs": {
+                "median": 10.35079999928712,
+                "p95": 11.068200001318473,
+                "mad": 0.31119999766815454,
+                "deltaPct": -0.9066105095225319,
+                "review": false
+              }
+            },
+            "codeBytes": 383,
+            "deltaPct": {
+              "compileMs": -0.06782399540179451,
+              "executeMs": -0.9066105095225319,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "integer",
+      "mode": "2-stack",
+      "baseline": {
+        "expected": "2342912",
+        "sourceHash": "0955704eba295a62e990d6c01bfd15834bdb1f4953638d622b27d24802aa74fb",
+        "staticInstructions": 83,
+        "dynamicInstructions": 1048622,
+        "codeBytes": 1967,
+        "frameBytes": 96,
+        "spills": 22,
+        "reloads": 32,
+        "peakLive": 8,
+        "spillBytes": 88,
+        "maxFrameBytes": 96,
+        "objectBytes": 0,
+        "machineInstructions": 34,
+        "finalIR": {
+          "instructions": 33,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 1048622,
+          "calls": 4,
+          "directCalls": 1,
+          "indirectCalls": 0,
+          "externalCalls": 3,
+          "branches": 196611,
+          "backedges": 32768,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 1,
+          "free": 1,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 10.5115, 10.795, 10.9418, 11.1524, 12.5035, 10.6524, 12.7068, 11.2549, 13.5316, 12.781, 10.6176, 11.1486, 10.7936, 11.1059, 10.7974, 12.0017, 12.0628, 10.8368, 12.665, 12.461, 11.0516, 12.39, 12.9802, 11.5081, 11.8142, 11.2235, 11.74, 12.5251, 11.0613, 10.7202 ],
+            "executeMs": [ 15.7707, 16.222, 18.3248, 15.4583, 15.1924, 15.5402, 15.7677, 14.7915, 15.662, 17.5328, 15.0214, 15.7526, 16.8298, 14.9542, 16.9747, 15.9502, 17.6557, 16.9012, 18.1334, 16.642, 15.7919, 16.3245, 15.4567, 16.5925, 16.3653, 15.0902, 15.9296, 16.5924, 16.5331, 16.0813 ],
+            "summary": {
+              "compileMs": {
+                "median": 11.239200004638406,
+                "p95": 12.980200001038611,
+                "mad": 0.5469999996421393,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 16.01574999949662,
+                "p95": 18.133400000806432,
+                "mad": 0.5678499983332586,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 1967,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "2342912",
+        "sourceHash": "0955704eba295a62e990d6c01bfd15834bdb1f4953638d622b27d24802aa74fb",
+        "staticInstructions": 83,
+        "dynamicInstructions": 1048622,
+        "codeBytes": 1967,
+        "frameBytes": 96,
+        "spills": 22,
+        "reloads": 32,
+        "peakLive": 8,
+        "spillBytes": 88,
+        "maxFrameBytes": 96,
+        "objectBytes": 0,
+        "machineInstructions": 34,
+        "finalIR": {
+          "instructions": 33,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 1048622,
+          "calls": 4,
+          "directCalls": 1,
+          "indirectCalls": 0,
+          "externalCalls": 3,
+          "branches": 196611,
+          "backedges": 32768,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 1,
+          "free": 1,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "effect": null,
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 11.552, 11.1318, 10.5596, 11.9156, 12.6124, 11.3601, 12.0057, 11.1085, 13.2025, 11.1719, 12.1562, 10.9599, 11.8134, 11.0591, 12.9005, 11.9789, 16.814, 11.7676, 11.5435, 17.3574, 10.9805, 16.0263, 11.337, 12.3006, 15.886, 13.4612, 12.3375, 13.6881, 11.824, 14.2284 ],
+            "executeMs": [ 16.3091, 15.2173, 18.3943, 16.5507, 14.9398, 16.0063, 15.9457, 16.0812, 17.9517, 17.7514, 17.3275, 16.8955, 16.994, 15.4652, 16.5542, 14.8736, 16.0586, 19.95, 16.9569, 15.414, 15.8693, 18.5926, 18.0676, 15.2286, 16.3641, 16.1614, 19.2933, 15.4914, 15.8952, 15.5852 ],
+            "summary": {
+              "compileMs": {
+                "median": 11.947250000957865,
+                "p95": 16.814000002341345,
+                "mad": 0.7954000029712915,
+                "deltaPct": 6.299825575016449,
+                "review": false
+              },
+              "executeMs": {
+                "median": 16.235250001045642,
+                "p95": 19.29329999984475,
+                "mad": 0.7513000018661842,
+                "deltaPct": 1.3705258982933843,
+                "review": false
+              }
+            },
+            "codeBytes": 1967,
+            "deltaPct": {
+              "compileMs": 6.299825575016449,
+              "executeMs": 1.3705258982933843,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "integer",
+      "mode": "2-linear",
+      "baseline": {
+        "expected": "2342912",
+        "sourceHash": "0955704eba295a62e990d6c01bfd15834bdb1f4953638d622b27d24802aa74fb",
+        "staticInstructions": 72,
+        "dynamicInstructions": 770093,
+        "codeBytes": 1497,
+        "frameBytes": 16,
+        "spills": 0,
+        "reloads": 0,
+        "peakLive": 8,
+        "spillBytes": 0,
+        "maxFrameBytes": 16,
+        "objectBytes": 0,
+        "machineInstructions": 34,
+        "finalIR": {
+          "instructions": 33,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 770093,
+          "calls": 4,
+          "directCalls": 1,
+          "indirectCalls": 0,
+          "externalCalls": 3,
+          "branches": 196611,
+          "backedges": 32768,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 1,
+          "free": 1,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 11.9666, 11.4786, 11.4106, 11.4575, 11.1186, 11.3274, 24.9721, 17.4095, 14.1237, 18.1132, 11.4097, 10.8956, 11.7444, 15.1474, 10.8047, 11.3655, 11.4841, 11.2277, 11.8977, 10.6515, 11.0679, 11.3223, 10.6286, 11.3013, 11.9882, 12.4369, 12.1872, 11.0568, 16.2315, 11.5584 ],
+            "executeMs": [ 13.3687, 14.4946, 14.0049, 14.0346, 13.6628, 15.6574, 14.7031, 18.9137, 16.4231, 18.4429, 27.454, 20.6849, 14.0296, 14.2123, 15.3866, 14.6113, 13.0182, 14.368, 14.0423, 16.202, 13.732, 13.8652, 16.6016, 13.5996, 14.5729, 14.991, 13.6328, 18.4187, 15.2207, 15.962 ],
+            "summary": {
+              "compileMs": {
+                "median": 11.468049997347407,
+                "p95": 18.113199999788776,
+                "mad": 0.4204499964544084,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 14.592099996662,
+                "p95": 20.684900002379436,
+                "mad": 0.8946999987529125,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 1497,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "2342912",
+        "sourceHash": "0955704eba295a62e990d6c01bfd15834bdb1f4953638d622b27d24802aa74fb",
+        "staticInstructions": 72,
+        "dynamicInstructions": 770093,
+        "codeBytes": 1497,
+        "frameBytes": 16,
+        "spills": 0,
+        "reloads": 0,
+        "peakLive": 8,
+        "spillBytes": 0,
+        "maxFrameBytes": 16,
+        "objectBytes": 0,
+        "machineInstructions": 34,
+        "finalIR": {
+          "instructions": 33,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 770093,
+          "calls": 4,
+          "directCalls": 1,
+          "indirectCalls": 0,
+          "externalCalls": 3,
+          "branches": 196611,
+          "backedges": 32768,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 1,
+          "free": 1,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "effect": null,
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 10.8523, 10.8061, 11.4215, 11.876, 13.1577, 12.1574, 19.0478, 19.2069, 16.8971, 12.394, 10.9756, 15.9605, 10.9732, 12.5136, 13.3175, 13.6719, 12.6379, 12.3683, 11.3668, 11.3116, 14.4367, 12.2517, 11.3205, 12.1931, 10.6853, 11.1402, 12.0478, 20.1543, 12.3967, 13.2012 ],
+            "executeMs": [ 14.849, 16.1483, 13.3612, 13.9926, 14.4865, 13.0555, 15.7649, 14.4952, 17.5597, 20.3245, 19.8231, 14.4949, 13.4922, 13.3228, 12.7703, 15.9966, 13.8417, 13.8239, 13.4213, 13.7459, 14.1425, 14.7389, 14.1981, 13.7441, 14.3471, 13.3202, 14.1467, 15.1235, 14.5879, 14.8428 ],
+            "summary": {
+              "compileMs": {
+                "median": 12.309999998251442,
+                "p95": 19.206900004064664,
+                "mad": 0.9939499977917876,
+                "deltaPct": 7.341701519428145,
+                "review": false
+              },
+              "executeMs": {
+                "median": 14.27260000127717,
+                "p95": 19.82309999584686,
+                "mad": 0.5732999961765017,
+                "deltaPct": -2.1895408848480846,
+                "review": false
+              }
+            },
+            "codeBytes": 1497,
+            "deltaPct": {
+              "compileMs": 7.341701519428145,
+              "executeMs": -2.1895408848480846,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "float",
+      "mode": "2-stack",
+      "baseline": {
+        "expected": "28672",
+        "sourceHash": "809bcc80e8e0b7a18f05cebabb5161d8e955d0c2846e2818ac69c4462c8b7e0b",
+        "staticInstructions": 69,
+        "dynamicInstructions": 852016,
+        "codeBytes": 1680,
+        "frameBytes": 96,
+        "spills": 21,
+        "reloads": 26,
+        "peakLive": 8,
+        "spillBytes": 84,
+        "maxFrameBytes": 96,
+        "objectBytes": 0,
+        "machineInstructions": 29,
+        "finalIR": {
+          "instructions": 29,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 852016,
+          "calls": 4,
+          "directCalls": 1,
+          "indirectCalls": 0,
+          "externalCalls": 3,
+          "branches": 98307,
+          "backedges": 32768,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 1,
+          "free": 1,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 10.7755, 10.8019, 11.0718, 10.9365, 13.3165, 12.0418, 11.1485, 10.8104, 11.6174, 11.6331, 10.4479, 11.1493, 11.4914, 10.955, 10.39, 12.5017, 11.9455, 10.1486, 10.7209, 15.9199, 13.0788, 13.462, 12.186, 11.0837, 20.9676, 13.1696, 18.7072, 11.6623, 12.4799, 11.1202 ],
+            "executeMs": [ 13.9141, 14.4327, 14.8455, 18.5009, 15.2576, 16.4955, 15.3552, 14.6961, 15.1251, 14.5612, 14.0591, 14.8543, 14.0784, 14.0714, 14.6199, 17.6163, 14.3, 13.8881, 15.0683, 14.9971, 16.1986, 14.8058, 14.6264, 18.0518, 16.4959, 23.298, 18.1472, 14.9848, 15.1621, 15.7108 ],
+            "summary": {
+              "compileMs": {
+                "median": 11.554400000022724,
+                "p95": 18.707199997152202,
+                "mad": 0.7482500004698522,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 14.990949999628356,
+                "p95": 18.500899997889064,
+                "mad": 0.6245999975362793,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 1680,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "28672",
+        "sourceHash": "809bcc80e8e0b7a18f05cebabb5161d8e955d0c2846e2818ac69c4462c8b7e0b",
+        "staticInstructions": 69,
+        "dynamicInstructions": 852016,
+        "codeBytes": 1680,
+        "frameBytes": 96,
+        "spills": 21,
+        "reloads": 26,
+        "peakLive": 8,
+        "spillBytes": 84,
+        "maxFrameBytes": 96,
+        "objectBytes": 0,
+        "machineInstructions": 29,
+        "finalIR": {
+          "instructions": 29,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 852016,
+          "calls": 4,
+          "directCalls": 1,
+          "indirectCalls": 0,
+          "externalCalls": 3,
+          "branches": 98307,
+          "backedges": 32768,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 1,
+          "free": 1,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "effect": null,
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 11.0213, 11.8508, 11.3982, 13.9978, 12.6117, 11.928, 12.3357, 12.3791, 12.0828, 10.7084, 10.8635, 11.4764, 11.3669, 11.2057, 11.7072, 13.8458, 12.8251, 10.9244, 12.7749, 12.51, 14.2003, 11.9596, 15.6372, 11.6437, 15.1722, 13.1218, 12.5233, 12.0128, 11.383, 12.0863 ],
+            "executeMs": [ 14.0878, 14.0883, 16.6963, 15.6516, 16.608, 18.0964, 18.4697, 14.9083, 15.1052, 14.692, 14.2501, 15.4505, 14.3838, 16.0414, 13.8136, 14.6553, 14.5734, 64.1626, 14.9117, 16.3421, 16.1737, 16.6033, 15.6523, 15.8635, 23.3367, 14.3063, 14.8356, 17.3289, 14.963, 16.0424 ],
+            "summary": {
+              "compileMs": {
+                "median": 12.047800002619624,
+                "p95": 15.172200000961311,
+                "mad": 0.6572000056621619,
+                "deltaPct": 4.270234738246281,
+                "review": false
+              },
+              "executeMs": {
+                "median": 15.55105000079493,
+                "p95": 23.336699996434618,
+                "mad": 0.936699998419499,
+                "deltaPct": 3.7362542145791933,
+                "review": false
+              }
+            },
+            "codeBytes": 1680,
+            "deltaPct": {
+              "compileMs": 4.270234738246281,
+              "executeMs": 3.7362542145791933,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "float",
+      "mode": "2-linear",
+      "baseline": {
+        "expected": "28672",
+        "sourceHash": "809bcc80e8e0b7a18f05cebabb5161d8e955d0c2846e2818ac69c4462c8b7e0b",
+        "staticInstructions": 58,
+        "dynamicInstructions": 589868,
+        "codeBytes": 1261,
+        "frameBytes": 16,
+        "spills": 1,
+        "reloads": 1,
+        "peakLive": 8,
+        "spillBytes": 4,
+        "maxFrameBytes": 16,
+        "objectBytes": 0,
+        "machineInstructions": 29,
+        "finalIR": {
+          "instructions": 29,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 589868,
+          "calls": 4,
+          "directCalls": 1,
+          "indirectCalls": 0,
+          "externalCalls": 3,
+          "branches": 98307,
+          "backedges": 32768,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 1,
+          "free": 1,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 11.462, 10.9317, 12.2381, 11.4685, 11.5637, 12.3864, 11.4361, 10.7396, 10.6971, 13.451, 15.066, 12.6258, 12.3858, 14.6407, 13.6453, 17.0969, 11.0207, 10.9186, 11.5842, 12.1961, 11.4114, 10.3742, 11.8474, 13.6744, 11.7318, 12.2276, 12.9641, 10.5392, 11.9088, 13.6473 ],
+            "executeMs": [ 12.5143, 13.472, 13.6752, 13.6929, 12.1361, 13.3588, 13.4773, 12.407, 13.1417, 12.8799, 15.3613, 17.3013, 20.4699, 15.6688, 14.2066, 15.0744, 12.1883, 12.5637, 12.4528, 14.0444, 12.8113, 12.529, 12.9896, 13.6985, 13.6306, 13.0698, 13.1454, 12.3653, 14.4549, 14.611 ],
+            "summary": {
+              "compileMs": {
+                "median": 11.878099998284597,
+                "p95": 15.06599999993341,
+                "mad": 0.8025499992072582,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 13.415400000667432,
+                "p95": 17.301299994869623,
+                "mad": 0.8214500012400094,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 1261,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "28672",
+        "sourceHash": "809bcc80e8e0b7a18f05cebabb5161d8e955d0c2846e2818ac69c4462c8b7e0b",
+        "staticInstructions": 58,
+        "dynamicInstructions": 589868,
+        "codeBytes": 1261,
+        "frameBytes": 16,
+        "spills": 1,
+        "reloads": 1,
+        "peakLive": 8,
+        "spillBytes": 4,
+        "maxFrameBytes": 16,
+        "objectBytes": 0,
+        "machineInstructions": 29,
+        "finalIR": {
+          "instructions": 29,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 589868,
+          "calls": 4,
+          "directCalls": 1,
+          "indirectCalls": 0,
+          "externalCalls": 3,
+          "branches": 98307,
+          "backedges": 32768,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 1,
+          "free": 1,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "effect": null,
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 11.2509, 11.0643, 14.6965, 12.0224, 13.1738, 12.1375, 11.0924, 13.1821, 12.0828, 14.2889, 12.6935, 13.5474, 16.3555, 15.8759, 15.647, 14.1995, 11.4464, 11.1485, 11.4427, 21.4289, 11.858, 11.3394, 11.8067, 12.6793, 11.3624, 11.8252, 12.8825, 11.8249, 11.5848, 12.1553 ],
+            "executeMs": [ 12.3857, 12.8091, 13.3521, 13.3, 12.9654, 12.3799, 13.6848, 12.6648, 14.1755, 14.6571, 14.6509, 14.4852, 16.6035, 15.0158, 14.3041, 15.3635, 14.2498, 13.0224, 12.0625, 14.1384, 15.3288, 13.1173, 14.9545, 13.9595, 13.5756, 13.5045, 13.8177, 13.2523, 13.54, 12.537 ],
+            "summary": {
+              "compileMs": {
+                "median": 12.110150000808062,
+                "p95": 16.35550000355579,
+                "mad": 0.7715499996265862,
+                "deltaPct": 1.9535952934979228,
+                "review": false
+              },
+              "executeMs": {
+                "median": 13.630199999170145,
+                "p95": 15.36350000242237,
+                "mad": 0.6693499963148497,
+                "deltaPct": 1.6011449415747947,
+                "review": false
+              }
+            },
+            "codeBytes": 1261,
+            "deltaPct": {
+              "compileMs": 1.9535952934979228,
+              "executeMs": 1.6011449415747947,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "array",
+      "mode": "2-stack",
+      "baseline": {
+        "expected": "245760",
+        "sourceHash": "05030b25b78638ab841ed25c1c4f26497486d7a061b131e80b6ae7f98f98c7bb",
+        "staticInstructions": 116,
+        "dynamicInstructions": 1016248,
+        "codeBytes": 2682,
+        "frameBytes": 144,
+        "spills": 32,
+        "reloads": 45,
+        "peakLive": 10,
+        "spillBytes": 128,
+        "maxFrameBytes": 144,
+        "objectBytes": 0,
+        "machineInstructions": 49,
+        "finalIR": {
+          "instructions": 48,
+          "indirectLoads": 1,
+          "frameObjects": [],
+          "loads": 4,
+          "stores": 4
+        },
+        "dynamic": {
+          "instructions": 1016248,
+          "calls": 6,
+          "directCalls": 1,
+          "indirectCalls": 0,
+          "externalCalls": 5,
+          "branches": 98358,
+          "backedges": 32784,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 2,
+          "free": 2,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 12.085, 11.3457, 11.6991, 11.481, 14.7123, 11.2469, 11.1574, 10.6156, 13.3965, 13.8829, 11.7729, 11.8353, 11.7797, 10.8448, 11.611, 12.5548, 11.9085, 11.1295, 10.74, 12.3052, 11.6546, 11.294, 11.5251, 12.4365, 11.6273, 11.5512, 10.7309, 11.267, 11.7851, 11.9218 ],
+            "executeMs": [ 15.7415, 14.823, 14.7212, 16.4116, 15.5947, 15.4544, 15.4195, 16.7004, 15.507, 16.095, 15.1623, 15.9753, 15.6833, 15.958, 15.0343, 15.0398, 15.1725, 14.682, 15.4673, 15.0996, 14.699, 15.0052, 14.9475, 15.6814, 15.4543, 15.4652, 16.7593, 16.314, 14.9204, 15.4655 ],
+            "summary": {
+              "compileMs": {
+                "median": 11.640949996944983,
+                "p95": 13.88289999886183,
+                "mad": 0.3604499943321571,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 15.459800000826363,
+                "p95": 16.700400003173854,
+                "mad": 0.4227500030538067,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 2682,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "245760",
+        "sourceHash": "05030b25b78638ab841ed25c1c4f26497486d7a061b131e80b6ae7f98f98c7bb",
+        "staticInstructions": 116,
+        "dynamicInstructions": 1016248,
+        "codeBytes": 2682,
+        "frameBytes": 144,
+        "spills": 32,
+        "reloads": 45,
+        "peakLive": 10,
+        "spillBytes": 128,
+        "maxFrameBytes": 144,
+        "objectBytes": 0,
+        "machineInstructions": 49,
+        "finalIR": {
+          "instructions": 48,
+          "indirectLoads": 1,
+          "frameObjects": [],
+          "loads": 4,
+          "stores": 4
+        },
+        "dynamic": {
+          "instructions": 1016248,
+          "calls": 6,
+          "directCalls": 1,
+          "indirectCalls": 0,
+          "externalCalls": 5,
+          "branches": 98358,
+          "backedges": 32784,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 2,
+          "free": 2,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "effect": null,
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 11.4844, 10.8733, 11.2097, 10.9235, 12.2388, 11.6288, 11.3631, 13.1426, 12.2077, 13.9006, 13.1354, 11.8928, 11.839, 12.2396, 12.3479, 12.274, 12.1545, 14.4255, 11.5495, 12.2263, 11.4026, 11.938, 13.2494, 12.5092, 11.2461, 11.7881, 12.5553, 13.6958, 12.7532, 11.3881 ],
+            "executeMs": [ 14.9322, 15.6931, 15.4899, 15.6945, 16.9288, 14.7871, 15.1476, 15.2918, 15.6052, 15.0091, 15.4726, 16.1622, 15.3024, 15.6765, 18.1704, 15.7681, 19.4853, 15.3046, 15.4637, 15.1328, 15.4764, 16.78, 15.7411, 16.0668, 17.0402, 16.6761, 14.8399, 15.4556, 15.3783, 14.6906 ],
+            "summary": {
+              "compileMs": {
+                "median": 12.181099998997524,
+                "p95": 13.900599995395169,
+                "mad": 0.6018500025675166,
+                "deltaPct": 4.640085235262559,
+                "review": false
+              },
+              "executeMs": {
+                "median": 15.4831500040018,
+                "p95": 18.17039999878034,
+                "mad": 0.31024999771034345,
+                "deltaPct": 0.1510369032858616,
+                "review": false
+              }
+            },
+            "codeBytes": 2682,
+            "deltaPct": {
+              "compileMs": 4.640085235262559,
+              "executeMs": 0.1510369032858616,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "array",
+      "mode": "2-linear",
+      "baseline": {
+        "expected": "245760",
+        "sourceHash": "05030b25b78638ab841ed25c1c4f26497486d7a061b131e80b6ae7f98f98c7bb",
+        "staticInstructions": 98,
+        "dynamicInstructions": 655671,
+        "codeBytes": 2005,
+        "frameBytes": 32,
+        "spills": 2,
+        "reloads": 2,
+        "peakLive": 10,
+        "spillBytes": 8,
+        "maxFrameBytes": 32,
+        "objectBytes": 0,
+        "machineInstructions": 49,
+        "finalIR": {
+          "instructions": 48,
+          "indirectLoads": 1,
+          "frameObjects": [],
+          "loads": 4,
+          "stores": 4
+        },
+        "dynamic": {
+          "instructions": 655671,
+          "calls": 6,
+          "directCalls": 1,
+          "indirectCalls": 0,
+          "externalCalls": 5,
+          "branches": 98358,
+          "backedges": 32784,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 2,
+          "free": 2,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 12.0379, 10.721, 10.6833, 15.0231, 11.4863, 13.2305, 12.5569, 12.0634, 11.616, 12.7437, 11.961, 10.8031, 11.3324, 11.4395, 13.3158, 12.5525, 13.74, 10.9758, 12.1008, 11.7628, 11.4457, 11.7356, 10.8667, 11.8097, 12.0652, 11.6061, 11.3192, 12.3886, 11.7489, 10.6283 ],
+            "executeMs": [ 14.0931, 13.8134, 14.3174, 12.5702, 13.2319, 12.74, 16.1831, 14.3525, 13.5166, 12.9327, 14.7035, 13.3343, 13.3817, 13.3255, 13.3301, 13.3214, 13.0796, 12.8201, 15.425, 12.8872, 12.7846, 12.3216, 12.7933, 12.7242, 13.6128, 13.5644, 13.0834, 13.2959, 13.6662, 13.7064 ],
+            "summary": {
+              "compileMs": {
+                "median": 11.755850002373336,
+                "p95": 13.74000000214437,
+                "mad": 0.4300500040699262,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 13.327799999387935,
+                "p95": 15.425000005052425,
+                "mad": 0.4178499984845985,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 2005,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "245760",
+        "sourceHash": "05030b25b78638ab841ed25c1c4f26497486d7a061b131e80b6ae7f98f98c7bb",
+        "staticInstructions": 98,
+        "dynamicInstructions": 655671,
+        "codeBytes": 2005,
+        "frameBytes": 32,
+        "spills": 2,
+        "reloads": 2,
+        "peakLive": 10,
+        "spillBytes": 8,
+        "maxFrameBytes": 32,
+        "objectBytes": 0,
+        "machineInstructions": 49,
+        "finalIR": {
+          "instructions": 48,
+          "indirectLoads": 1,
+          "frameObjects": [],
+          "loads": 4,
+          "stores": 4
+        },
+        "dynamic": {
+          "instructions": 655671,
+          "calls": 6,
+          "directCalls": 1,
+          "indirectCalls": 0,
+          "externalCalls": 5,
+          "branches": 98358,
+          "backedges": 32784,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 2,
+          "free": 2,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "effect": null,
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 11.9242, 16.2945, 21.8455, 14.4014, 12.0902, 12.8173, 14.6241, 15.4057, 11.4337, 11.3881, 12.6284, 11.4288, 11.6721, 12.5015, 11.948, 11.166, 12.9028, 12.5573, 11.6036, 15.2225, 18.1218, 12.3659, 11.4738, 11.1381, 11.8479, 12.3258, 13.7391, 10.8007, 11.394, 12.2945 ],
+            "executeMs": [ 15.2782, 14.6816, 13.959, 14.4847, 12.8828, 12.335, 17.867, 12.8254, 13.6706, 13.6881, 13.383, 15.0141, 13.8602, 15.866, 12.8907, 12.5562, 13.3155, 12.9277, 13.4644, 21.676, 14.4569, 12.9003, 13.1163, 13.4757, 12.8077, 13.3398, 12.7291, 13.2015, 12.593, 14.1154 ],
+            "summary": {
+              "compileMs": {
+                "median": 12.310149999393616,
+                "p95": 18.1217999997898,
+                "mad": 0.8564000017940998,
+                "deltaPct": 4.71509926469269,
+                "review": false
+              },
+              "executeMs": {
+                "median": 13.423699998384109,
+                "p95": 17.867000002297573,
+                "mad": 0.5695999971067067,
+                "deltaPct": 0.7195486051754907,
+                "review": false
+              }
+            },
+            "codeBytes": 2005,
+            "deltaPct": {
+              "compileMs": 4.71509926469269,
+              "executeMs": 0.7195486051754907,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "recursion",
+      "mode": "2-stack",
+      "baseline": {
+        "expected": "32768",
+        "sourceHash": "b679b9ea93b4aa3491e36d8f1a8197f88dc232594cdead69e2f97511065aca3b",
+        "staticInstructions": 94,
+        "dynamicInstructions": 832561,
+        "codeBytes": 2185,
+        "frameBytes": 112,
+        "spills": 26,
+        "reloads": 32,
+        "peakLive": 8,
+        "spillBytes": 104,
+        "maxFrameBytes": 80,
+        "objectBytes": 0,
+        "machineInstructions": 37,
+        "finalIR": {
+          "instructions": 36,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 832561,
+          "calls": 32772,
+          "directCalls": 32769,
+          "indirectCalls": 0,
+          "externalCalls": 3,
+          "branches": 100355,
+          "backedges": 1024,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 1,
+          "free": 1,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 10.3674, 12.0087, 10.4604, 12.1029, 11.9347, 10.5384, 10.7303, 11.0477, 11.2295, 11.6309, 11.0718, 19.842, 12.9592, 13.2275, 12.2095, 11.376, 13.6901, 11.2641, 11.9645, 11.1366, 12.5962, 12.163, 12.0737, 12.0357, 10.7891, 12.039, 12.5771, 11.4886, 15.909, 11.3156 ],
+            "executeMs": [ 14.1906, 15.4881, 15.6399, 14.3457, 13.6205, 14.8264, 13.5267, 15.3615, 14.731, 15.2495, 20.8146, 14.4268, 15.1729, 14.7396, 16.1435, 17.4293, 14.8462, 15.9964, 14.5972, 15.7945, 15.5733, 13.9091, 14.0165, 13.7863, 14.7892, 14.2474, 15.6786, 14.4579, 21.8368, 13.8486 ],
+            "summary": {
+              "compileMs": {
+                "median": 11.94960000066203,
+                "p95": 15.909000001556706,
+                "mad": 0.666050000290852,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 14.807799998379778,
+                "p95": 20.81460000044899,
+                "mad": 0.7229000002553221,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 2185,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "32768",
+        "sourceHash": "b679b9ea93b4aa3491e36d8f1a8197f88dc232594cdead69e2f97511065aca3b",
+        "staticInstructions": 94,
+        "dynamicInstructions": 832561,
+        "codeBytes": 2185,
+        "frameBytes": 112,
+        "spills": 26,
+        "reloads": 32,
+        "peakLive": 8,
+        "spillBytes": 104,
+        "maxFrameBytes": 80,
+        "objectBytes": 0,
+        "machineInstructions": 37,
+        "finalIR": {
+          "instructions": 36,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 832561,
+          "calls": 32772,
+          "directCalls": 32769,
+          "indirectCalls": 0,
+          "externalCalls": 3,
+          "branches": 100355,
+          "backedges": 1024,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 1,
+          "free": 1,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "effect": null,
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 11.0578, 12.4088, 11.609, 11.7095, 13.4887, 11.3875, 11.7894, 12.2436, 11.9848, 11.976, 13.6795, 12.6371, 11.7937, 11.256, 13.5461, 11.4281, 13.4632, 12.6398, 11.5636, 11.4684, 11.3531, 12.12, 12.1029, 11.7601, 11.0512, 12.5344, 13.5032, 13.3041, 14.1609, 11.549 ],
+            "executeMs": [ 13.9132, 14.6764, 13.624, 13.8645, 15.1391, 14.6387, 13.8562, 15.1531, 14.3634, 15.5898, 16.0972, 15.0437, 16.9684, 16.3475, 15.5305, 14.5089, 14.2714, 14.2945, 13.5557, 14.7257, 15.3719, 14.2314, 17.3298, 14.4262, 14.3518, 14.6162, 14.6303, 16.7647, 15.8828, 19.496 ],
+            "summary": {
+              "compileMs": {
+                "median": 11.980400002357783,
+                "p95": 13.679499999852851,
+                "mad": 0.5531500028155278,
+                "deltaPct": 0.25774922753938334,
+                "review": false
+              },
+              "executeMs": {
+                "median": 14.657550000265473,
+                "p95": 17.329800000879914,
+                "mad": 0.6049499970686156,
+                "deltaPct": -1.0146679326486385,
+                "review": false
+              }
+            },
+            "codeBytes": 2185,
+            "deltaPct": {
+              "compileMs": 0.25774922753938334,
+              "executeMs": -1.0146679326486385,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "recursion",
+      "mode": "2-linear",
+      "baseline": {
+        "expected": "32768",
+        "sourceHash": "b679b9ea93b4aa3491e36d8f1a8197f88dc232594cdead69e2f97511065aca3b",
+        "staticInstructions": 94,
+        "dynamicInstructions": 734262,
+        "codeBytes": 1971,
+        "frameBytes": 48,
+        "spills": 2,
+        "reloads": 4,
+        "peakLive": 8,
+        "spillBytes": 8,
+        "maxFrameBytes": 32,
+        "objectBytes": 0,
+        "machineInstructions": 37,
+        "finalIR": {
+          "instructions": 36,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 734262,
+          "calls": 32772,
+          "directCalls": 32769,
+          "indirectCalls": 0,
+          "externalCalls": 3,
+          "branches": 100355,
+          "backedges": 1024,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 1,
+          "free": 1,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 11.2738, 11.7979, 16.6008, 12.2971, 11.9375, 11.5282, 12.9129, 11.2077, 14.6473, 11.0795, 11.952, 46.4104, 11.6341, 11.9994, 10.8456, 12.9037, 11.9239, 11.0888, 12.1444, 13.4661, 11.4557, 11.2694, 11.9602, 12.2593, 11.605, 11.2669, 12.3362, 11.8958, 13.3377, 12.2106 ],
+            "executeMs": [ 14.0487, 13.3311, 25.0354, 15.9047, 13.3566, 16.1888, 13.1712, 16.4834, 14.2704, 13.422, 13.298, 14.6217, 17.2838, 14.5541, 15.8698, 14.6268, 13.3112, 16.0302, 13.1051, 13.3215, 13.2359, 13.2142, 14.1701, 13.4152, 13.8337, 13.0519, 14.0307, 13.4385, 14.4927, 14.4185 ],
+            "summary": {
+              "compileMs": {
+                "median": 11.944750000111526,
+                "p95": 16.600800001469906,
+                "mad": 0.45279999903868884,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 14.039699999557342,
+                "p95": 17.283799999859184,
+                "mad": 0.7134000006772112,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 1971,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "32768",
+        "sourceHash": "b679b9ea93b4aa3491e36d8f1a8197f88dc232594cdead69e2f97511065aca3b",
+        "staticInstructions": 94,
+        "dynamicInstructions": 734262,
+        "codeBytes": 1971,
+        "frameBytes": 48,
+        "spills": 2,
+        "reloads": 4,
+        "peakLive": 8,
+        "spillBytes": 8,
+        "maxFrameBytes": 32,
+        "objectBytes": 0,
+        "machineInstructions": 37,
+        "finalIR": {
+          "instructions": 36,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 734262,
+          "calls": 32772,
+          "directCalls": 32769,
+          "indirectCalls": 0,
+          "externalCalls": 3,
+          "branches": 100355,
+          "backedges": 1024,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 1,
+          "free": 1,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "effect": null,
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 11.4393, 11.3673, 14.01, 12.1353, 11.7601, 11.8586, 14.1076, 12.3016, 11.5396, 10.7201, 16.2986, 12.2675, 11.8708, 11.6102, 12.5231, 12.7834, 11.072, 11.3523, 16.1523, 11.2913, 11.357, 11.9521, 11.6049, 11.9414, 12.2772, 12.0441, 12.6241, 12.8414, 11.4704, 11.6292 ],
+            "executeMs": [ 15.1258, 15.2723, 18.1454, 16.8444, 14.4381, 13.691, 16.1829, 16.0833, 14.759, 188.1648, 23.237, 13.7332, 13.9163, 13.2305, 12.9771, 13.6542, 15.1164, 13.8344, 13.9562, 14.1146, 14.2305, 13.4561, 14.1838, 12.8358, 14.4598, 14.2646, 13.3261, 14.4595, 12.7419, 13.6607 ],
+            "summary": {
+              "compileMs": {
+                "median": 11.906099996849662,
+                "p95": 16.15229999879375,
+                "mad": 0.45124999815016054,
+                "deltaPct": -0.3235731452018942,
+                "review": false
+              },
+              "executeMs": {
+                "median": 14.207150001311675,
+                "p95": 23.23700000124518,
+                "mad": 0.6519999988086056,
+                "deltaPct": 1.1926893150110862,
+                "review": false
+              }
+            },
+            "codeBytes": 1971,
+            "deltaPct": {
+              "compileMs": -0.3235731452018942,
+              "executeMs": 1.1926893150110862,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "interface",
+      "mode": "2-stack",
+      "baseline": {
+        "expected": "557056",
+        "sourceHash": "67b88a9d05fd3619bab3880c095d560fade4e5d57bdf45ca23ef14dfc9906e44",
+        "staticInstructions": 221,
+        "dynamicInstructions": 2097291,
+        "codeBytes": 5493,
+        "frameBytes": 304,
+        "spills": 58,
+        "reloads": 80,
+        "peakLive": 9,
+        "spillBytes": 232,
+        "maxFrameBytes": 176,
+        "objectBytes": 0,
+        "machineInstructions": 87,
+        "finalIR": {
+          "instructions": 81,
+          "indirectLoads": 3,
+          "frameObjects": [],
+          "loads": 8,
+          "stores": 12
+        },
+        "dynamic": {
+          "instructions": 2097291,
+          "calls": 65544,
+          "directCalls": 32770,
+          "indirectCalls": 32769,
+          "externalCalls": 5,
+          "branches": 98308,
+          "backedges": 32768,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 2,
+          "free": 2,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 11.808, 11.3926, 12.2443, 11.9854, 11.5316, 11.2972, 12.3082, 12.8856, 11.9558, 12.2473, 11.9964, 11.383, 11.5037, 11.5751, 12.3117, 11.3834, 11.355, 11.6124, 11.6083, 12.3116, 12.4082, 13.1879, 27.8269, 25.7602, 26.3112, 26.6873, 25.8246, 27.7457, 26.5499, 11.6996 ],
+            "executeMs": [ 20.6141, 21.2829, 20.3985, 20.0311, 21.2195, 20.9892, 21.06, 24.2116, 20.0772, 20.7521, 21.4385, 20.5735, 20.2074, 19.5754, 20.6298, 20.3234, 21.939, 21.7617, 20.9541, 20.4567, 22.1711, 20.4195, 28.8568, 28.6592, 28.2798, 28.3349, 31.4562, 29.2704, 20.0847, 20.408 ],
+            "summary": {
+              "compileMs": {
+                "median": 12.12034999844036,
+                "p95": 27.745700004743412,
+                "mad": 0.6026999944879208,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 20.971649999410147,
+                "p95": 29.2704000021331,
+                "mad": 0.7062499971652869,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 5493,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "557056",
+        "sourceHash": "67b88a9d05fd3619bab3880c095d560fade4e5d57bdf45ca23ef14dfc9906e44",
+        "staticInstructions": 221,
+        "dynamicInstructions": 2097291,
+        "codeBytes": 5493,
+        "frameBytes": 304,
+        "spills": 58,
+        "reloads": 80,
+        "peakLive": 9,
+        "spillBytes": 232,
+        "maxFrameBytes": 176,
+        "objectBytes": 0,
+        "machineInstructions": 87,
+        "finalIR": {
+          "instructions": 81,
+          "indirectLoads": 3,
+          "frameObjects": [],
+          "loads": 8,
+          "stores": 12
+        },
+        "dynamic": {
+          "instructions": 2097291,
+          "calls": 65544,
+          "directCalls": 32770,
+          "indirectCalls": 32769,
+          "externalCalls": 5,
+          "branches": 98308,
+          "backedges": 32768,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 2,
+          "free": 2,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "effect": null,
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 12.5768, 12.4208, 11.9944, 12.7478, 12.2396, 12.8095, 13.3012, 13.6275, 12.5734, 12.9614, 11.9634, 12.1917, 12.8528, 11.667, 11.446, 11.8934, 13.7947, 11.7303, 13.305, 13.629, 13.7807, 11.7958, 508.715, 25.9726, 11.9817, 23.513, 24.0229, 25.1977, 12.3673, 11.8631 ],
+            "executeMs": [ 20.3377, 19.4538, 19.4338, 20.9853, 21.4513, 21.5914, 20.6038, 19.5035, 20.2553, 19.8233, 20.2453, 19.8139, 20.5558, 19.7186, 21.3584, 20.1699, 20.4492, 20.2474, 20.0711, 20.1259, 21.4976, 20.2776, 27.4661, 28.9773, 20.1414, 26.1566, 26.6171, 26.6114, 19.7237, 20.2659 ],
+            "summary": {
+              "compileMs": {
+                "median": 12.662299999647075,
+                "p95": 25.972600000386592,
+                "mad": 0.7338999967032578,
+                "deltaPct": 4.471405539249718,
+                "review": false
+              },
+              "executeMs": {
+                "median": 20.27174999966519,
+                "p95": 27.46610000031069,
+                "mad": 0.5029499989177566,
+                "deltaPct": -3.3373625812210483,
+                "review": false
+              }
+            },
+            "codeBytes": 5493,
+            "deltaPct": {
+              "compileMs": 4.471405539249718,
+              "executeMs": -3.3373625812210483,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "interface",
+      "mode": "2-linear",
+      "baseline": {
+        "expected": "557056",
+        "sourceHash": "67b88a9d05fd3619bab3880c095d560fade4e5d57bdf45ca23ef14dfc9906e44",
+        "staticInstructions": 184,
+        "dynamicInstructions": 1540215,
+        "codeBytes": 4256,
+        "frameBytes": 128,
+        "spills": 3,
+        "reloads": 10,
+        "peakLive": 9,
+        "spillBytes": 12,
+        "maxFrameBytes": 48,
+        "objectBytes": 0,
+        "machineInstructions": 87,
+        "finalIR": {
+          "instructions": 81,
+          "indirectLoads": 3,
+          "frameObjects": [],
+          "loads": 8,
+          "stores": 12
+        },
+        "dynamic": {
+          "instructions": 1540215,
+          "calls": 65544,
+          "directCalls": 32770,
+          "indirectCalls": 32769,
+          "externalCalls": 5,
+          "branches": 98308,
+          "backedges": 32768,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 2,
+          "free": 2,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 26.3271, 27.5008, 27.5898, 28.1376, 28.2433, 27.4529, 12.6614, 12.2158, 28.5887, 13.4972, 12.8204, 12.6584, 11.5692, 11.9344, 11.8245, 11.7599, 11.5222, 12.0821, 12.5218, 12.5964, 12.1984, 13.1231, 12.3265, 11.3052, 11.8105, 12.2681, 12.2035, 13.8918, 13.6933, 12.5985 ],
+            "executeMs": [ 25.7902, 25.5387, 27.709, 29.4072, 26.478, 25.6128, 17.6913, 17.1106, 25.7777, 17.0668, 17.062, 17.9028, 16.717, 17.5177, 17.4555, 17.8971, 18.3025, 17.6041, 17.0028, 17.7968, 16.598, 17.3088, 18.3094, 17.48, 19.2659, 18.5147, 16.7867, 16.6946, 18.2519, 17.5648 ],
+            "summary": {
+              "compileMs": {
+                "median": 12.597450000612298,
+                "p95": 28.243300002941396,
+                "mad": 0.7799500017426908,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 17.744049997418188,
+                "p95": 27.709000001777895,
+                "mad": 0.6796499947085977,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 4256,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "557056",
+        "sourceHash": "67b88a9d05fd3619bab3880c095d560fade4e5d57bdf45ca23ef14dfc9906e44",
+        "staticInstructions": 184,
+        "dynamicInstructions": 1540215,
+        "codeBytes": 4256,
+        "frameBytes": 128,
+        "spills": 3,
+        "reloads": 10,
+        "peakLive": 9,
+        "spillBytes": 12,
+        "maxFrameBytes": 48,
+        "objectBytes": 0,
+        "machineInstructions": 87,
+        "finalIR": {
+          "instructions": 81,
+          "indirectLoads": 3,
+          "frameObjects": [],
+          "loads": 8,
+          "stores": 12
+        },
+        "dynamic": {
+          "instructions": 1540215,
+          "calls": 65544,
+          "directCalls": 32770,
+          "indirectCalls": 32769,
+          "externalCalls": 5,
+          "branches": 98308,
+          "backedges": 32768,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 2,
+          "free": 2,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "effect": null,
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 11.6789, 25.3063, 23.5965, 33.5489, 14.6205, 23.9539, 12.115, 12.2741, 13.8245, 23.4436, 11.9144, 12.6423, 25.5391, 12.238, 12.2672, 13.3257, 12.5406, 13.3051, 15.9872, 13.6927, 13.3547, 11.6097, 11.8251, 13.8416, 12.8119, 13.259, 13.1378, 13.8601, 13.2658, 12.5642 ],
+            "executeMs": [ 17.1034, 24.4746, 23.5864, 24.5105, 17.4496, 24.2586, 17.1141, 16.9197, 16.7322, 32.3629, 17.7503, 17.0639, 16.3831, 17.9862, 17.8681, 17.1116, 18.1799, 16.4, 16.7473, 17.4087, 16.9312, 18.9001, 17.9964, 18.1966, 18.4753, 17.3244, 16.482, 17.1054, 17.7438, 18.0938 ],
+            "summary": {
+              "compileMs": {
+                "median": 13.285450000694254,
+                "p95": 25.539100002788473,
+                "mad": 1.0148000001208857,
+                "deltaPct": 5.461422748639744,
+                "review": false
+              },
+              "executeMs": {
+                "median": 17.59669999955804,
+                "p95": 24.510499999450985,
+                "mad": 0.5915499968978111,
+                "deltaPct": -0.8304191990080478,
+                "review": false
+              }
+            },
+            "codeBytes": 4256,
+            "deltaPct": {
+              "compileMs": 5.461422748639744,
+              "executeMs": -0.8304191990080478,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "closure",
+      "mode": "2-stack",
+      "baseline": {
+        "expected": "32768",
+        "sourceHash": "27d40490e07cb5f40c8817b84589642c2066d662d5c4b9f0830a8389cd2d3d5a",
+        "staticInstructions": 287,
+        "dynamicInstructions": 1835216,
+        "codeBytes": 7893,
+        "frameBytes": 400,
+        "spills": 66,
+        "reloads": 96,
+        "peakLive": 9,
+        "spillBytes": 264,
+        "maxFrameBytes": 160,
+        "objectBytes": 0,
+        "machineInstructions": 115,
+        "finalIR": {
+          "instructions": 104,
+          "indirectLoads": 6,
+          "frameObjects": [],
+          "loads": 18,
+          "stores": 22
+        },
+        "dynamic": {
+          "instructions": 1835216,
+          "calls": 32782,
+          "directCalls": 5,
+          "indirectCalls": 32770,
+          "externalCalls": 7,
+          "branches": 98307,
+          "backedges": 32768,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 3,
+          "free": 3,
+          "live": 0,
+          "peak": 2,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 13.9422, 12.385, 31.6151, 13.3253, 34.7926, 28.3802, 29.4136, 28.9148, 12.6109, 12.4032, 11.9077, 12.1923, 28.9562, 12.5403, 12.2909, 15.349, 28.2686, 15.9367, 28.6802, 26.7105, 28.3298, 28.8333, 31.1958, 357.0387, 184.7885, 41.5334, 27.7743, 11.5049, 30.6361, 18.8723 ],
+            "executeMs": [ 19.1384, 20.102, 28.4562, 21.1902, 29.1529, 28.9022, 28.0004, 27.5126, 20.2719, 19.6392, 19.6735, 20.3491, 28.5165, 19.6778, 19.1522, 19.6445, 28.1183, 26.1293, 28.8418, 19.9188, 29.36, 27.5136, 52.8374, 32.7867, 34.0827, 34.2156, 28.1668, 19.2129, 31.9237, 22.2743 ],
+            "summary": {
+              "compileMs": {
+                "median": 28.02144999805023,
+                "p95": 184.78849999519298,
+                "mad": 10.616949995892355,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 27.513100005307933,
+                "p95": 34.21560000424506,
+                "mad": 5.79825000022538,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 7893,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "32768",
+        "sourceHash": "27d40490e07cb5f40c8817b84589642c2066d662d5c4b9f0830a8389cd2d3d5a",
+        "staticInstructions": 287,
+        "dynamicInstructions": 1835216,
+        "codeBytes": 7893,
+        "frameBytes": 400,
+        "spills": 66,
+        "reloads": 96,
+        "peakLive": 9,
+        "spillBytes": 264,
+        "maxFrameBytes": 160,
+        "objectBytes": 0,
+        "machineInstructions": 115,
+        "finalIR": {
+          "instructions": 104,
+          "indirectLoads": 6,
+          "frameObjects": [],
+          "loads": 18,
+          "stores": 22
+        },
+        "dynamic": {
+          "instructions": 1835216,
+          "calls": 32782,
+          "directCalls": 5,
+          "indirectCalls": 32770,
+          "externalCalls": 7,
+          "branches": 98307,
+          "backedges": 32768,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 3,
+          "free": 3,
+          "live": 0,
+          "peak": 2,
+          "invalid": 0
+        },
+        "effect": null,
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 14.2381, 12.9272, 13.6383, 25.1236, 19.8179, 24.6172, 13.2345, 23.6938, 12.7604, 15.6224, 13.4083, 24.141, 12.3619, 12.596, 13.262, 14.3807, 12.7545, 24.23, 24.2574, 24.8346, 31.1615, 26.6372, 14.5677, 25.3372, 25.9042, 94.8722, 32.419, 23.0567, 12.9537, 30.6838 ],
+            "executeMs": [ 20.1123, 18.949, 19.1363, 36.2528, 43.804, 26.3842, 22.0063, 25.2711, 20.2462, 19.367, 19.3761, 25.6214, 19.7933, 18.8237, 19.3664, 20.2866, 19.7023, 37.6192, 26.4112, 26.2253, 28.3274, 28.9313, 22.7753, 33.6448, 33.5606, 29.8852, 35.5184, 25.65, 21.3982, 55.2035 ],
+            "summary": {
+              "compileMs": {
+                "median": 21.437299998069648,
+                "p95": 32.41899999557063,
+                "mad": 7.127900000341469,
+                "deltaPct": -23.496821186764837,
+                "review": false
+              },
+              "executeMs": {
+                "median": 25.446250001550652,
+                "p95": 43.80400000081863,
+                "mad": 5.49345000035828,
+                "deltaPct": -7.512239636240691,
+                "review": false
+              }
+            },
+            "codeBytes": 7893,
+            "deltaPct": {
+              "compileMs": -23.496821186764837,
+              "executeMs": -7.512239636240691,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "closure",
+      "mode": "2-linear",
+      "baseline": {
+        "expected": "32768",
+        "sourceHash": "27d40490e07cb5f40c8817b84589642c2066d662d5c4b9f0830a8389cd2d3d5a",
+        "staticInstructions": 232,
+        "dynamicInstructions": 1245359,
+        "codeBytes": 6282,
+        "frameBytes": 208,
+        "spills": 4,
+        "reloads": 18,
+        "peakLive": 9,
+        "spillBytes": 16,
+        "maxFrameBytes": 48,
+        "objectBytes": 0,
+        "machineInstructions": 115,
+        "finalIR": {
+          "instructions": 104,
+          "indirectLoads": 6,
+          "frameObjects": [],
+          "loads": 18,
+          "stores": 22
+        },
+        "dynamic": {
+          "instructions": 1245359,
+          "calls": 32782,
+          "directCalls": 5,
+          "indirectCalls": 32770,
+          "externalCalls": 7,
+          "branches": 98307,
+          "backedges": 32768,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 3,
+          "free": 3,
+          "live": 0,
+          "peak": 2,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 28.1029, 38.5832, 27.6164, 12.2282, 12.4282, 12.4495, 11.2837, 13.6793, 18.6768, 18.9867, 12.523, 15.8984, 12.0756, 14.0388, 12.9694, 12.9179, 12.9998, 17.366, 13.786, 13.7286, 19.4144, 12.0685, 15.2138, 12.1824, 11.9404, 11.9422, 13.9589, 14.2245, 13.837, 12.444 ],
+            "executeMs": [ 25.4025, 27.1101, 29.6911, 15.9942, 16.9865, 15.5948, 17.2331, 24.3517, 27.8216, 16.1177, 17.0629, 16.9066, 18.0518, 16.8437, 16.6709, 19.1603, 16.4019, 16.8436, 16.0112, 16.8426, 16.5872, 17.3093, 19.8694, 18.1743, 16.77, 16.8851, 16.1242, 16.4785, 15.8418, 16.3606 ],
+            "summary": {
+              "compileMs": {
+                "median": 13.703949996852316,
+                "p95": 28.102900003432296,
+                "mad": 1.4928000018699095,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 16.864400000486057,
+                "p95": 27.82160000060685,
+                "mad": 0.6219999995664693,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 6282,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          },
+          {
+            "compileMs": [ 13.6486, 11.704, 12.0438, 13.2962, 12.9299, 12.4118, 11.6946, 13.2139, 11.5409, 13.357, 13.4917, 11.57, 12.3377, 12.5472, 12.9603, 11.4173, 12.1646, 13.5094, 14.4984, 11.7191, 11.9788, 11.953, 12.0744, 12.6811, 13.6621, 11.6493, 11.9913, 12.6176, 12.3041, 14.0173 ],
+            "executeMs": [ 15.4399, 16.1547, 17.3982, 15.5306, 16.794, 15.6196, 21.4004, 16.0079, 16.1956, 16.8551, 15.9143, 15.2693, 17.1035, 16.3421, 16.5714, 16.391, 15.8188, 15.7138, 15.7817, 16.8505, 16.6998, 16.7865, 16.4715, 16.482, 15.4026, 16.8438, 17.0632, 16.4833, 16.472, 15.9506 ],
+            "summary": {
+              "compileMs": {
+                "median": 12.37474999652477,
+                "p95": 14.017300003615674,
+                "mad": 0.66319999677944,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 16.431249998277053,
+                "p95": 17.398199997842312,
+                "mad": 0.4236000022501685,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 6282,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          },
+          {
+            "compileMs": [ 14.4032, 12.7562, 12.8555, 11.6836, 14.9212, 12.8302, 12.3959, 12.9337, 12.2821, 12.0461, 11.4806, 12.8342, 11.6051, 12.0329, 11.8441, 12.1999, 12.4062, 11.2243, 13.0211, 11.9972, 12.5042, 13.535, 11.3731, 13.1388, 11.6938, 11.0827, 12.8198, 12.5398, 12.3651, 11.5769 ],
+            "executeMs": [ 16.567, 15.702, 16.1532, 15.8811, 16.6865, 16.6594, 16.4437, 16.4564, 16.926, 16.5649, 15.7138, 16.1667, 15.9148, 15.2385, 15.6944, 18.5714, 16.614, 15.5296, 15.5798, 15.3864, 19.3503, 16.0488, 16.8946, 15.6279, 16.2359, 16.0849, 15.4982, 15.1557, 16.7148, 20.038 ],
+            "summary": {
+              "compileMs": {
+                "median": 12.380500003928319,
+                "p95": 14.403199995285831,
+                "mad": 0.5056999980297405,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 16.159949998836964,
+                "p95": 19.350299997313414,
+                "mad": 0.4824999996344559,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 6282,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "32768",
+        "sourceHash": "27d40490e07cb5f40c8817b84589642c2066d662d5c4b9f0830a8389cd2d3d5a",
+        "staticInstructions": 232,
+        "dynamicInstructions": 1245359,
+        "codeBytes": 6282,
+        "frameBytes": 208,
+        "spills": 4,
+        "reloads": 18,
+        "peakLive": 9,
+        "spillBytes": 16,
+        "maxFrameBytes": 48,
+        "objectBytes": 0,
+        "machineInstructions": 115,
+        "finalIR": {
+          "instructions": 104,
+          "indirectLoads": 6,
+          "frameObjects": [],
+          "loads": 18,
+          "stores": 22
+        },
+        "dynamic": {
+          "instructions": 1245359,
+          "calls": 32782,
+          "directCalls": 5,
+          "indirectCalls": 32770,
+          "externalCalls": 7,
+          "branches": 98307,
+          "backedges": 32768,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 3,
+          "free": 3,
+          "live": 0,
+          "peak": 2,
+          "invalid": 0
+        },
+        "effect": null,
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 12.9434, 30.4346, 12.4206, 24.1619, 12.8215, 12.2534, 12.3641, 12.9407, 70.1459, 14.4158, 13.4045, 13.6407, 12.9832, 12.7937, 12.4466, 12.1519, 17.3269, 15.3233, 13.3571, 16.9372, 12.9345, 12.0766, 12.9163, 13.3487, 13.6545, 13.1487, 15.8611, 14.8382, 14.9615, 12.4803 ],
+            "executeMs": [ 16.3326, 27.3961, 16.2439, 21.6715, 15.672, 15.4961, 15.1775, 17.8302, 21.5401, 15.4882, 16.9066, 18.7383, 16.0142, 19.3046, 18.7919, 18.4745, 19.5063, 16.6134, 18.629, 21.5872, 20.121, 17.2392, 15.7021, 15.9014, 17.7227, 17.8927, 16.5383, 17.8953, 19.2682, 17.0383 ],
+            "summary": {
+              "compileMs": {
+                "median": 13.24870000462397,
+                "p95": 30.43459999753395,
+                "mad": 0.8151000038196798,
+                "deltaPct": -3.3220348318033333,
+                "review": false
+              },
+              "executeMs": {
+                "median": 17.776449996745214,
+                "p95": 21.67149999877438,
+                "mad": 1.5099500087671913,
+                "deltaPct": 5.408137830179971,
+                "review": false
+              }
+            },
+            "codeBytes": 6282,
+            "deltaPct": {
+              "compileMs": -3.3220348318033333,
+              "executeMs": 5.408137830179971,
+              "codeBytes": 0.0
+            },
+            "flagged": [
+              "executeMs"
+            ]
+          },
+          {
+            "compileMs": [ 12.3773, 12.86, 12.4746, 13.8049, 11.9099, 13.1861, 12.9368, 12.926, 12.299, 12.2962, 13.1401, 13.1038, 12.85, 14.6444, 12.3413, 12.6208, 13.8175, 13.9492, 11.743, 12.518, 12.6238, 13.3213, 12.1276, 12.948, 12.5194, 12.2017, 13.6569, 12.2793, 12.0358, 12.8824 ],
+            "executeMs": [ 16.5092, 15.8335, 16.0869, 15.9069, 16.4176, 15.8857, 16.4304, 17.1704, 16.1162, 15.8741, 17.158, 15.6915, 16.9719, 15.9221, 16.5197, 16.3144, 17.0095, 16.6801, 16.061, 16.5658, 17.0694, 16.225, 16.1979, 16.0251, 15.4402, 16.5389, 16.2676, 15.5362, 16.3208, 15.7325 ],
+            "summary": {
+              "compileMs": {
+                "median": 12.736899996525608,
+                "p95": 13.949199994385708,
+                "mad": 0.42055000449181534,
+                "deltaPct": 2.926523768985567,
+                "review": false
+              },
+              "executeMs": {
+                "median": 16.246299997874303,
+                "p95": 17.158000002382323,
+                "mad": 0.3218499987269752,
+                "deltaPct": -1.1255990896745116,
+                "review": false
+              }
+            },
+            "codeBytes": 6282,
+            "deltaPct": {
+              "compileMs": 2.926523768985567,
+              "executeMs": -1.1255990896745116,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          },
+          {
+            "compileMs": [ 14.3572, 13.0397, 12.7751, 12.7676, 12.9908, 13.3133, 12.9352, 12.6654, 12.8851, 13.1893, 13.7247, 12.0393, 12.4933, 17.3472, 13.1811, 15.6899, 14.0918, 13.0877, 13.3153, 12.3261, 11.9699, 12.3335, 12.5119, 11.7881, 12.3119, 12.4936, 12.7093, 12.0899, 13.5701, 11.926 ],
+            "executeMs": [ 16.7679, 16.1183, 16.0338, 16.6326, 16.0323, 16.4307, 16.3106, 15.4812, 16.7133, 16.0275, 15.8749, 16.065, 16.0581, 17.5479, 15.9473, 19.7179, 15.9296, 15.7155, 16.4768, 15.3311, 15.6657, 15.3867, 15.2109, 16.3822, 16.6108, 15.8993, 16.4548, 16.561, 16.6369, 16.1591 ],
+            "summary": {
+              "compileMs": {
+                "median": 12.830099996790523,
+                "p95": 15.689899999415502,
+                "mad": 0.4842000016651582,
+                "deltaPct": 3.631517246634197,
+                "review": false
+              },
+              "executeMs": {
+                "median": 16.091650002636015,
+                "p95": 17.54790000268258,
+                "mad": 0.36964999890187755,
+                "deltaPct": -0.42264979907651323,
+                "review": false
+              }
+            },
+            "codeBytes": 6282,
+            "deltaPct": {
+              "compileMs": 3.631517246634197,
+              "executeMs": -0.42264979907651323,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "arc",
+      "mode": "2-stack",
+      "baseline": {
+        "expected": "8128",
+        "sourceHash": "3cf94c141573fcbb77796fa34e3e60940b78e1004a5f9f23f5cc39e83c9918ce",
+        "staticInstructions": 267,
+        "dynamicInstructions": 22038,
+        "codeBytes": 6074,
+        "frameBytes": 304,
+        "spills": 58,
+        "reloads": 86,
+        "peakLive": 7,
+        "spillBytes": 232,
+        "maxFrameBytes": 96,
+        "objectBytes": 0,
+        "machineInstructions": 117,
+        "finalIR": {
+          "instructions": 113,
+          "indirectLoads": 2,
+          "frameObjects": [],
+          "loads": 14,
+          "stores": 20
+        },
+        "dynamic": {
+          "instructions": 22038,
+          "calls": 2450,
+          "directCalls": 258,
+          "indirectCalls": 128,
+          "externalCalls": 2064,
+          "branches": 1166,
+          "backedges": 257,
+          "incref": 257,
+          "decref": 128,
+          "pin": 256,
+          "unpin": 256
+        },
+        "heap": {
+          "alloc": 129,
+          "free": 129,
+          "live": 0,
+          "peak": 129,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 13.6128, 13.4886, 12.0509, 12.3237, 13.3642, 12.9145, 14.0589, 13.4033, 11.8464, 13.1239, 13.4888, 12.9622, 13.8845, 13.2724, 13.3372, 12.8191, 13.7067, 16.6742, 13.4236, 12.8125, 14.2313, 12.9513, 13.3127, 12.8216, 17.1973, 12.8753, 19.7066, 12.4239, 13.263, 12.7253 ],
+            "executeMs": [ 11.4219, 12.4672, 12.4831, 11.8964, 10.8452, 11.054, 12.5586, 12.1174, 12.4467, 13.3049, 11.9709, 11.6846, 10.5891, 12.1853, 12.0414, 13.516, 15.4471, 14.1397, 11.8618, 11.8203, 11.7194, 11.1659, 11.9097, 11.3051, 11.1876, 11.1997, 11.2731, 11.3884, 12.0928, 11.1234 ],
+            "summary": {
+              "compileMs": {
+                "median": 13.292550000187475,
+                "p95": 17.19730000331765,
+                "mad": 0.41569999666535296,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 11.879099998623133,
+                "p95": 14.13969999703113,
+                "mad": 0.581050004257122,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 6074,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "8128",
+        "sourceHash": "3cf94c141573fcbb77796fa34e3e60940b78e1004a5f9f23f5cc39e83c9918ce",
+        "staticInstructions": 259,
+        "dynamicInstructions": 21270,
+        "codeBytes": 5900,
+        "frameBytes": 288,
+        "spills": 57,
+        "reloads": 83,
+        "peakLive": 7,
+        "spillBytes": 228,
+        "maxFrameBytes": 96,
+        "objectBytes": 0,
+        "machineInstructions": 113,
+        "finalIR": {
+          "instructions": 109,
+          "indirectLoads": 2,
+          "frameObjects": [],
+          "loads": 13,
+          "stores": 17
+        },
+        "dynamic": {
+          "instructions": 21270,
+          "calls": 2450,
+          "directCalls": 258,
+          "indirectCalls": 128,
+          "externalCalls": 2064,
+          "branches": 1166,
+          "backedges": 257,
+          "incref": 257,
+          "decref": 128,
+          "pin": 256,
+          "unpin": 256
+        },
+        "heap": {
+          "alloc": 129,
+          "free": 129,
+          "live": 0,
+          "peak": 129,
+          "invalid": 0
+        },
+        "effect": null,
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 14.1305, 12.8508, 13.3805, 12.7736, 14.3407, 13.1063, 12.9789, 13.4284, 14.1038, 12.8463, 12.4077, 12.957, 14.3364, 14.073, 12.7553, 17.7303, 13.1428, 16.2544, 15.8994, 14.5939, 13.6008, 13.1132, 13.6458, 13.4199, 13.0499, 16.2052, 16.0039, 14.772, 13.474, 13.4935 ],
+            "executeMs": [ 10.981, 11.6057, 11.6359, 11.2025, 12.5327, 10.9368, 11.7577, 11.42, 11.35, 12.4628, 11.6749, 12.0932, 11.3829, 12.0416, 11.394, 12.3433, 11.4083, 12.1384, 13.6782, 11.3181, 10.9652, 11.6811, 11.8809, 11.2545, 11.5606, 10.5703, 12.9281, 11.3518, 14.2529, 14.0214 ],
+            "summary": {
+              "compileMs": {
+                "median": 13.483750000887085,
+                "p95": 16.254400004982017,
+                "mad": 0.6265000010898802,
+                "deltaPct": 1.4383997103408541,
+                "review": false
+              },
+              "executeMs": {
+                "median": 11.620799996308051,
+                "p95": 14.021399998455308,
+                "mad": 0.39229999674716964,
+                "deltaPct": -2.1744071717976987,
+                "review": false
+              }
+            },
+            "codeBytes": 5900,
+            "deltaPct": {
+              "compileMs": 1.4383997103408541,
+              "executeMs": -2.1744071717976987,
+              "codeBytes": -2.864669081330262
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "arc",
+      "mode": "2-linear",
+      "baseline": {
+        "expected": "8128",
+        "sourceHash": "3cf94c141573fcbb77796fa34e3e60940b78e1004a5f9f23f5cc39e83c9918ce",
+        "staticInstructions": 244,
+        "dynamicInstructions": 19081,
+        "codeBytes": 5097,
+        "frameBytes": 128,
+        "spills": 1,
+        "reloads": 3,
+        "peakLive": 7,
+        "spillBytes": 4,
+        "maxFrameBytes": 32,
+        "objectBytes": 0,
+        "machineInstructions": 117,
+        "finalIR": {
+          "instructions": 113,
+          "indirectLoads": 2,
+          "frameObjects": [],
+          "loads": 14,
+          "stores": 20
+        },
+        "dynamic": {
+          "instructions": 19081,
+          "calls": 2450,
+          "directCalls": 258,
+          "indirectCalls": 128,
+          "externalCalls": 2064,
+          "branches": 1166,
+          "backedges": 257,
+          "incref": 257,
+          "decref": 128,
+          "pin": 256,
+          "unpin": 256
+        },
+        "heap": {
+          "alloc": 129,
+          "free": 129,
+          "live": 0,
+          "peak": 129,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 14.0062, 15.5433, 15.9821, 16.9278, 16.5784, 13.3595, 14.9348, 17.8963, 12.8154, 12.0628, 14.0887, 14.4851, 12.8473, 12.7078, 14.0185, 12.5009, 30.9699, 12.1127, 12.2127, 13.1303, 13.5683, 15.7275, 13.1942, 12.8674, 14.8582, 13.2695, 13.5671, 15.0676, 13.2374, 13.5141 ],
+            "executeMs": [ 11.0696, 13.3519, 22.7388, 16.9138, 12.2344, 11.6501, 11.4912, 16.8483, 11.6838, 15.6663, 12.5492, 11.8728, 11.0897, 12.6647, 13.4694, 12.2077, 22.0243, 12.4134, 11.394, 10.9964, 12.4346, 11.0847, 12.6695, 11.0699, 11.0386, 10.6911, 12.3092, 12.809, 11.4932, 11.8432 ],
+            "summary": {
+              "compileMs": {
+                "median": 13.567699996201554,
+                "p95": 17.896299999847542,
+                "mad": 0.8886499999789521,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 12.221049997606315,
+                "p95": 22.02430000033928,
+                "mad": 0.7784499975969084,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 5097,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "8128",
+        "sourceHash": "3cf94c141573fcbb77796fa34e3e60940b78e1004a5f9f23f5cc39e83c9918ce",
+        "staticInstructions": 238,
+        "dynamicInstructions": 18569,
+        "codeBytes": 4979,
+        "frameBytes": 96,
+        "spills": 1,
+        "reloads": 3,
+        "peakLive": 7,
+        "spillBytes": 4,
+        "maxFrameBytes": 32,
+        "objectBytes": 0,
+        "machineInstructions": 113,
+        "finalIR": {
+          "instructions": 109,
+          "indirectLoads": 2,
+          "frameObjects": [],
+          "loads": 13,
+          "stores": 17
+        },
+        "dynamic": {
+          "instructions": 18569,
+          "calls": 2450,
+          "directCalls": 258,
+          "indirectCalls": 128,
+          "externalCalls": 2064,
+          "branches": 1166,
+          "backedges": 257,
+          "incref": 257,
+          "decref": 128,
+          "pin": 256,
+          "unpin": 256
+        },
+        "heap": {
+          "alloc": 129,
+          "free": 129,
+          "live": 0,
+          "peak": 129,
+          "invalid": 0
+        },
+        "effect": null,
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 13.6104, 13.7344, 16.9376, 15.1927, 13.9403, 17.1198, 15.4736, 14.1287, 13.8107, 21.2748, 15.2333, 14.9828, 14.4713, 14.1525, 16.2432, 110.5077, 13.6087, 13.9799, 13.0284, 18.9601, 13.5424, 12.3148, 14.4659, 13.7672, 14.8196, 12.8145, 12.9171, 12.899, 12.9696, 13.523 ],
+            "executeMs": [ 10.6473, 12.9248, 12.4543, 13.0342, 13.2666, 11.5638, 11.5272, 11.593, 11.2792, 11.6203, 10.808, 12.3939, 11.8652, 12.1159, 11.2789, 20.3976, 12.8404, 12.7615, 13.2307, 13.4013, 11.8036, 10.5092, 13.1468, 11.7174, 11.8301, 11.0294, 11.2579, 11.4261, 11.2014, 12.9359 ],
+            "summary": {
+              "compileMs": {
+                "median": 14.054300001589581,
+                "p95": 21.274800004903227,
+                "mad": 0.9771999975782819,
+                "deltaPct": 3.586459057351332,
+                "review": false
+              },
+              "executeMs": {
+                "median": 11.816850001196144,
+                "p95": 13.401299998804461,
+                "mad": 0.6264500007091556,
+                "deltaPct": -3.3074080908705894,
+                "review": false
+              }
+            },
+            "codeBytes": 4979,
+            "deltaPct": {
+              "compileMs": 3.586459057351332,
+              "executeMs": -3.3074080908705894,
+              "codeBytes": -2.3150873062585786
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "large",
+      "mode": "2-stack",
+      "baseline": {
+        "expected": "229575",
+        "sourceHash": "28f42c736ad52ba36980a7d0739fc8869555c76a0080c7ca711398d5c1af0a12",
+        "staticInstructions": 3030,
+        "dynamicInstructions": 50,
+        "codeBytes": 77056,
+        "frameBytes": 6416,
+        "spills": 1006,
+        "reloads": 1009,
+        "peakLive": 3,
+        "spillBytes": 4024,
+        "maxFrameBytes": 48,
+        "objectBytes": 0,
+        "machineInstructions": 1211,
+        "finalIR": {
+          "instructions": 1011,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 50,
+          "calls": 5,
+          "directCalls": 2,
+          "indirectCalls": 0,
+          "externalCalls": 3,
+          "branches": 0,
+          "backedges": 0,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 1,
+          "free": 1,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 30.8492, 25.9922, 25.8986, 27.5625, 27.9014, 25.6812, 31.507, 32.1694, 27.0942, 38.2824, 26.7464, 26.3634, 25.4848, 25.7399, 26.8885, 26.9731, 27.4858, 28.2623, 25.326, 26.4793, 28.2569, 35.5205, 81.258, 27.805, 25.817, 24.9261, 26.3517, 25.637, 25.5916, 25.9398 ],
+            "executeMs": [ 18.3275, 18.4557, 16.7288, 17.5081, 18.6077, 17.673, 16.9863, 18.9018, 21.4983, 17.6693, 18.2819, 20.2141, 19.8412, 18.3572, 21.1943, 17.7362, 17.6445, 20.4255, 21.6298, 17.6481, 21.2974, 17.1337, 19.7179, 21.0509, 16.4861, 16.8442, 17.7056, 17.3137, 17.2568, 19.0364 ],
+            "summary": {
+              "compileMs": {
+                "median": 26.817450001544785,
+                "p95": 38.28240000439109,
+                "mad": 1.0807499966176692,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 18.304700002772734,
+                "p95": 21.498299996892456,
+                "mad": 1.0194499991484918,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 77056,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "229575",
+        "sourceHash": "28f42c736ad52ba36980a7d0739fc8869555c76a0080c7ca711398d5c1af0a12",
+        "staticInstructions": 3035,
+        "dynamicInstructions": 40,
+        "codeBytes": 77167,
+        "frameBytes": 6416,
+        "spills": 1009,
+        "reloads": 1012,
+        "peakLive": 3,
+        "spillBytes": 4036,
+        "maxFrameBytes": 48,
+        "objectBytes": 0,
+        "machineInstructions": 1214,
+        "finalIR": {
+          "instructions": 1014,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 40,
+          "calls": 4,
+          "directCalls": 1,
+          "indirectCalls": 0,
+          "externalCalls": 3,
+          "branches": 0,
+          "backedges": 0,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 1,
+          "free": 1,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "effect": null,
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 27.6598, 30.1854, 25.7646, 31.0666, 30.1574, 27.4482, 27.9539, 33.0472, 27.3994, 35.2214, 28.7302, 33.2221, 29.3889, 26.6199, 26.8186, 27.6218, 26.8163, 27.3333, 27.3065, 27.3175, 27.9017, 26.6884, 32.4814, 26.1509, 26.5433, 26.2844, 27.0675, 27.2902, 25.891, 26.4264 ],
+            "executeMs": [ 17.8076, 19.0182, 18.9789, 17.8025, 19.4535, 17.3926, 80.5426, 18.5091, 19.5402, 19.3115, 17.87, 17.3399, 16.955, 20.8903, 17.7164, 20.1806, 18.5497, 21.8382, 18.543, 19.0563, 17.3113, 21.7929, 16.6885, 20.7577, 16.8073, 18.3806, 19.7933, 19.064, 21.7187, 19.491 ],
+            "summary": {
+              "compileMs": {
+                "median": 27.366349997464567,
+                "p95": 33.22210000624182,
+                "mad": 0.7847499982744921,
+                "deltaPct": 2.0468016007792134,
+                "review": false
+              },
+              "executeMs": {
+                "median": 18.99855000374373,
+                "p95": 21.838199994817842,
+                "mad": 1.1865000014950056,
+                "deltaPct": 3.7905565284647835,
+                "review": false
+              }
+            },
+            "codeBytes": 77167,
+            "deltaPct": {
+              "compileMs": 2.0468016007792134,
+              "executeMs": 3.7905565284647835,
+              "codeBytes": 0.14405107973420872
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "large",
+      "mode": "2-linear",
+      "baseline": {
+        "expected": "229575",
+        "sourceHash": "28f42c736ad52ba36980a7d0739fc8869555c76a0080c7ca711398d5c1af0a12",
+        "staticInstructions": 2031,
+        "dynamicInstructions": 44,
+        "codeBytes": 51020,
+        "frameBytes": 16,
+        "spills": 0,
+        "reloads": 0,
+        "peakLive": 3,
+        "spillBytes": 0,
+        "maxFrameBytes": 16,
+        "objectBytes": 0,
+        "machineInstructions": 1211,
+        "finalIR": {
+          "instructions": 1011,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 44,
+          "calls": 5,
+          "directCalls": 2,
+          "indirectCalls": 0,
+          "externalCalls": 3,
+          "branches": 0,
+          "backedges": 0,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 1,
+          "free": 1,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 24.7141, 25.2359, 25.3372, 25.6149, 26.5745, 26.4608, 25.4703, 25.9156, 26.209, 25.1296, 26.324, 26.3749, 25.6217, 26.2737, 27.3026, 26.0486, 26.4365, 25.4482, 25.0877, 25.0291, 25.159, 28.2882, 25.5787, 25.9435, 24.942, 25.9882, 26.087, 34.4249, 26.4338, 30.6939 ],
+            "executeMs": [ 14.986, 14.701, 14.4738, 19.1908, 15.0913, 18.5854, 15.6873, 14.5732, 14.198, 15.7332, 15.5569, 16.1558, 15.8867, 15.3856, 15.8033, 16.3753, 15.4122, 16.0386, 15.3114, 17.2944, 18.7562, 15.1513, 15.5191, 15.1794, 15.1703, 15.917, 14.7583, 15.3891, 14.9829, 14.0607 ],
+            "summary": {
+              "compileMs": {
+                "median": 25.965849996282486,
+                "p95": 30.69390000018757,
+                "mad": 0.49524999849381857,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 15.400650001538452,
+                "p95": 18.75619999918854,
+                "mad": 0.4518999994616024,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 51020,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "229575",
+        "sourceHash": "28f42c736ad52ba36980a7d0739fc8869555c76a0080c7ca711398d5c1af0a12",
+        "staticInstructions": 2032,
+        "dynamicInstructions": 35,
+        "codeBytes": 51033,
+        "frameBytes": 16,
+        "spills": 0,
+        "reloads": 0,
+        "peakLive": 3,
+        "spillBytes": 0,
+        "maxFrameBytes": 16,
+        "objectBytes": 0,
+        "machineInstructions": 1214,
+        "finalIR": {
+          "instructions": 1014,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 35,
+          "calls": 4,
+          "directCalls": 1,
+          "indirectCalls": 0,
+          "externalCalls": 3,
+          "branches": 0,
+          "backedges": 0,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 1,
+          "free": 1,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "effect": null,
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 26.1357, 26.0382, 28.0517, 26.4806, 26.3463, 28.1105, 25.0583, 25.305, 26.2682, 25.5391, 26.8614, 26.5583, 26.8585, 25.3539, 27.1066, 25.4973, 28.7184, 25.8017, 25.8282, 25.5255, 27.9308, 28.3259, 25.4565, 26.18, 27.0497, 25.6044, 27.6628, 26.5824, 25.4475, 26.2396 ],
+            "executeMs": [ 16.468, 14.2721, 14.5581, 15.9686, 14.6462, 15.707, 21.2797, 17.4884, 16.1661, 14.79, 15.224, 15.4106, 17.567, 14.963, 15.469, 15.786, 15.0491, 16.1568, 14.6409, 18.2512, 17.7885, 15.9506, 15.3599, 15.0544, 18.3925, 16.071, 16.7286, 16.0391, 16.5114, 16.3508 ],
+            "summary": {
+              "compileMs": {
+                "median": 26.25389999593608,
+                "p95": 28.325899998890236,
+                "mad": 0.7215999976324383,
+                "deltaPct": 1.1093416918561694,
+                "review": false
+              },
+              "executeMs": {
+                "median": 15.959600001224317,
+                "p95": 18.39250000193715,
+                "mad": 0.7522999985667411,
+                "deltaPct": 3.629392263508535,
+                "review": false
+              }
+            },
+            "codeBytes": 51033,
+            "deltaPct": {
+              "compileMs": 1.1093416918561694,
+              "executeMs": 3.629392263508535,
+              "codeBytes": 0.02548020384163241
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "direct",
+      "mode": "2-stack",
+      "baseline": {
+        "expected": "8355840",
+        "sourceHash": "d1e70401a97af7e925196a03275f6f145118824b09e44472a70ec1dff4dba19e",
+        "staticInstructions": 59,
+        "dynamicInstructions": 1081375,
+        "codeBytes": 1489,
+        "frameBytes": 64,
+        "spills": 14,
+        "reloads": 19,
+        "peakLive": 7,
+        "spillBytes": 56,
+        "maxFrameBytes": 48,
+        "objectBytes": 0,
+        "machineInstructions": 22,
+        "finalIR": {
+          "instructions": 21,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 1081375,
+          "calls": 32770,
+          "directCalls": 32769,
+          "indirectCalls": 0,
+          "externalCalls": 1,
+          "branches": 98307,
+          "backedges": 32768,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 0,
+          "free": 0,
+          "live": 0,
+          "peak": 0,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 10.7361, 11.767, 10.6682, 12.0376, 11.3319, 10.9534, 10.7435, 10.4616, 10.8591, 10.5105, 10.9889, 11.0006, 11.0901, 15.5522, 12.7438, 10.3188, 11.144, 10.1338, 16.6715, 11.2783, 11.7393, 13.3081, 13.6417, 14.3804, 10.7747, 12.1782, 11.1421, 11.1241, 10.4197, 14.5374 ],
+            "executeMs": [ 17.4558, 15.8151, 16.2721, 16.8507, 15.4212, 15.3636, 15.5937, 16.0857, 15.4862, 15.3132, 15.2521, 15.2694, 17.7721, 16.4353, 15.8116, 15.4346, 15.9416, 22.4635, 18.717, 15.4993, 15.3528, 15.5244, 18.2607, 15.1718, 16.7717, 15.6613, 16.5065, 15.4854, 14.7981, 16.03 ],
+            "summary": {
+              "compileMs": {
+                "median": 11.133100004371954,
+                "p95": 15.552200005913619,
+                "mad": 0.6143999999039806,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 15.736449997348245,
+                "p95": 18.71699999901466,
+                "mad": 0.40344999797525816,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 1489,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "8355840",
+        "sourceHash": "d1e70401a97af7e925196a03275f6f145118824b09e44472a70ec1dff4dba19e",
+        "staticInstructions": 59,
+        "dynamicInstructions": 753695,
+        "codeBytes": 1496,
+        "frameBytes": 64,
+        "spills": 14,
+        "reloads": 20,
+        "peakLive": 7,
+        "spillBytes": 56,
+        "maxFrameBytes": 48,
+        "objectBytes": 0,
+        "machineInstructions": 22,
+        "finalIR": {
+          "instructions": 21,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 753695,
+          "calls": 2,
+          "directCalls": 1,
+          "indirectCalls": 0,
+          "externalCalls": 1,
+          "branches": 98307,
+          "backedges": 32768,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 0,
+          "free": 0,
+          "live": 0,
+          "peak": 0,
+          "invalid": 0
+        },
+        "effect": {
+          "before": 32769,
+          "after": 1,
+          "passed": true
+        },
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 11.1, 11.2796, 11.5746, 13.0078, 11.7644, 12.7872, 11.9854, 11.4494, 10.4049, 12.683, 11.5351, 13.4919, 12.0037, 12.3002, 12.499, 12.0692, 13.4414, 14.5018, 10.9635, 10.6369, 12.8272, 11.2735, 12.1018, 13.0569, 11.5428, 12.8392, 10.9134, 12.0373, 11.3825, 11.4502 ],
+            "executeMs": [ 16.1435, 14.2629, 14.3943, 14.7344, 17.1943, 13.8871, 15.1875, 15.881, 17.2098, 15.2082, 15.8816, 15.8574, 14.4899, 14.6963, 14.9883, 15.0895, 14.0931, 15.2947, 15.666, 14.8835, 15.1962, 14.0241, 14.4494, 15.0653, 15.4442, 14.8523, 15.302, 14.3934, 12.8925, 14.0971 ],
+            "summary": {
+              "compileMs": {
+                "median": 11.9945500009635,
+                "p95": 13.491900004737545,
+                "mad": 0.7016999988991302,
+                "deltaPct": 7.737736984786414,
+                "review": true
+              },
+              "executeMs": {
+                "median": 15.026799996121554,
+                "p95": 17.194300002302043,
+                "mad": 0.6049499934306368,
+                "deltaPct": -4.509593976699156,
+                "review": false
+              }
+            },
+            "codeBytes": 1496,
+            "deltaPct": {
+              "compileMs": 7.737736984786414,
+              "executeMs": -4.509593976699156,
+              "codeBytes": 0.4701141705842904
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "direct",
+      "mode": "2-linear",
+      "baseline": {
+        "expected": "8355840",
+        "sourceHash": "d1e70401a97af7e925196a03275f6f145118824b09e44472a70ec1dff4dba19e",
+        "staticInstructions": 59,
+        "dynamicInstructions": 852006,
+        "codeBytes": 1384,
+        "frameBytes": 32,
+        "spills": 1,
+        "reloads": 3,
+        "peakLive": 7,
+        "spillBytes": 4,
+        "maxFrameBytes": 32,
+        "objectBytes": 0,
+        "machineInstructions": 22,
+        "finalIR": {
+          "instructions": 21,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 852006,
+          "calls": 32770,
+          "directCalls": 32769,
+          "indirectCalls": 0,
+          "externalCalls": 1,
+          "branches": 98307,
+          "backedges": 32768,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 0,
+          "free": 0,
+          "live": 0,
+          "peak": 0,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 11.5062, 10.2714, 12.4005, 11.5528, 10.9353, 19.336, 10.933, 18.0656, 11.2857, 14.38, 10.7359, 10.5908, 12.879, 12.1682, 12.5236, 11.1796, 11.1426, 11.7696, 16.8904, 11.1292, 12.8917, 11.1615, 10.5643, 14.4048, 13.1911, 10.8795, 11.0898, 17.1157, 11.9813, 11.1827 ],
+            "executeMs": [ 13.9577, 17.0695, 15.328, 15.1559, 14.1104, 13.931, 15.2233, 14.9589, 14.1749, 14.7127, 15.1337, 18.5612, 15.2952, 15.3231, 15.1848, 13.5341, 14.2946, 15.8416, 16.2466, 14.8955, 14.4019, 13.5868, 15.2077, 26.6477, 14.5541, 15.7963, 14.4179, 13.9177, 14.6305, 16.0436 ],
+            "summary": {
+              "compileMs": {
+                "median": 11.529499999596737,
+                "p95": 18.065600001136772,
+                "mad": 0.7218000027933158,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 15.046300002723001,
+                "p95": 18.561199998657685,
+                "mad": 0.6972000010136981,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 1384,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "8355840",
+        "sourceHash": "d1e70401a97af7e925196a03275f6f145118824b09e44472a70ec1dff4dba19e",
+        "staticInstructions": 50,
+        "dynamicInstructions": 524319,
+        "codeBytes": 1164,
+        "frameBytes": 16,
+        "spills": 0,
+        "reloads": 0,
+        "peakLive": 7,
+        "spillBytes": 0,
+        "maxFrameBytes": 16,
+        "objectBytes": 0,
+        "machineInstructions": 22,
+        "finalIR": {
+          "instructions": 21,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 524319,
+          "calls": 2,
+          "directCalls": 1,
+          "indirectCalls": 0,
+          "externalCalls": 1,
+          "branches": 98307,
+          "backedges": 32768,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 0,
+          "free": 0,
+          "live": 0,
+          "peak": 0,
+          "invalid": 0
+        },
+        "effect": {
+          "before": 32769,
+          "after": 1,
+          "passed": true
+        },
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 12.9849, 11.3721, 11.9972, 12.3557, 11.1954, 15.0948, 12.2742, 10.9529, 11.4332, 11.3258, 20.5368, 12.4691, 12.0852, 11.4307, 11.702, 10.6972, 11.8846, 12.7541, 10.8671, 15.5201, 11.4099, 12.8332, 19.0401, 11.9335, 10.9074, 10.5672, 11.0505, 11.3308, 13.1588, 10.4616 ],
+            "executeMs": [ 13.4144, 13.217, 12.3094, 12.2865, 12.6999, 13.524, 13.2822, 15.3472, 18.17, 13.372, 14.7121, 12.4423, 13.9315, 12.4371, 13.317, 14.934, 12.2094, 12.9697, 13.4517, 13.8418, 13.1922, 13.0466, 12.5848, 13.2036, 13.5432, 14.5331, 14.2058, 14.5264, 13.4955, 12.339 ],
+            "summary": {
+              "compileMs": {
+                "median": 11.793300000135787,
+                "p95": 19.040099999983795,
+                "mad": 0.7093000021995977,
+                "deltaPct": 2.2880437187065894,
+                "review": false
+              },
+              "executeMs": {
+                "median": 13.344500002858695,
+                "p95": 15.34719999472145,
+                "mad": 0.6157999996503349,
+                "deltaPct": -11.31042182833204,
+                "review": false
+              }
+            },
+            "codeBytes": 1164,
+            "deltaPct": {
+              "compileMs": 2.2880437187065894,
+              "executeMs": -11.31042182833204,
+              "codeBytes": -15.895953757225435
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "fields",
+      "mode": "2-stack",
+      "baseline": {
+        "expected": "851968",
+        "sourceHash": "8ee80eaf36f4ebd69ebe00fb8c11676b3603a42d08ef57f4db521152abfd790a",
+        "staticInstructions": 150,
+        "dynamicInstructions": 1998942,
+        "codeBytes": 3683,
+        "frameBytes": 208,
+        "spills": 39,
+        "reloads": 52,
+        "peakLive": 8,
+        "spillBytes": 156,
+        "maxFrameBytes": 112,
+        "objectBytes": 0,
+        "machineInstructions": 61,
+        "finalIR": {
+          "instructions": 58,
+          "indirectLoads": 3,
+          "frameObjects": [],
+          "loads": 9,
+          "stores": 9
+        },
+        "dynamic": {
+          "instructions": 1998942,
+          "calls": 32774,
+          "directCalls": 32770,
+          "indirectCalls": 1,
+          "externalCalls": 3,
+          "branches": 98307,
+          "backedges": 32768,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 1,
+          "free": 1,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 11.1229, 15.7722, 17.3406, 14.6832, 15.5978, 11.6648, 16.7751, 11.3638, 12.334, 15.7982, 19.2481, 15.0157, 12.0809, 11.9547, 13.3527, 16.9514, 12.6014, 13.7891, 12.0226, 11.4645, 12.9616, 14.4746, 12.517, 12.1614, 14.2369, 11.9711, 11.1625, 13.5473, 12.0902, 20.8935 ],
+            "executeMs": [ 38.7925, 20.5445, 21.8035, 24.0476, 20.3927, 20.6022, 20.4709, 33.0401, 20.5336, 19.708, 23.1099, 23.6914, 22.064, 22.2257, 33.4746, 19.9691, 20.0593, 20.2961, 20.3116, 21.331, 21.4463, 22.2427, 18.8001, 19.4691, 21.6302, 22.3679, 24.6507, 19.8145, 19.3542, 19.2539 ],
+            "summary": {
+              "compileMs": {
+                "median": 13.157150002371054,
+                "p95": 19.248099997639656,
+                "mad": 1.404899998306064,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 20.966599997336743,
+                "p95": 33.474600000772625,
+                "mad": 1.2053499995090533,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 3683,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "851968",
+        "sourceHash": "8ee80eaf36f4ebd69ebe00fb8c11676b3603a42d08ef57f4db521152abfd790a",
+        "staticInstructions": 142,
+        "dynamicInstructions": 1736798,
+        "codeBytes": 3511,
+        "frameBytes": 192,
+        "spills": 36,
+        "reloads": 49,
+        "peakLive": 8,
+        "spillBytes": 144,
+        "maxFrameBytes": 112,
+        "objectBytes": 0,
+        "machineInstructions": 58,
+        "finalIR": {
+          "instructions": 55,
+          "indirectLoads": 2,
+          "frameObjects": [],
+          "loads": 7,
+          "stores": 9
+        },
+        "dynamic": {
+          "instructions": 1736798,
+          "calls": 32774,
+          "directCalls": 32770,
+          "indirectCalls": 1,
+          "externalCalls": 3,
+          "branches": 98307,
+          "backedges": 32768,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 1,
+          "free": 1,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "effect": {
+          "before": 3,
+          "after": 2,
+          "passed": true
+        },
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 11.3746, 17.4541, 10.6715, 13.4455, 12.1318, 17.2321, 12.6237, 12.1121, 11.7753, 20.2658, 14.4607, 13.5615, 12.1967, 12.2484, 16.6194, 11.1499, 11.9543, 12.7931, 13.0914, 11.2516, 11.0524, 12.1657, 11.6528, 13.366, 12.6718, 19.2907, 14.5128, 13.1784, 20.7923, 13.6162 ],
+            "executeMs": [ 19.5586, 23.3913, 21.723, 25.3702, 21.7685, 26.4642, 18.7999, 19.5331, 27.4026, 23.9925, 22.1304, 20.2619, 20.6078, 19.2142, 19.6125, 20.326, 21.8634, 19.3657, 18.9008, 20.8317, 19.4517, 18.7783, 18.4962, 18.6147, 18.8126, 21.1537, 22.1669, 19.4508, 24.3065, 18.4702 ],
+            "summary": {
+              "compileMs": {
+                "median": 12.73245000265888,
+                "p95": 20.2657999980147,
+                "mad": 0.9204499983752612,
+                "deltaPct": -3.227902696523488,
+                "review": false
+              },
+              "executeMs": {
+                "median": 20.293950001359917,
+                "p95": 26.46419999655336,
+                "mad": 1.4779499979340471,
+                "deltaPct": -3.208197781529998,
+                "review": false
+              }
+            },
+            "codeBytes": 3511,
+            "deltaPct": {
+              "compileMs": -3.227902696523488,
+              "executeMs": -3.208197781529998,
+              "codeBytes": -4.670105891935927
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "fields",
+      "mode": "2-linear",
+      "baseline": {
+        "expected": "851968",
+        "sourceHash": "8ee80eaf36f4ebd69ebe00fb8c11676b3603a42d08ef57f4db521152abfd790a",
+        "staticInstructions": 126,
+        "dynamicInstructions": 1474646,
+        "codeBytes": 2908,
+        "frameBytes": 96,
+        "spills": 3,
+        "reloads": 6,
+        "peakLive": 8,
+        "spillBytes": 12,
+        "maxFrameBytes": 48,
+        "objectBytes": 0,
+        "machineInstructions": 61,
+        "finalIR": {
+          "instructions": 58,
+          "indirectLoads": 3,
+          "frameObjects": [],
+          "loads": 9,
+          "stores": 9
+        },
+        "dynamic": {
+          "instructions": 1474646,
+          "calls": 32774,
+          "directCalls": 32770,
+          "indirectCalls": 1,
+          "externalCalls": 3,
+          "branches": 98307,
+          "backedges": 32768,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 1,
+          "free": 1,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 11.2013, 10.6981, 10.8025, 10.3394, 11.0027, 11.1735, 17.9708, 11.6523, 16.372, 11.5288, 12.5614, 11.776, 12.4734, 15.2836, 15.4076, 28.953, 12.4208, 12.6607, 11.5539, 13.554, 14.1706, 11.9037, 12.953, 15.8483, 17.7093, 16.6384, 11.5825, 12.0463, 14.225, 12.2904 ],
+            "executeMs": [ 16.121, 17.0441, 15.932, 16.5894, 15.5789, 15.5622, 15.8964, 16.1032, 21.7815, 16.3017, 18.7681, 18.1624, 16.3874, 26.1019, 18.335, 28.9932, 20.1624, 17.4002, 17.0942, 17.8028, 16.4835, 18.131, 18.9749, 29.4932, 19.7147, 18.375, 20.9037, 17.3234, 16.9502, 20.1141 ],
+            "summary": {
+              "compileMs": {
+                "median": 12.447100001736544,
+                "p95": 17.970799999602605,
+                "mad": 1.259699998627184,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 17.60149999972782,
+                "p95": 28.993200001423247,
+                "mad": 1.3365999984671362,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 2908,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "851968",
+        "sourceHash": "8ee80eaf36f4ebd69ebe00fb8c11676b3603a42d08ef57f4db521152abfd790a",
+        "staticInstructions": 121,
+        "dynamicInstructions": 1310806,
+        "codeBytes": 2817,
+        "frameBytes": 96,
+        "spills": 3,
+        "reloads": 6,
+        "peakLive": 8,
+        "spillBytes": 12,
+        "maxFrameBytes": 48,
+        "objectBytes": 0,
+        "machineInstructions": 58,
+        "finalIR": {
+          "instructions": 55,
+          "indirectLoads": 2,
+          "frameObjects": [],
+          "loads": 7,
+          "stores": 9
+        },
+        "dynamic": {
+          "instructions": 1310806,
+          "calls": 32774,
+          "directCalls": 32770,
+          "indirectCalls": 1,
+          "externalCalls": 3,
+          "branches": 98307,
+          "backedges": 32768,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 1,
+          "free": 1,
+          "live": 0,
+          "peak": 1,
+          "invalid": 0
+        },
+        "effect": {
+          "before": 3,
+          "after": 2,
+          "passed": true
+        },
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 11.5091, 11.2523, 12.5274, 12.0153, 11.9293, 10.8814, 11.1427, 21.8193, 10.8732, 11.4669, 14.4657, 11.608, 10.9634, 15.4967, 13.2711, 31.0426, 13.5489, 12.0551, 15.1327, 16.2291, 13.3096, 12.1375, 32.888, 19.3898, 17.2554, 15.599, 16.4005, 18.5339, 13.1558, 12.8627 ],
+            "executeMs": [ 15.2532, 15.5863, 14.9607, 15.5091, 15.6409, 15.6077, 16.2783, 22.3316, 16.7982, 16.9862, 23.7791, 17.8757, 18.0599, 19.3875, 21.3144, 17.8829, 16.5048, 15.9574, 15.9592, 16.4786, 16.9924, 15.803, 17.367, 20.0732, 16.7749, 16.5808, 21.9983, 18.183, 16.9146, 18.5493 ],
+            "summary": {
+              "compileMs": {
+                "median": 13.213449998147553,
+                "p95": 31.042599999636877,
+                "mad": 1.940199999808101,
+                "deltaPct": 6.156855784111093,
+                "review": false
+              },
+              "executeMs": {
+                "median": 16.85640000505373,
+                "p95": 22.3316000046907,
+                "mad": 1.128449999669101,
+                "deltaPct": -4.23316191623222,
+                "review": false
+              }
+            },
+            "codeBytes": 2817,
+            "deltaPct": {
+              "compileMs": 6.156855784111093,
+              "executeMs": -4.23316191623222,
+              "codeBytes": -3.129298486932597
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "self_assign",
+      "mode": "2-stack",
+      "baseline": {
+        "expected": "8256",
+        "sourceHash": "ebaf4581dbcce3b5a88f06a52185fef313b5c2c962e257d4738f34b6dcdf8b63",
+        "staticInstructions": 267,
+        "dynamicInstructions": 24659,
+        "codeBytes": 5997,
+        "frameBytes": 272,
+        "spills": 53,
+        "reloads": 82,
+        "peakLive": 6,
+        "spillBytes": 212,
+        "maxFrameBytes": 96,
+        "objectBytes": 0,
+        "machineInstructions": 120,
+        "finalIR": {
+          "instructions": 117,
+          "indirectLoads": 1,
+          "frameObjects": [],
+          "loads": 20,
+          "stores": 22
+        },
+        "dynamic": {
+          "instructions": 24659,
+          "calls": 3338,
+          "directCalls": 258,
+          "indirectCalls": 128,
+          "externalCalls": 2952,
+          "branches": 1158,
+          "backedges": 256,
+          "incref": 768,
+          "decref": 640,
+          "pin": 128,
+          "unpin": 128
+        },
+        "heap": {
+          "alloc": 128,
+          "free": 128,
+          "live": 0,
+          "peak": 128,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 14.4132, 13.0713, 24.0997, 21.3371, 13.5246, 15.2612, 14.0971, 12.9281, 15.4624, 12.6697, 29.7098, 15.0178, 13.9197, 13.0102, 35.5756, 13.2647, 13.1695, 14.4541, 15.8399, 31.8769, 12.8209, 28.8521, 27.306, 27.4767, 12.6668, 16.0313, 14.2971, 12.5657, 13.0543, 12.9833 ],
+            "executeMs": [ 12.9464, 12.4126, 13.7533, 17.0117, 17.9901, 11.4212, 11.0441, 10.9129, 11.3939, 11.7674, 24.2688, 14.9081, 24.9055, 11.2155, 25.9434, 11.9034, 14.1824, 12.4563, 23.0553, 23.3376, 13.6102, 20.2674, 20.9874, 19.8744, 12.2248, 11.5302, 11.6891, 12.7473, 12.0, 12.0973 ],
+            "summary": {
+              "compileMs": {
+                "median": 14.355150000483263,
+                "p95": 31.8769000004977,
+                "mad": 1.3994500004628208,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 12.846850000642007,
+                "p95": 24.905500002205372,
+                "mad": 1.4393000055861194,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 5997,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "8256",
+        "sourceHash": "ebaf4581dbcce3b5a88f06a52185fef313b5c2c962e257d4738f34b6dcdf8b63",
+        "staticInstructions": 223,
+        "dynamicInstructions": 19027,
+        "codeBytes": 5117,
+        "frameBytes": 240,
+        "spills": 45,
+        "reloads": 68,
+        "peakLive": 6,
+        "spillBytes": 180,
+        "maxFrameBytes": 96,
+        "objectBytes": 0,
+        "machineInstructions": 98,
+        "finalIR": {
+          "instructions": 95,
+          "indirectLoads": 1,
+          "frameObjects": [],
+          "loads": 12,
+          "stores": 16
+        },
+        "dynamic": {
+          "instructions": 19027,
+          "calls": 2314,
+          "directCalls": 258,
+          "indirectCalls": 128,
+          "externalCalls": 1928,
+          "branches": 1158,
+          "backedges": 256,
+          "incref": 256,
+          "decref": 128,
+          "pin": 128,
+          "unpin": 128
+        },
+        "heap": {
+          "alloc": 128,
+          "free": 128,
+          "live": 0,
+          "peak": 128,
+          "invalid": 0
+        },
+        "effect": {
+          "before": 1408,
+          "after": 384,
+          "passed": true
+        },
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 15.0737, 12.9149, 13.987, 19.2561, 21.7966, 13.2674, 13.3662, 18.2866, 15.4454, 12.954, 18.6798, 28.0008, 18.2485, 14.159, 27.2225, 56.1705, 15.6851, 16.5476, 13.254, 23.3521, 15.63, 24.4772, 28.0225, 24.832, 14.0522, 12.7959, 13.4567, 13.1002, 13.2141, 12.7003 ],
+            "executeMs": [ 12.3135, 11.6808, 10.9341, 10.7145, 12.4978, 11.2725, 14.0811, 16.3313, 11.8237, 11.3, 20.9035, 21.5966, 11.8432, 10.8537, 22.4759, 11.6011, 11.5871, 12.7999, 12.5407, 17.3884, 11.5153, 18.7515, 18.9001, 19.3515, 12.3217, 10.9382, 13.338, 11.8522, 11.3793, 10.7335 ],
+            "summary": {
+              "compileMs": {
+                "median": 15.53770000100485,
+                "p95": 28.02249999513151,
+                "mad": 2.603249995445367,
+                "deltaPct": 8.237810127248935,
+                "review": false
+              },
+              "executeMs": {
+                "median": 12.082850000297185,
+                "p95": 21.596600003249478,
+                "mad": 0.9774999998626299,
+                "deltaPct": -5.9469831149787105,
+                "review": false
+              }
+            },
+            "codeBytes": 5117,
+            "deltaPct": {
+              "compileMs": 8.237810127248935,
+              "executeMs": -5.9469831149787105,
+              "codeBytes": -14.674003668500912
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "self_assign",
+      "mode": "2-linear",
+      "baseline": {
+        "expected": "8256",
+        "sourceHash": "ebaf4581dbcce3b5a88f06a52185fef313b5c2c962e257d4738f34b6dcdf8b63",
+        "staticInstructions": 234,
+        "dynamicInstructions": 19924,
+        "codeBytes": 4842,
+        "frameBytes": 112,
+        "spills": 0,
+        "reloads": 0,
+        "peakLive": 6,
+        "spillBytes": 0,
+        "maxFrameBytes": 32,
+        "objectBytes": 0,
+        "machineInstructions": 120,
+        "finalIR": {
+          "instructions": 117,
+          "indirectLoads": 1,
+          "frameObjects": [],
+          "loads": 20,
+          "stores": 22
+        },
+        "dynamic": {
+          "instructions": 19924,
+          "calls": 3338,
+          "directCalls": 258,
+          "indirectCalls": 128,
+          "externalCalls": 2952,
+          "branches": 1158,
+          "backedges": 256,
+          "incref": 768,
+          "decref": 640,
+          "pin": 128,
+          "unpin": 128
+        },
+        "heap": {
+          "alloc": 128,
+          "free": 128,
+          "live": 0,
+          "peak": 128,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 13.453, 13.1573, 11.9865, 12.952, 13.0107, 12.997, 13.3677, 13.3311, 13.9618, 13.9501, 15.3851, 16.1599, 12.4404, 14.5569, 14.5457, 15.6016, 12.375, 416.362, 81.5754, 17.9174, 13.1604, 15.8177, 12.581, 13.0928, 12.0823, 12.4781, 17.7512, 608.318, 13.7196, 13.878 ],
+            "executeMs": [ 12.1415, 11.8853, 11.7536, 12.3914, 12.8093, 12.2273, 12.1748, 12.9713, 11.2728, 11.8362, 11.4682, 11.5093, 10.8065, 12.8262, 16.2899, 11.316, 12.2122, 12.9476, 12.3051, 14.8239, 17.1937, 18.5952, 11.9947, 12.1522, 11.623, 11.1384, 20.2213, 14.352, 13.0986, 11.3077 ],
+            "summary": {
+              "compileMs": {
+                "median": 13.586299999587936,
+                "p95": 416.3619999962975,
+                "mad": 0.9879499993985519,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 12.193500002467772,
+                "p95": 18.595200002891943,
+                "mad": 0.7047500039334409,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 4842,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "8256",
+        "sourceHash": "ebaf4581dbcce3b5a88f06a52185fef313b5c2c962e257d4738f34b6dcdf8b63",
+        "staticInstructions": 202,
+        "dynamicInstructions": 15828,
+        "codeBytes": 4276,
+        "frameBytes": 80,
+        "spills": 0,
+        "reloads": 0,
+        "peakLive": 6,
+        "spillBytes": 0,
+        "maxFrameBytes": 32,
+        "objectBytes": 0,
+        "machineInstructions": 98,
+        "finalIR": {
+          "instructions": 95,
+          "indirectLoads": 1,
+          "frameObjects": [],
+          "loads": 12,
+          "stores": 16
+        },
+        "dynamic": {
+          "instructions": 15828,
+          "calls": 2314,
+          "directCalls": 258,
+          "indirectCalls": 128,
+          "externalCalls": 1928,
+          "branches": 1158,
+          "backedges": 256,
+          "incref": 256,
+          "decref": 128,
+          "pin": 128,
+          "unpin": 128
+        },
+        "heap": {
+          "alloc": 128,
+          "free": 128,
+          "live": 0,
+          "peak": 128,
+          "invalid": 0
+        },
+        "effect": {
+          "before": 1408,
+          "after": 384,
+          "passed": true
+        },
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 16.0757, 13.6941, 13.3487, 14.4335, 13.5346, 12.7315, 15.1473, 13.7106, 12.7883, 12.4651, 16.5165, 15.0141, 12.3698, 19.5623, 18.7935, 13.6927, 17.7334, 17.5529, 14.7927, 19.1194, 31.639, 13.3326, 13.704, 13.5179, 17.1109, 15.2419, 13.8672, 12.9908, 13.0775, 17.3003 ],
+            "executeMs": [ 15.0433, 12.4713, 12.4491, 11.8483, 13.0, 12.3758, 11.2907, 11.8524, 11.2819, 11.8678, 13.8325, 11.4148, 11.2922, 14.1847, 12.1486, 12.151, 19.8222, 12.1951, 13.3232, 12.7513, 20.188, 10.8434, 11.1917, 11.7111, 13.5134, 12.5824, 12.6905, 11.0619, 13.4822, 11.8631 ],
+            "summary": {
+              "compileMs": {
+                "median": 14.150349994451972,
+                "p95": 19.562299996323418,
+                "mad": 1.1255499994149432,
+                "deltaPct": 4.151608568051213,
+                "review": false
+              },
+              "executeMs": {
+                "median": 12.285449996852549,
+                "p95": 19.822199996269774,
+                "mad": 0.7925999998406041,
+                "deltaPct": 0.7540902478055278,
+                "review": false
+              }
+            },
+            "codeBytes": 4276,
+            "deltaPct": {
+              "compileMs": 4.151608568051213,
+              "executeMs": 0.7540902478055278,
+              "codeBytes": -11.689384551838078
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "local_object",
+      "mode": "2-stack",
+      "baseline": {
+        "expected": "88",
+        "sourceHash": "43ee67215238f772518e8de46c9df678bc43166d0c9939f3b3e1e854d24be459",
+        "staticInstructions": 262,
+        "dynamicInstructions": 449,
+        "codeBytes": 5924,
+        "frameBytes": 288,
+        "spills": 58,
+        "reloads": 87,
+        "peakLive": 7,
+        "spillBytes": 232,
+        "maxFrameBytes": 128,
+        "objectBytes": 0,
+        "machineInstructions": 116,
+        "finalIR": {
+          "instructions": 113,
+          "indirectLoads": 4,
+          "frameObjects": [],
+          "loads": 19,
+          "stores": 20
+        },
+        "dynamic": {
+          "instructions": 449,
+          "calls": 52,
+          "directCalls": 6,
+          "indirectCalls": 2,
+          "externalCalls": 44,
+          "branches": 15,
+          "backedges": 2,
+          "incref": 4,
+          "decref": 2,
+          "pin": 6,
+          "unpin": 6
+        },
+        "heap": {
+          "alloc": 2,
+          "free": 2,
+          "live": 0,
+          "peak": 2,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 11.9637, 12.8422, 12.6148, 12.4783, 13.8427, 12.5243, 13.1126, 13.4348, 20.1784, 15.7624, 13.0329, 12.419, 12.1159, 15.3375, 12.1139, 11.7798, 13.2123, 12.3286, 11.9346, 13.7503, 12.8512, 13.6752, 13.0957, 11.7878, 12.3565, 13.8829, 12.0549, 13.0404, 11.7594, 12.2101 ],
+            "executeMs": [ 11.217, 11.1989, 11.023, 11.1525, 11.6832, 10.6091, 11.7883, 11.9412, 11.0883, 11.5925, 12.8182, 10.714, 11.8794, 12.9216, 11.6325, 11.3943, 12.0635, 10.7468, 12.0655, 12.7098, 10.6143, 12.0337, 10.868, 11.2399, 12.2769, 10.9159, 11.6974, 11.3093, 11.5512, 10.6518 ],
+            "summary": {
+              "compileMs": {
+                "median": 12.728500001685461,
+                "p95": 15.76240000576945,
+                "mad": 0.6136000047263224,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 11.472750004031695,
+                "p95": 12.818199997127522,
+                "mad": 0.4590999997162726,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 5924,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "88",
+        "sourceHash": "43ee67215238f772518e8de46c9df678bc43166d0c9939f3b3e1e854d24be459",
+        "staticInstructions": 218,
+        "dynamicInstructions": 215,
+        "codeBytes": 5043,
+        "frameBytes": 256,
+        "spills": 49,
+        "reloads": 73,
+        "peakLive": 7,
+        "spillBytes": 196,
+        "maxFrameBytes": 96,
+        "objectBytes": 8,
+        "machineInstructions": 94,
+        "finalIR": {
+          "instructions": 91,
+          "indirectLoads": 4,
+          "frameObjects": [ 8 ],
+          "loads": 12,
+          "stores": 18
+        },
+        "dynamic": {
+          "instructions": 215,
+          "calls": 12,
+          "directCalls": 4,
+          "indirectCalls": 0,
+          "externalCalls": 8,
+          "branches": 3,
+          "backedges": 0,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 0,
+          "free": 0,
+          "live": 0,
+          "peak": 0,
+          "invalid": 0
+        },
+        "effect": {
+          "before": 2,
+          "after": 0,
+          "passed": true
+        },
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 11.8234, 12.808, 13.6877, 14.0495, 13.0498, 14.129, 12.9382, 13.0833, 13.1405, 15.8216, 13.4568, 12.6004, 13.0026, 14.4311, 12.1553, 14.7539, 14.8428, 13.3803, 12.8144, 13.908, 12.0393, 15.5141, 15.0507, 13.8881, 13.4918, 13.2823, 12.5489, 14.763, 16.1254, 12.0647 ],
+            "executeMs": [ 13.5907, 10.9259, 12.3067, 11.2151, 12.1273, 11.8437, 11.1129, 11.9671, 11.0077, 10.6893, 11.8027, 12.9015, 10.8834, 11.6578, 10.5596, 13.3742, 15.1215, 12.1894, 13.0125, 10.8547, 11.8307, 12.6957, 13.0578, 10.7146, 11.0796, 10.71, 10.3716, 10.7092, 11.9854, 10.292 ],
+            "summary": {
+              "compileMs": {
+                "median": 13.418550002825214,
+                "p95": 15.821599998162128,
+                "mad": 0.6706999993184581,
+                "deltaPct": 5.421298668722785,
+                "review": true
+              },
+              "executeMs": {
+                "median": 11.730250000255182,
+                "p95": 13.590700000349898,
+                "mad": 0.8612000019638799,
+                "deltaPct": 2.244448768891494,
+                "review": false
+              }
+            },
+            "codeBytes": 5043,
+            "deltaPct": {
+              "compileMs": 5.421298668722785,
+              "executeMs": 2.244448768891494,
+              "codeBytes": -14.871708305199194
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "local_object",
+      "mode": "2-linear",
+      "baseline": {
+        "expected": "88",
+        "sourceHash": "43ee67215238f772518e8de46c9df678bc43166d0c9939f3b3e1e854d24be459",
+        "staticInstructions": 231,
+        "dynamicInstructions": 385,
+        "codeBytes": 4767,
+        "frameBytes": 112,
+        "spills": 1,
+        "reloads": 3,
+        "peakLive": 7,
+        "spillBytes": 4,
+        "maxFrameBytes": 32,
+        "objectBytes": 0,
+        "machineInstructions": 116,
+        "finalIR": {
+          "instructions": 113,
+          "indirectLoads": 4,
+          "frameObjects": [],
+          "loads": 19,
+          "stores": 20
+        },
+        "dynamic": {
+          "instructions": 385,
+          "calls": 52,
+          "directCalls": 6,
+          "indirectCalls": 2,
+          "externalCalls": 44,
+          "branches": 15,
+          "backedges": 2,
+          "incref": 4,
+          "decref": 2,
+          "pin": 6,
+          "unpin": 6
+        },
+        "heap": {
+          "alloc": 2,
+          "free": 2,
+          "live": 0,
+          "peak": 2,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 12.2619, 12.7526, 12.2575, 12.6407, 12.291, 12.9515, 12.2383, 12.0134, 11.7185, 12.0644, 14.2112, 12.8861, 12.5116, 11.2936, 12.9153, 13.2176, 13.4425, 13.3441, 12.3371, 12.5056, 12.6867, 11.9899, 13.1438, 16.1744, 13.5394, 12.9883, 15.7812, 12.8444, 13.476, 13.0759 ],
+            "executeMs": [ 11.7623, 14.08, 10.7754, 11.1411, 10.3205, 11.1705, 10.6689, 10.4309, 10.9647, 11.4455, 10.8417, 10.4756, 11.5561, 11.1765, 11.9529, 11.1401, 12.1514, 11.5595, 10.1631, 10.9547, 12.5409, 10.7881, 11.2948, 13.3685, 10.9321, 11.7939, 10.765, 11.4053, 15.0759, 11.6905 ],
+            "summary": {
+              "compileMs": {
+                "median": 12.798499999917112,
+                "p95": 15.781199996126816,
+                "mad": 0.5220500024734065,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 11.173499999131309,
+                "p95": 14.080000000831205,
+                "mad": 0.40329999683308415,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 4767,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "88",
+        "sourceHash": "43ee67215238f772518e8de46c9df678bc43166d0c9939f3b3e1e854d24be459",
+        "staticInstructions": 183,
+        "dynamicInstructions": 177,
+        "codeBytes": 3873,
+        "frameBytes": 64,
+        "spills": 0,
+        "reloads": 0,
+        "peakLive": 7,
+        "spillBytes": 0,
+        "maxFrameBytes": 32,
+        "objectBytes": 8,
+        "machineInstructions": 94,
+        "finalIR": {
+          "instructions": 91,
+          "indirectLoads": 4,
+          "frameObjects": [ 8 ],
+          "loads": 12,
+          "stores": 18
+        },
+        "dynamic": {
+          "instructions": 177,
+          "calls": 12,
+          "directCalls": 4,
+          "indirectCalls": 0,
+          "externalCalls": 8,
+          "branches": 3,
+          "backedges": 0,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 0,
+          "free": 0,
+          "live": 0,
+          "peak": 0,
+          "invalid": 0
+        },
+        "effect": {
+          "before": 2,
+          "after": 0,
+          "passed": true
+        },
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 12.1762, 16.8523, 15.3566, 12.4672, 12.4241, 12.8653, 12.9999, 12.2884, 13.0478, 12.3493, 15.0364, 12.8083, 12.5307, 12.7372, 12.4249, 13.2017, 12.8365, 12.4886, 13.0106, 12.9565, 13.4857, 12.1995, 12.6282, 12.9015, 15.4575, 12.6427, 12.4408, 12.8538, 16.5545, 12.3581 ],
+            "executeMs": [ 10.44, 11.8091, 10.7369, 11.2172, 10.751, 10.0739, 10.4728, 11.1164, 11.4115, 11.0765, 10.9697, 10.8209, 10.506, 11.3219, 10.8747, 10.9318, 20.8353, 17.9659, 10.4856, 10.3859, 11.4785, 13.3141, 11.7514, 12.7242, 14.1718, 11.5614, 13.8749, 11.3667, 10.3807, 10.5005 ],
+            "summary": {
+              "compileMs": {
+                "median": 12.822400000004563,
+                "p95": 16.554500005440786,
+                "mad": 0.3672499988169875,
+                "deltaPct": 0.18674063435251131,
+                "review": false
+              },
+              "executeMs": {
+                "median": 11.096449998149183,
+                "p95": 17.965900005947333,
+                "mad": 0.5931999949098099,
+                "deltaPct": -0.6895780282643482,
+                "review": false
+              }
+            },
+            "codeBytes": 3873,
+            "deltaPct": {
+              "compileMs": 0.18674063435251131,
+              "executeMs": -0.6895780282643482,
+              "codeBytes": -18.75393329137822
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "fixed_loop",
+      "mode": "2-stack",
+      "baseline": {
+        "expected": "802816",
+        "sourceHash": "ae33fe22ea48880decc4c252cd8f895353cba7dfa090027549d45427f89e402f",
+        "staticInstructions": 82,
+        "dynamicInstructions": 5341215,
+        "codeBytes": 2011,
+        "frameBytes": 96,
+        "spills": 21,
+        "reloads": 27,
+        "peakLive": 7,
+        "spillBytes": 84,
+        "maxFrameBytes": 48,
+        "objectBytes": 0,
+        "machineInstructions": 32,
+        "finalIR": {
+          "instructions": 31,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 5341215,
+          "calls": 32770,
+          "directCalls": 32769,
+          "indirectCalls": 0,
+          "externalCalls": 1,
+          "branches": 884739,
+          "backedges": 262144,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 0,
+          "free": 0,
+          "live": 0,
+          "peak": 0,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 11.8532, 11.512, 11.8946, 10.7086, 11.6232, 12.4075, 11.9061, 12.4131, 12.9363, 11.1349, 13.4131, 12.7271, 13.0706, 12.4599, 12.7864, 10.8915, 12.9436, 11.8199, 11.5666, 12.2263, 10.8782, 11.2464, 11.7569, 13.2115, 11.3991, 12.1053, 13.0792, 12.4977, 12.0109, 13.9564 ],
+            "executeMs": [ 38.2208, 41.4375, 37.1193, 35.7433, 38.485, 35.1605, 34.7977, 35.966, 35.6511, 37.705, 36.2088, 35.8419, 35.7926, 36.6584, 35.1289, 35.3271, 35.8701, 35.3347, 35.0043, 35.4523, 35.9388, 35.1089, 35.9052, 36.7756, 36.0133, 35.623, 34.9289, 36.4165, 36.5906, 35.903 ],
+            "summary": {
+              "compileMs": {
+                "median": 12.058099997375393,
+                "p95": 13.413100001343992,
+                "mad": 0.6025500006217044,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 35.88654999839491,
+                "p95": 38.48499999730848,
+                "mad": 0.5556500000238884,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 2011,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "802816",
+        "sourceHash": "ae33fe22ea48880decc4c252cd8f895353cba7dfa090027549d45427f89e402f",
+        "staticInstructions": 60,
+        "dynamicInstructions": 1114143,
+        "codeBytes": 1539,
+        "frameBytes": 64,
+        "spills": 15,
+        "reloads": 19,
+        "peakLive": 7,
+        "spillBytes": 60,
+        "maxFrameBytes": 48,
+        "objectBytes": 0,
+        "machineInstructions": 23,
+        "finalIR": {
+          "instructions": 22,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 1114143,
+          "calls": 32770,
+          "directCalls": 32769,
+          "indirectCalls": 0,
+          "externalCalls": 1,
+          "branches": 98307,
+          "backedges": 32768,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 0,
+          "free": 0,
+          "live": 0,
+          "peak": 0,
+          "invalid": 0
+        },
+        "effect": {
+          "before": 262144,
+          "after": 32768,
+          "passed": true,
+          "outerBackedges": 32768,
+          "innerBefore": 229376,
+          "innerAfter": 0
+        },
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 12.6153, 14.4104, 11.99, 11.32, 12.4885, 11.3829, 13.0251, 12.1949, 11.2251, 11.9865, 10.5345, 11.3798, 12.4533, 13.5867, 11.3433, 12.8006, 12.1561, 11.9877, 16.2996, 12.0809, 11.7099, 11.0934, 12.6938, 11.3312, 11.6503, 12.43, 12.4467, 10.9556, 12.1363, 11.713 ],
+            "executeMs": [ 15.8811, 18.7485, 15.7686, 15.3466, 15.4299, 16.1969, 14.9443, 15.4766, 16.6446, 17.3504, 16.478, 17.6984, 16.2226, 17.1339, 16.5529, 16.1683, 16.9652, 15.2947, 16.4566, 15.4938, 16.3631, 16.4342, 16.9448, 16.5227, 18.4639, 16.8803, 16.3532, 17.463, 16.1162, 16.1144 ],
+            "summary": {
+              "compileMs": {
+                "median": 12.035449999530101,
+                "p95": 14.41039999917848,
+                "mad": 0.6161999954201747,
+                "deltaPct": -0.1878405208965095,
+                "review": false
+              },
+              "executeMs": {
+                "median": 16.398650001065107,
+                "p95": 18.463899999915157,
+                "mad": 0.5318500006978866,
+                "deltaPct": -54.30418916892662,
+                "review": false
+              }
+            },
+            "codeBytes": 1539,
+            "deltaPct": {
+              "compileMs": -0.1878405208965095,
+              "executeMs": -54.30418916892662,
+              "codeBytes": -23.470909995027345
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "fixed_loop",
+      "mode": "2-linear",
+      "baseline": {
+        "expected": "802816",
+        "sourceHash": "ae33fe22ea48880decc4c252cd8f895353cba7dfa090027549d45427f89e402f",
+        "staticInstructions": 75,
+        "dynamicInstructions": 3866662,
+        "codeBytes": 1682,
+        "frameBytes": 32,
+        "spills": 1,
+        "reloads": 3,
+        "peakLive": 7,
+        "spillBytes": 4,
+        "maxFrameBytes": 32,
+        "objectBytes": 0,
+        "machineInstructions": 32,
+        "finalIR": {
+          "instructions": 31,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 3866662,
+          "calls": 32770,
+          "directCalls": 32769,
+          "indirectCalls": 0,
+          "externalCalls": 1,
+          "branches": 884739,
+          "backedges": 262144,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 0,
+          "free": 0,
+          "live": 0,
+          "peak": 0,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 11.7676, 12.1733, 13.1554, 12.0214, 14.6687, 12.4817, 11.8016, 10.7444, 10.2749, 10.7337, 10.1768, 11.9284, 10.7508, 11.3938, 10.6846, 10.9108, 10.9766, 10.6278, 11.5992, 11.2561, 10.7235, 10.6727, 11.0996, 10.9799, 10.5448, 10.4251, 11.4279, 10.4569, 10.6504, 11.0984 ],
+            "executeMs": [ 25.6996, 25.8788, 26.6935, 27.0185, 27.2713, 26.67, 27.4506, 26.5309, 25.236, 25.9675, 27.7303, 25.6465, 25.8331, 25.6496, 25.3261, 24.9856, 24.9389, 26.3151, 27.1501, 26.2431, 25.6981, 26.2579, 26.2594, 27.1781, 25.8691, 25.7041, 27.3901, 25.0735, 25.7782, 26.0072 ],
+            "summary": {
+              "compileMs": {
+                "median": 10.97825000033481,
+                "p95": 13.155400003597606,
+                "mad": 0.4244999981892761,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 25.987349999923026,
+                "p95": 27.450599998701364,
+                "mad": 0.4422000019985717,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 1682,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "802816",
+        "sourceHash": "ae33fe22ea48880decc4c252cd8f895353cba7dfa090027549d45427f89e402f",
+        "staticInstructions": 60,
+        "dynamicInstructions": 884774,
+        "codeBytes": 1428,
+        "frameBytes": 32,
+        "spills": 1,
+        "reloads": 3,
+        "peakLive": 7,
+        "spillBytes": 4,
+        "maxFrameBytes": 32,
+        "objectBytes": 0,
+        "machineInstructions": 23,
+        "finalIR": {
+          "instructions": 22,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 884774,
+          "calls": 32770,
+          "directCalls": 32769,
+          "indirectCalls": 0,
+          "externalCalls": 1,
+          "branches": 98307,
+          "backedges": 32768,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 0,
+          "free": 0,
+          "live": 0,
+          "peak": 0,
+          "invalid": 0
+        },
+        "effect": {
+          "before": 262144,
+          "after": 32768,
+          "passed": true,
+          "outerBackedges": 32768,
+          "innerBefore": 229376,
+          "innerAfter": 0
+        },
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 13.3419, 11.8435, 12.8129, 14.7832, 12.2799, 11.0549, 10.6125, 13.5652, 11.874, 11.1389, 11.4076, 10.7487, 12.2523, 11.6878, 11.7007, 10.8076, 11.1084, 10.6428, 11.4107, 10.5878, 11.3042, 11.2755, 10.8114, 11.1356, 11.3128, 11.7702, 11.0679, 11.3885, 11.2417, 11.3093 ],
+            "executeMs": [ 21.6674, 13.7872, 16.2106, 14.06, 14.2834, 13.7569, 14.2164, 13.5493, 14.2569, 16.0405, 13.4271, 14.5851, 13.6109, 14.5373, 14.5562, 15.7879, 14.1676, 14.0423, 13.5887, 16.593, 14.0558, 14.323, 13.4446, 13.2793, 16.2133, 13.7546, 15.0145, 16.7417, 13.6776, 16.2626 ],
+            "summary": {
+              "compileMs": {
+                "median": 11.311049998766975,
+                "p95": 13.565200002631173,
+                "mad": 0.42439999742782675,
+                "deltaPct": 3.031448531614922,
+                "review": false
+              },
+              "executeMs": {
+                "median": 14.236650000384543,
+                "p95": 16.741699997510295,
+                "mad": 0.5923999997321516,
+                "deltaPct": -45.21699980788071,
+                "review": false
+              }
+            },
+            "codeBytes": 1428,
+            "deltaPct": {
+              "compileMs": 3.031448531614922,
+              "executeMs": -45.21699980788071,
+              "codeBytes": -15.101070154577878
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "partial 2x",
+      "mode": "2-stack",
+      "baseline": {
+        "expected": "1294336",
+        "sourceHash": "be9217da22401a5b292ebca3c6f222daccf00e7c56e3bcdc51ac4ffad1936ec4",
+        "staticInstructions": 82,
+        "dynamicInstructions": 6455327,
+        "codeBytes": 2011,
+        "frameBytes": 96,
+        "spills": 21,
+        "reloads": 27,
+        "peakLive": 7,
+        "spillBytes": 84,
+        "maxFrameBytes": 48,
+        "objectBytes": 0,
+        "machineInstructions": 32,
+        "finalIR": {
+          "instructions": 31,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 6455327,
+          "calls": 32770,
+          "directCalls": 32769,
+          "indirectCalls": 0,
+          "externalCalls": 1,
+          "branches": 1081347,
+          "backedges": 327680,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 0,
+          "free": 0,
+          "live": 0,
+          "peak": 0,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 27.5197, 11.2598, 11.3002, 11.3186, 10.8275, 11.7378, 26.3195, 11.1573, 11.9218, 14.8447, 11.1685, 11.7131, 13.4643, 57.0003, 30.7565, 25.2671, 11.5023, 12.0344, 11.8758, 26.5932, 26.4029, 25.6412, 10.7761, 11.2458, 10.702, 10.471, 11.5711, 12.4748, 11.5902, 10.8186 ],
+            "executeMs": [ 50.7774, 40.1684, 43.3354, 50.4652, 40.1292, 40.3627, 49.1238, 39.7443, 44.2433, 41.4862, 40.0181, 44.0218, 40.8031, 49.6774, 53.8325, 49.0178, 39.296, 40.6871, 43.3194, 53.7496, 49.773, 49.5645, 40.2347, 40.113, 39.3698, 39.7854, 39.6635, 39.9423, 40.5949, 42.146 ],
+            "summary": {
+              "compileMs": {
+                "median": 11.725450000085402,
+                "p95": 30.75649999664165,
+                "mad": 0.8236499998020008,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 41.14464999656775,
+                "p95": 53.74959999608109,
+                "mad": 1.627999994525453,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 2011,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "1294336",
+        "sourceHash": "be9217da22401a5b292ebca3c6f222daccf00e7c56e3bcdc51ac4ffad1936ec4",
+        "staticInstructions": 88,
+        "dynamicInstructions": 4456479,
+        "codeBytes": 2143,
+        "frameBytes": 96,
+        "spills": 23,
+        "reloads": 31,
+        "peakLive": 7,
+        "spillBytes": 92,
+        "maxFrameBytes": 48,
+        "objectBytes": 0,
+        "machineInstructions": 34,
+        "finalIR": {
+          "instructions": 33,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 4456479,
+          "calls": 32770,
+          "directCalls": 32769,
+          "indirectCalls": 0,
+          "externalCalls": 1,
+          "branches": 589827,
+          "backedges": 163840,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 0,
+          "free": 0,
+          "live": 0,
+          "peak": 0,
+          "invalid": 0
+        },
+        "effect": {
+          "before": 327680,
+          "after": 163840,
+          "passed": true,
+          "outerBackedges": 32768,
+          "innerBefore": 294912,
+          "innerAfter": 131072
+        },
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 11.6833, 11.4688, 11.8739, 12.0797, 11.4825, 11.8095, 10.9282, 23.216, 11.2224, 11.5673, 17.0563, 11.6191, 11.0886, 24.0538, 23.8196, 23.3315, 11.0286, 12.3489, 11.6717, 22.9718, 22.641, 23.2708, 11.6453, 10.9367, 10.9463, 11.9203, 10.2589, 10.8685, 10.8712, 14.117 ],
+            "executeMs": [ 30.5885, 30.5042, 31.1007, 31.7188, 30.2646, 30.4784, 31.7922, 41.7313, 30.4842, 31.367, 31.2237, 30.4639, 30.4833, 37.4251, 39.9402, 37.9494, 31.4766, 32.4739, 32.5146, 41.1236, 45.936, 37.8667, 30.278, 30.0644, 31.1517, 30.3782, 30.0496, 30.0643, 30.6707, 30.9863 ],
+            "summary": {
+              "compileMs": {
+                "median": 11.677500002406305,
+                "p95": 23.81960000639083,
+                "mad": 0.7012999958533328,
+                "deltaPct": -0.40893950917660904,
+                "review": false
+              },
+              "executeMs": {
+                "median": 31.126199999562232,
+                "p95": 41.73129999981029,
+                "mad": 0.7069999992381781,
+                "deltaPct": -24.34933824407608,
+                "review": false
+              }
+            },
+            "codeBytes": 2143,
+            "deltaPct": {
+              "compileMs": -0.40893950917660904,
+              "executeMs": -24.34933824407608,
+              "codeBytes": 6.56389855793138
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "partial 2x",
+      "mode": "2-linear",
+      "baseline": {
+        "expected": "1294336",
+        "sourceHash": "be9217da22401a5b292ebca3c6f222daccf00e7c56e3bcdc51ac4ffad1936ec4",
+        "staticInstructions": 75,
+        "dynamicInstructions": 4653094,
+        "codeBytes": 1682,
+        "frameBytes": 32,
+        "spills": 1,
+        "reloads": 3,
+        "peakLive": 7,
+        "spillBytes": 4,
+        "maxFrameBytes": 32,
+        "objectBytes": 0,
+        "machineInstructions": 32,
+        "finalIR": {
+          "instructions": 31,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 4653094,
+          "calls": 32770,
+          "directCalls": 32769,
+          "indirectCalls": 0,
+          "externalCalls": 1,
+          "branches": 1081347,
+          "backedges": 327680,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 0,
+          "free": 0,
+          "live": 0,
+          "peak": 0,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 11.1945, 12.6141, 10.7569, 11.0578, 10.6973, 10.8552, 10.2611, 11.3445, 10.6817, 11.1242, 11.5533, 11.1518, 11.3605, 11.2665, 11.4594, 11.304, 12.2213, 10.7913, 10.5852, 11.2285, 11.201, 11.3979, 10.5064, 12.1134, 11.2029, 11.0772, 11.4192, 18.456, 12.0138, 11.1265 ],
+            "executeMs": [ 28.4389, 29.4896, 29.3011, 29.9426, 28.4802, 28.3337, 28.6998, 28.2838, 29.3284, 29.2465, 30.3143, 28.7092, 29.3287, 29.24, 30.2858, 29.3527, 29.0656, 28.7086, 28.14, 28.5077, 29.09, 28.7607, 29.4402, 29.5696, 28.8192, 28.1609, 28.8877, 34.266, 29.8201, 28.4654 ],
+            "summary": {
+              "compileMs": {
+                "median": 11.201950001122896,
+                "p95": 12.614100000064354,
+                "mad": 0.23734999922453426,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 29.077800001687137,
+                "p95": 30.314299998281058,
+                "mad": 0.39489999835495837,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 1682,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "1294336",
+        "sourceHash": "be9217da22401a5b292ebca3c6f222daccf00e7c56e3bcdc51ac4ffad1936ec4",
+        "staticInstructions": 77,
+        "dynamicInstructions": 2949158,
+        "codeBytes": 1713,
+        "frameBytes": 32,
+        "spills": 1,
+        "reloads": 3,
+        "peakLive": 7,
+        "spillBytes": 4,
+        "maxFrameBytes": 32,
+        "objectBytes": 0,
+        "machineInstructions": 34,
+        "finalIR": {
+          "instructions": 33,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 2949158,
+          "calls": 32770,
+          "directCalls": 32769,
+          "indirectCalls": 0,
+          "externalCalls": 1,
+          "branches": 589827,
+          "backedges": 163840,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 0,
+          "free": 0,
+          "live": 0,
+          "peak": 0,
+          "invalid": 0
+        },
+        "effect": {
+          "before": 327680,
+          "after": 163840,
+          "passed": true,
+          "outerBackedges": 32768,
+          "innerBefore": 294912,
+          "innerAfter": 131072
+        },
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 11.6318, 12.3254, 12.2981, 11.8434, 12.5284, 11.3405, 11.7611, 10.7739, 11.9433, 11.1829, 11.6988, 11.2786, 12.0639, 11.9348, 11.3545, 11.2532, 11.2628, 12.5439, 10.7499, 11.3242, 11.8684, 11.7586, 11.8217, 11.6838, 11.748, 11.7588, 10.8101, 11.459, 13.3505, 11.3199 ],
+            "executeMs": [ 22.0374, 22.1249, 22.1493, 22.6414, 23.3966, 22.3883, 22.4498, 22.3462, 21.7033, 22.6625, 21.4996, 21.4728, 22.0387, 23.0322, 25.4164, 22.9851, 23.2728, 22.5763, 22.0986, 22.5481, 22.068, 23.2726, 22.2247, 22.0932, 22.5738, 23.3819, 22.4629, 24.4751, 22.979, 23.5141 ],
+            "summary": {
+              "compileMs": {
+                "median": 11.723400002665585,
+                "p95": 12.543899996671826,
+                "mad": 0.37590000283671543,
+                "deltaPct": 4.654993117184225,
+                "review": false
+              },
+              "executeMs": {
+                "median": 22.50550000098883,
+                "p95": 24.47509999910835,
+                "mad": 0.45215000136522576,
+                "deltaPct": -22.602466487550544,
+                "review": false
+              }
+            },
+            "codeBytes": 1713,
+            "deltaPct": {
+              "compileMs": 4.654993117184225,
+              "executeMs": -22.602466487550544,
+              "codeBytes": 1.8430439952437538
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "partial 4x",
+      "mode": "2-stack",
+      "baseline": {
+        "expected": "1294336",
+        "sourceHash": "be9217da22401a5b292ebca3c6f222daccf00e7c56e3bcdc51ac4ffad1936ec4",
+        "staticInstructions": 82,
+        "dynamicInstructions": 6455327,
+        "codeBytes": 2011,
+        "frameBytes": 96,
+        "spills": 21,
+        "reloads": 27,
+        "peakLive": 7,
+        "spillBytes": 84,
+        "maxFrameBytes": 48,
+        "objectBytes": 0,
+        "machineInstructions": 32,
+        "finalIR": {
+          "instructions": 31,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 6455327,
+          "calls": 32770,
+          "directCalls": 32769,
+          "indirectCalls": 0,
+          "externalCalls": 1,
+          "branches": 1081347,
+          "backedges": 327680,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 0,
+          "free": 0,
+          "live": 0,
+          "peak": 0,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 10.9288, 11.1469, 11.9078, 11.032, 11.4907, 11.143, 10.5246, 11.1219, 10.4251, 10.7984, 11.0421, 11.2338, 11.4104, 11.5805, 11.647, 10.9405, 10.306, 14.909, 11.8006, 10.2368, 12.0628, 11.0228, 10.6001, 10.4571, 10.8077, 10.6452, 15.9543, 12.6712, 11.1314, 13.2399 ],
+            "executeMs": [ 40.0324, 40.7312, 40.5151, 39.7089, 39.8312, 40.8375, 41.2862, 40.2676, 39.971, 40.2081, 40.5306, 39.7298, 40.8571, 40.568, 40.4772, 40.1165, 39.7441, 40.7552, 40.065, 41.1252, 40.9604, 40.8577, 40.1858, 40.4215, 39.8161, 40.1655, 41.5742, 40.3176, 40.564, 41.4813 ],
+            "summary": {
+              "compileMs": {
+                "median": 11.126650002552196,
+                "p95": 14.908999997715,
+                "mad": 0.46764999933657236,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 40.44934999910765,
+                "p95": 41.48130000248784,
+                "mad": 0.38625000161118805,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 2011,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "1294336",
+        "sourceHash": "be9217da22401a5b292ebca3c6f222daccf00e7c56e3bcdc51ac4ffad1936ec4",
+        "staticInstructions": 89,
+        "dynamicInstructions": 3047455,
+        "codeBytes": 2163,
+        "frameBytes": 96,
+        "spills": 24,
+        "reloads": 31,
+        "peakLive": 7,
+        "spillBytes": 96,
+        "maxFrameBytes": 48,
+        "objectBytes": 0,
+        "machineInstructions": 35,
+        "finalIR": {
+          "instructions": 34,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 3047455,
+          "calls": 32770,
+          "directCalls": 32769,
+          "indirectCalls": 0,
+          "externalCalls": 1,
+          "branches": 393219,
+          "backedges": 98304,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 0,
+          "free": 0,
+          "live": 0,
+          "peak": 0,
+          "invalid": 0
+        },
+        "effect": {
+          "before": 327680,
+          "after": 98304,
+          "passed": true,
+          "outerBackedges": 32768,
+          "innerBefore": 294912,
+          "innerAfter": 65536
+        },
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 12.1314, 13.6881, 11.2924, 11.1519, 11.5162, 11.5839, 11.0197, 11.3087, 11.6136, 12.6363, 11.8003, 11.5363, 11.7389, 11.7474, 11.8608, 10.9333, 11.0601, 10.907, 12.1539, 11.3073, 11.0786, 11.8726, 11.3073, 11.8881, 10.8731, 10.4545, 11.3512, 11.5207, 12.4737, 11.7697 ],
+            "executeMs": [ 24.0188, 27.444, 25.0755, 23.8411, 24.8175, 24.1004, 24.655, 24.2516, 24.5549, 24.1778, 24.2526, 24.8441, 25.0602, 25.4512, 36.3271, 25.8214, 25.0514, 25.8774, 27.6625, 25.085, 25.6417, 24.9289, 24.4012, 24.0857, 23.9873, 24.4169, 29.5802, 24.9057, 25.4966, 24.9519 ],
+            "summary": {
+              "compileMs": {
+                "median": 11.528499999258202,
+                "p95": 12.636300001759082,
+                "mad": 0.33820000317064114,
+                "deltaPct": 3.6115991481158405,
+                "review": false
+              },
+              "executeMs": {
+                "median": 24.917300001106923,
+                "p95": 29.580199996416923,
+                "mad": 0.6219999995664693,
+                "deltaPct": -38.398762893206886,
+                "review": false
+              }
+            },
+            "codeBytes": 2163,
+            "deltaPct": {
+              "compileMs": 3.6115991481158405,
+              "executeMs": -38.398762893206886,
+              "codeBytes": 7.55842864246643
+            },
+            "flagged": []
+          }
+        ]
+      }
+    },
+    {
+      "case": "partial 4x",
+      "mode": "2-linear",
+      "baseline": {
+        "expected": "1294336",
+        "sourceHash": "be9217da22401a5b292ebca3c6f222daccf00e7c56e3bcdc51ac4ffad1936ec4",
+        "staticInstructions": 75,
+        "dynamicInstructions": 4653094,
+        "codeBytes": 1682,
+        "frameBytes": 32,
+        "spills": 1,
+        "reloads": 3,
+        "peakLive": 7,
+        "spillBytes": 4,
+        "maxFrameBytes": 32,
+        "objectBytes": 0,
+        "machineInstructions": 32,
+        "finalIR": {
+          "instructions": 31,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 4653094,
+          "calls": 32770,
+          "directCalls": 32769,
+          "indirectCalls": 0,
+          "externalCalls": 1,
+          "branches": 1081347,
+          "backedges": 327680,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 0,
+          "free": 0,
+          "live": 0,
+          "peak": 0,
+          "invalid": 0
+        },
+        "rounds": [
+          {
+            "compileMs": [ 12.1774, 10.9895, 10.9567, 10.5499, 10.4508, 10.5778, 26.7303, 11.6485, 10.382, 11.532, 11.2565, 10.5768, 10.7543, 11.2826, 10.3554, 11.4353, 11.0581, 10.8353, 25.5857, 12.1998, 10.7931, 11.6688, 12.0476, 12.0463, 12.3067, 10.9158, 10.6737, 10.9152, 11.6566, 34.982 ],
+            "executeMs": [ 28.7047, 28.9064, 28.8258, 28.0, 28.1787, 29.0096, 38.5285, 27.8142, 28.2542, 28.4981, 28.3295, 29.3626, 28.9512, 29.1083, 28.5506, 32.7581, 29.1772, 28.9477, 38.7137, 30.9601, 28.8194, 28.949, 28.8492, 29.356, 31.9887, 29.8938, 29.2211, 30.0358, 49.1541, 38.9629 ],
+            "summary": {
+              "compileMs": {
+                "median": 11.157299999467796,
+                "p95": 26.73030000005383,
+                "mad": 0.5054000030213501,
+                "deltaPct": 0.0,
+                "review": false
+              },
+              "executeMs": {
+                "median": 28.98040000218316,
+                "p95": 38.96289999829605,
+                "mad": 0.45605000195791945,
+                "deltaPct": 0.0,
+                "review": false
+              }
+            },
+            "codeBytes": 1682,
+            "deltaPct": {
+              "compileMs": 0.0,
+              "executeMs": 0.0,
+              "codeBytes": 0.0
+            },
+            "flagged": []
+          }
+        ]
+      },
+      "candidate": {
+        "expected": "1294336",
+        "sourceHash": "be9217da22401a5b292ebca3c6f222daccf00e7c56e3bcdc51ac4ffad1936ec4",
+        "staticInstructions": 83,
+        "dynamicInstructions": 2457638,
+        "codeBytes": 1817,
+        "frameBytes": 32,
+        "spills": 1,
+        "reloads": 3,
+        "peakLive": 7,
+        "spillBytes": 4,
+        "maxFrameBytes": 32,
+        "objectBytes": 0,
+        "machineInstructions": 35,
+        "finalIR": {
+          "instructions": 34,
+          "indirectLoads": 0,
+          "frameObjects": [],
+          "loads": 0,
+          "stores": 0
+        },
+        "dynamic": {
+          "instructions": 2457638,
+          "calls": 32770,
+          "directCalls": 32769,
+          "indirectCalls": 0,
+          "externalCalls": 1,
+          "branches": 393219,
+          "backedges": 98304,
+          "incref": 0,
+          "decref": 0,
+          "pin": 0,
+          "unpin": 0
+        },
+        "heap": {
+          "alloc": 0,
+          "free": 0,
+          "live": 0,
+          "peak": 0,
+          "invalid": 0
+        },
+        "effect": {
+          "before": 327680,
+          "after": 98304,
+          "passed": true,
+          "outerBackedges": 32768,
+          "innerBefore": 294912,
+          "innerAfter": 65536
+        },
+        "regressions": [],
+        "rounds": [
+          {
+            "compileMs": [ 10.8328, 11.3413, 11.885, 12.4824, 12.4762, 11.2886, 91.1124, 12.2482, 12.329, 10.5363, 10.8654, 11.0637, 11.5892, 11.1089, 11.293, 11.1451, 11.9975, 21.6915, 10.915, 27.3363, 11.2021, 11.9407, 14.2139, 11.5414, 11.8157, 12.4036, 12.0414, 11.0205, 11.0767, 15.0402 ],
+            "executeMs": [ 19.5789, 19.2323, 19.4952, 19.2042, 18.8001, 20.1284, 26.3548, 18.853, 19.2307, 19.1652, 20.9435, 21.2784, 19.7744, 19.3433, 19.4349, 19.2125, 19.436, 26.0647, 18.8128, 25.7057, 19.6413, 19.0393, 19.7295, 19.54, 19.7421, 19.7684, 19.8347, 21.9778, 20.0913, 25.9199 ],
+            "summary": {
+              "compileMs": {
+                "median": 11.702449999575038,
+                "p95": 27.336300001479685,
+                "mad": 0.6261500020627864,
+                "deltaPct": 4.886038738164666,
+                "review": false
+              },
+              "executeMs": {
+                "median": 19.6101000001363,
+                "p95": 26.0647000031895,
+                "mad": 0.40175000322051346,
+                "deltaPct": -32.333232120125935,
+                "review": false
+              }
+            },
+            "codeBytes": 1817,
+            "deltaPct": {
+              "compileMs": 4.886038738164666,
+              "executeMs": -32.333232120125935,
+              "codeBytes": 8.02615933412605
+            },
+            "flagged": []
+          }
+        ]
+      }
+    }
+  ]
+}
