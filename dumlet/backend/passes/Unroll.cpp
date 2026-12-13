@@ -227,6 +227,7 @@ void expand(Function& f, const Plan& plan) {
 
 int unrollLoops(Function& f, PassStats& stats, int factor) {
     if (factor!=1 && factor!=2 && factor!=4) throw std::invalid_argument("unroll factor");
+    if (f.get(f.entry).term.op == Op::Return) return 0;
     const auto loops = naturalLoops(ControlFlow(f));
     int changed = 0;
     for (auto& loop : loops) {

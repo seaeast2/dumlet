@@ -30,7 +30,9 @@ static void inlineTests() {
     verify(m);
     require(recursiveFunctions(m)==std::set<SymbolId>{a,b,self},"missed recursive SCC");
     PassStats stats;
-    require(inlineCalls(m,stats)==2 && stats.rejected["recursive"]==3 &&
+    std::set<SymbolId> changed;
+    require(inlineCalls(m,stats,&changed)==2 && changed==std::set<SymbolId>{f.symbol} &&
+            stats.rejected["recursive"]==3 &&
             stats.rejected["external"]==2 && stats.rejected["effects"]==1,"leaf eligibility");
     verify(m);
     auto& code=f.get(f.entry).instructions;

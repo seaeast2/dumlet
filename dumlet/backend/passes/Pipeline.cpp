@@ -28,6 +28,15 @@ void optimize(Module& m, const PassOptions& opts) {
     int step = 0;
     const bool extended = opts.level >= 2 && !opts.disabled.count("ssa-opt");
     const bool memory = extended && !opts.disabled.count("memory-ssa");
+    std::set<SymbolId> modifiedCallers;
+    // Only the immediate post-inline cleanup is restricted to changed bodies.
+    // Verification and snapshots still cover the entire module.
+    auto scalar = [&](auto transform) {
+        return [&,transform](Function& f) {
+            if (!modifiedCallers.empty() && !modifiedCallers.count(f.symbol)) return 0;
+            return transform(f);
+        };
+    };
     auto run = [&](const std::string& pass, auto transform, bool required = false) {
         if (!required && opts.disabled.count(pass)) return 0;
         const std::string stage = std::to_string(++step)+"-"+pass;
@@ -84,8 +93,8 @@ void optimize(Module& m, const PassOptions& opts) {
     if (opts.snapshot) opts.snapshot("ssa",m);
     auto cleanup = [&]() {
         for (int i=0;i<3;++i) {
-            int changes = run("simplify",simplify);
-            changes += run("dead",eliminateDead);
+            int changes = run("simplify",scalar(simplify));
+            changes += run("dead",scalar(eliminateDead));
             if (!changes) break;
         }
     };
@@ -98,10 +107,13 @@ void optimize(Module& m, const PassOptions& opts) {
         if (opts.level >= 2) {
             if (extended) {
                 run("ptr-ssa",promotePointers);
-                if (run("inline",inlineCalls)) {
-                    run("propagate",propagate);
-                    run("sccp",sccp);
+                if (run("inline",[&](Module& module, PassStats& stats) {
+                    return inlineCalls(module,stats,&modifiedCallers);
+                })) {
+                    run("propagate",scalar(propagate));
+                    run("sccp",scalar(sccp));
                     cleanup();
+                    modifiedCallers.clear();
                 }
             }
             run("global-cse",[](Function& f){return numberExpressions(f,true);});

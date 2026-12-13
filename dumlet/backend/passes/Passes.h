@@ -28,7 +28,7 @@ struct NaturalLoop {
 };
 std::vector<NaturalLoop> naturalLoops(const ControlFlow&);
 std::set<SymbolId> recursiveFunctions(const Module&);
-int inlineCalls(Module&, PassStats&);
+int inlineCalls(Module&, PassStats&, std::set<SymbolId>* modified = nullptr);
 int promotePointers(Function&, PassStats&);
 int optimizeMemory(Function&, PassStats&);
 int optimizeArc(Function&, PassStats&);

@@ -77,7 +77,7 @@ const char* ineligible(const Module& m, const Function& f, const std::set<Symbol
 }
 }
 
-int inlineCalls(Module& m, PassStats& stats) {
+int inlineCalls(Module& m, PassStats& stats, std::set<SymbolId>* modified) {
     const auto recursive = recursiveFunctions(m);
     // Freeze eligibility once. Eligible bodies have no calls, so they cannot
     // be modified below or expose another round of expansion.
@@ -134,6 +134,7 @@ int inlineCalls(Module& m, PassStats& stats) {
         if (dirty) {
             aliases.resize(f.values.size());
             rewrite(f,aliases);
+            if (modified) modified->insert(f.symbol);
         }
     }
     stats.applied += changed;
