@@ -219,7 +219,7 @@ int main() {
 
 인터페이스에는 본문 없는 메서드를 선언합니다. 인터페이스는 `extends`로 여러 인터페이스를 상속할 수 있고, 클래스는 [여러 인터페이스를 구현](test/interface_03.dum)할 수 있습니다. `implements`에 나열한 인터페이스의 모든 메서드를 구현해야 합니다.
 
-[제네릭 클래스](test/generics_01.dum)와 인터페이스의 타입 인자는 `Reader<int>`처럼 지정합니다. 제네릭 함수는 `<T> T identity(T value)`처럼 반환 타입 앞에 타입 매개변수를 선언합니다. 컴파일러는 호출 인자에서 타입을 추론합니다. 다음 예제는 `42`를 출력합니다.
+[제네릭 클래스](test/generics_01.dum)와 인터페이스의 타입 인자는 `Reader<int>`처럼 지정합니다. 제네릭 함수는 `<T> T identity(T value)`처럼 반환 타입 앞에 타입 매개변수를 선언합니다. 호출할 때 타입을 추론하게 하거나 `identity<int>(42)`처럼 직접 지정할 수 있습니다. 다음 예제는 `42`를 출력합니다.
 
 ```dum
 void printf(string format, int n);
@@ -228,22 +228,24 @@ interface Reader<T> {
     T read();
 }
 
-class Box implements Reader<int> {
-    int value;
-    int read() { return value; }
+class Box<T> implements Reader<T> {
+    T value;
+    T read() { return value; }
 }
 
 <T> T identity(T value) { return value; }
 
 int main() {
-    Box box = new Box();
-    box.value = identity(42);
+    Box<int> box = new Box<int>();
+    box.value = identity<int>(42);
     Reader<int> reader = box;
     printf("%d", reader.read());
     delete box;
     return 0;
 }
 ```
+
+`class Child<T> extends Parent<T>`의 부모와 `implements Reader<T>`의 인터페이스는 특수화마다 별도로 결정됩니다. `T extends Base`는 `Base` 자체와 직접·간접 하위 클래스를 허용합니다. [제약 위반 예제](test/backend/acceptance/roadmap/g4_reject_primitive.dum)처럼 `int`를 넘기면 타입을 사용한 위치에서 컴파일이 중단됩니다.
 
 중첩 타입은 `Box<Box<int> >`처럼 닫는 꺾쇠를 띄어 씁니다. `>>`는 오른쪽 시프트 연산자입니다. [제네릭 함수](test/generics_04.dum)와 [제네릭 인터페이스](test/generics_07.dum) 예제도 참고하세요.
 
@@ -367,13 +369,9 @@ ARC를 켜고 생성한 VM 파일은 `!arc_v2`로 시작합니다. 컴파일러�
 | 내부 클래스(inner class) | 미구현 | 클래스 안에 다른 클래스를 선언할 수 없습니다. |
 | 클래스 멤버 접근 제한자 | 미구현 | `public`, `private`, `protected`는 예약어이지만 멤버 선언에 사용할 수 없습니다. |
 | `static` 한정자 | 미구현 | `static`은 예약어이지만 정적 변수와 정적 멤버를 선언할 수 없습니다. |
-| `const` 한정자 | 부분 구현 | `const` 매개변수는 읽을 수 있고 재대입은 거부됩니다. 지역 변수의 `const int n = 1;`은 초기화 단계에서 컴파일 오류가 납니다. |
-| 제네릭 타입 제약(generic type bound) | 제약 검사 미구현 | `class Box<T extends Base>`를 선언해도 제약을 위반하는 `Box<int>`가 컴파일됩니다. |
-| 제네릭 클래스의 제네릭 인터페이스 구현 | 조합 제한 | [예제](#인터페이스와-제네릭)의 `class Box implements Reader<int>`는 동작합니다. `class Box<T> implements Reader<T>`로 바꾸고 `Box<int>`를 생성하면 컴파일러가 `T`를 찾지 못합니다. |
-| 제네릭 클래스의 타입 치환 순서 | 조합 제한 | `Reader<T>`의 메서드가 `Box<int>`를 매개변수로 받으면 [두 타입의 생성 순서에 따라 컴파일이 실패합니다](docs/dumlet-ancestor-method-call-plan.md#남은-제약). |
 | 향상된 `for` | 구문만 지원 | `for (T item : items)`를 구문 분석한 뒤 컴파일을 거부합니다. |
 | `instanceof` | 구문만 지원 | 실행 중 타입을 검사하는 식을 컴파일할 수 없습니다. |
-| 식에 붙이는 명시적 타입 인자 | 구문만 지원 | `identity<int>(3)`은 컴파일되지 않습니다. `identity(3)`처럼 타입 추론을 사용합니다. |
+| 호출 없는 명시적 타입 인자 | 구문만 지원 | `identity<int>;` 같은 함수 참조는 지원하지 않습니다. |
 | 레이블을 지정한 `break`와 `continue` | 구문만 지원 | `break outer;`, `continue outer;`를 구문 분석한 뒤 컴파일을 거부합니다. |
 
 ### 구현 완료 목록
@@ -384,6 +382,9 @@ ARC를 켜고 생성한 VM 파일은 `!arc_v2`로 시작합니다. 컴파일러�
 | 조상 메서드 명시 호출 | [`A.hello()`와 `B.hello()`](test/backend/ancestor_calls/dispatch.dum)로 현재 객체에서 실행할 조상 구현을 지정합니다. |
 | 인터페이스(interface) | [여러 인터페이스 구현](test/interface_03.dum), [제네릭 인터페이스](test/generics_07.dum) |
 | 고차 함수(higher-order function) | [함수 전달·반환과 클로저의 변수 포획](#고차-함수와-클로저) |
+| 지역 변수와 매개변수의 `const` | [지역 초기화와 읽기](test/backend/acceptance/roadmap/g5_const_local_branch.dum), [재대입 거부](test/backend/acceptance/roadmap/g5_const_local_reassign.dum) |
+| 제네릭 타입 치환과 제약 | [멤버 선언](test/backend/acceptance/roadmap/g1_reader_first.dum), [인터페이스](test/backend/acceptance/roadmap/g2_interface_bool_first.dum), [상속](test/backend/acceptance/roadmap/g3_parent_int_first.dum), [하위 타입](test/backend/acceptance/roadmap/g4_transitive_subtype.dum) |
+| 제네릭 함수의 명시적 타입 인자 | [명시적 호출과 추론 호출](test/backend/acceptance/roadmap/g5_explicit_type_arguments.dum) |
 | 제네릭(generics) | [제네릭 클래스](test/generics_01.dum), [제네릭 함수와 타입 추론](test/generics_04.dum) |
 | 열거형 | [열거형 상수와 비트 플래그](#열거형과-비트-플래그) |
 | 연산자 재정의 | [멤버 함수와 전역 함수로 연산자 24종 재정의](#연산자-재정의) |
@@ -473,6 +474,6 @@ dvm_ext_func_map[32] = "dumlet_scene_create";
 ffi_converter_ptrs[32] = cv_dumlet_scene_create;
 ```
 
-스크립트 쪽에서는 [ffi.dum](test/lib/ffi.dum)에 같은 이름으로 함수를 선언합니다. 호스트 프로그램은 [dvm_external_ffi.h](dvm_ffi/include/dvm_external_ffi.h)의 `set_ffi`를 통해 같은 슬롯에 실제 함수 포인터를 연결합니다. 예제의 엔진 호출 코드는 주석 처리되어 있으므로 실제 엔진과 연동하려면 변환 함수에서 해당 포인터를 호출하도록 구현해야 합니다.
+스크립트 쪽에서는 [ffi.dum](test/lib/ffi.dum)에 같은 이름으로 함수를 선언합니다. 호스트 프로그램은 [dvm_external_ffi.h](dvm_ffi/include/dvm_external_ffi.h)의 `set_ffi`를 통해 같은 슬롯에 실제 함수 포인터를 연결합니다. 슬롯 34의 `dumlet_image_create` 변환기는 등록된 함수를 호출하며 미등록 시 0을 반환합니다. [C 호스트 예제](test/backend/acceptance/host/host.c)는 두 VM에서 각각 스크립트를 두 번 호출합니다. 나머지 주석 처리된 엔진 호출은 각 변환기에 연결해야 합니다.
 
 [DVM 호출 규약](dumlet/backend/dvm/Machine.cpp)에 따라 정수와 참조는 EDI, ESI, EDX, ECX, R8, R9 순서로, 실수는 XMM0부터 XMM7까지 전달합니다. 두 종류의 레지스터는 따로 셉니다. 각 한도를 넘은 인자는 호출자가 ESP부터 4바이트씩 스택에 놓습니다. 정수와 참조는 EAX로, 실수는 XMM0으로 반환합니다.

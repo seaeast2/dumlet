@@ -204,7 +204,11 @@ std::any dumlet::Visitor::Visit(CondExprNode* node)
 std::any dumlet::Visitor::Visit(FuncCallNode* node)
 { 
 	if (node->GetFuncExpr())
+	{
+		if (auto* types = node->GetFuncExpr()->GetExplicitTypeArgs())
+			Visit(types);
 		Visit(node->GetFuncExpr());
+	}
 	if (node->GetArgs())
 		Visit(node->GetArgs());
 	return std::any(); 

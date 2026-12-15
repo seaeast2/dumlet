@@ -241,7 +241,7 @@ class ParserTest(unittest.TestCase):
         for source in [
             "void f(){ for (const T t : ts) use(t); }",
             "bool f(){ return value instanceof T; }",
-            "void f(){ identity<int>(3); }",
+            "void f(){ identity<int>; }",
             "<T> C(T x) {}",
             "enum E { A = value, B }",
             "enum E { A = 1/0 }",

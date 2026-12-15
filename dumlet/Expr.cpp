@@ -789,6 +789,8 @@ std::string dumlet::VariableNode::toString()
 ASTNode* dumlet::VariableNode::Clone()
 {
 	VariableNode* new_vn = new VariableNode(*this);
+	if (auto* args = GetExplicitTypeArgs())
+		new_vn->SetExplicitTypeArgs(static_cast<ExprListNode*>(args->Clone()));
 
 	return new_vn;
 }
@@ -838,6 +840,8 @@ std::string dumlet::MemberRefNode::toString()
 ASTNode* dumlet::MemberRefNode::Clone()
 {
 	MemberRefNode* new_mrn = new MemberRefNode(*this);
+	if (auto* args = GetExplicitTypeArgs())
+		new_mrn->SetExplicitTypeArgs(static_cast<ExprListNode*>(args->Clone()));
 	// child_expr_ points back to the owning selector or call. Cloning it
 	// recursively would follow a cycle through that owner's parent_expr_.
 	new_mrn->SetChildExpr(nullptr);

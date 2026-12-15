@@ -1,0 +1,21 @@
+name: Compiler acceptance
+on: [pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Tencent/rapidjson
+          ref: v1.1.0
+          path: rapidjson
+      - uses: microsoft/setup-msbuild@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: msbuild dumlet.sln /m /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=v143 "/p:RapidJsonIncludeDir=${{ github.workspace }}\rapidjson\include"
+      - run: python test/backend/acceptance_tests.py
+      - run: python test/backend/acceptance.py --bin x64Debug --group roadmap --mode 0-stack --mode 2-linear --out test/tmp/roadmap

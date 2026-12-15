@@ -228,10 +228,10 @@ std::any dumlet::SemanticChecker::Visit(AssignNode* node)
 	LHSNode* lhs = static_cast<LHSNode*>(lhs_expr);
 	if (!lhs->GetVarDecl())
 		throw DumletSemaException(lhs->GetToken(), "An enum constant is not writable.");
-	if (lhs->GetVarDecl()->IsConst())
+	if (lhs->GetVarDecl()->IsConst() && !node->declarationInitializer)
 	{
 		//assert(0 && "lhs cann't be constant.");
-		std::string err = "의미해석 오류 : 상수의 값을 변경 할 수 없습니다.";
+		std::string err = "의미해석 오류 : const variable is read-only.";
 		throw DumletSemaException(cur_func_->source_file(), lhs_expr->GetToken(), err);
 	}
 
@@ -270,7 +270,7 @@ std::any dumlet::SemanticChecker::Visit(OpAssignNode* node)
 	if (lhs->GetVarDecl()->IsConst())
 	{
 		//assert(0 && "lhs cann't be constant.");
-		std::string err = "의미해석 오류 : 상수의 값을 변경 할 수 없습니다.";
+		std::string err = "의미해석 오류 : const variable is read-only.";
 		throw DumletSemaException(cur_func_->source_file(), lhs_expr->GetToken(), err);
 	}
 
@@ -355,7 +355,7 @@ std::any dumlet::SemanticChecker::Visit(SuffixOpNode* node)
 	if (lhs->GetVarDecl()->IsConst())
 	{
 		//assert(0 && "inc cann't be constant.");
-		std::string err = "의미해석 오류 : 상수의 값을 변경 할 수 없습니다.";
+		std::string err = "의미해석 오류 : const variable is read-only.";
 		throw DumletSemaException(cur_func_->source_file(), expr->GetToken(), err);
 	}
 

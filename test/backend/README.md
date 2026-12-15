@@ -70,6 +70,18 @@ python test/backend/suite.py --bin x64Debug x64Release Win32Debug Win32Release -
 
 `integration.py`의 디버거 검사는 배열 대입 10행에서 재개한 결과, 다중 파일에서 직접 호출한 함수의 인자와 복귀 뒤 지역 변수, 두 번째 인터페이스의 간접 호출로 들어가고 나오는 스택을 검사한다. FFI는 실제 내장 변환기와 각 빌드의 DLL을 사용한다. 엔진 호스트의 주석 처리된 콜백은 실행하지 않는다.
 
+### 차기 개발 계획의 결과 확인
+
+네 구성의 전체 검사가 끝나면 [audit_matrix.py](audit_matrix.py)로 보관된 DVM 기준 결과와 현재 도구·입력의 SHA-256을 기록한다. 각 기준 폴더에 compare.py가 저장한 manifest.json과 159개 결과가 있어야 한다. 다음 예는 위의 --out test/tmp/full을 사용한다.
+
+~~~powershell
+python test/backend/audit_matrix.py --full test/tmp/full --toolset v143 --report test/tmp/matrix-audit.json
+~~~
+
+원래 기대값과의 비교 결과는 유지한다. error_03과 return_01은 의도한 오류의 위치와 내용, 종료 코드, VM 파일 미생성을 따로 확인한다. new_01과 new_02는 실제 오프셋을 기록하고 양수·정렬·영역 분리를 검사한다. 모드별 기준 비교에서는 여전히 원본 출력 전체가 일치해야 한다.
+
+[실제 호스트와 반복 성능 검사](acceptance/README.md#4-호스트와-성능-검사-실행)는 배포 도구 확인과 별도로 실행한다.
+
 ## 성능 측정
 
 ```powershell

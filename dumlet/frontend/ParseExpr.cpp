@@ -333,7 +333,8 @@ ExprListNode* Parser::ParseExplicitTypeArgs()
         return nullptr;
     const auto& start = Peek();
     auto* arguments = ParseTypeArguments();
-    Unsupported(start, "Explicit type arguments in expressions are not implemented.");
+    if (!Check(K::LPAREN))
+        Unsupported(start, "Explicit type arguments require a function call.");
     return arguments;
 }
 

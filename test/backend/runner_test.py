@@ -136,7 +136,8 @@ class RunnerTests(unittest.TestCase):
         stats = distribution([11, 12, 13], [9, 10, 11])
         self.assertEqual([stats[key] for key in ["median", "p95", "mad", "review"]], [12, 13, 1, True])
         metrics["summary"] = {"compileMs": stats, "executeMs": stats}
-        table = report_table(dict(warmup=1, samples=3, workloads={"mini": {"legacy": metrics}}))
+        table = report_table(dict(warmup=1, samples=3, checkOnly=False, paired=False,
+                                  workloads={"mini": {"legacy": metrics}}))
         self.assertIn("| mini | legacy | 12.00 / 13.00 / 1.00 | +20.0%", table)
 
 

@@ -26,6 +26,7 @@ void dumlet::TypeReplacer::SetTypeParamsArgsPair(std::vector<GenericType*>& type
 
 void dumlet::TypeReplacer::Replace(Decl* target)
 {
+	defer_class_types_ = target->GetNodeKind() == EAstNodeKind::eClassDecl;
 	target->Accept(this);
 }
 
@@ -110,6 +111,11 @@ Type* dumlet::TypeReplacer::ReplaceTypeImpl(GenericType* param_ty)
 			return type;
 		if (auto* type = context_->FindEnumType(name))
 			return type;
+		// Class members are visited by the instantiation worklist after
+		// registration. Keep the substituted type tree until then, so a
+		// reference to this class or a later specialization uses that path.
+		if (defer_class_types_ && context_->FindGenericClassDecl(param_ty->GetName()))
+			return param_ty;
 		return nullptr;
 	}
 
@@ -242,46 +248,6 @@ std::any dumlet::TypeReplacer::Visit(TypeNode* node)
 		}
 		node->SetType(replaced_ty);
 
-		/*
-		* generics의 type 변수는 선언된 클래스에서 main 으로 사용될 수 없다.
-		* 다만 다른 클래스의 type 변수로서 사용될 수는 있다.
-		ex)
-		class AA<T, S> {
-			T<T, S> t1; // 오류
-			T t2; // OK
-			BB<T, S> b; // OK
-			...
-		*/
-		/*
-		auto it = type_pairs_.find(param_ty->GetName());
-		if (it != type_pairs_.end() && !param_ty->GetTypeVars().empty())
-		{
-			std::string err = "Generics 오류 : 타입 파라미터 " + param_ty->GetName() + "의 사용이 잘못되었습니다. 타입 파라미터는 일반 타입으로 사용될 수 없습니다.";
-			throw DumletGenericsException(nullptr, err);
-		}
-
-		Type* replaced_type = ReplaceType(param_ty);
-		if (!replaced_type)
-		{
-			if (is_in_generic_function_decl_)
-			{
-				return std::any();
-			}
-			else
-			{
-				std::string err = "Generics 오류 : 타입 파라미터 " + param_ty->GetName() + "의 타입 변환에 실패했습니다.";
-				throw DumletGenericsException(nullptr, err);
-			}
-		}
-
-		// GenericType 내부에 타입 파라미터가 남아 있으면 타입 치환이 완벽히 되지 않은 것이므로 오류이다. 이것을 검사한다.
-		if (HasTypeParam(replaced_type))
-		{
-			std::string err = "Generics 오류 : 타입 파라미터 " + replaced_type->GetName() + "의 타입 변환이 잘못되었습니다.";
-			throw DumletGenericsException(nullptr, err);
-		}
-		node->SetType(replaced_type);
-		*/
 	}
 	else if (node->GetType() && node->GetType()->IsArrayTy())
 	{ // class 타입을 원소로 갖는 배열일 경우 특별하게 origin type 을 치환 해 주어야 한다.

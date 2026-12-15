@@ -136,8 +136,8 @@ static void cv_dumlet_sprite_create()
 static void cv_dumlet_image_create()
 {
 	// const dumlet_object_id dumlet_image_create(const char* _path);
-	/*ifs = (int_func_str)(void*)ffi_ptrs[34];
-	REG(EAX) = ifs(get_string(REG(EDI)));*/
+	int_func_str create = (int_func_str)ffi_ptrs[34];
+	REG(EAX) = create ? create(get_string(REG(EDI))) : 0;
 }
 
 

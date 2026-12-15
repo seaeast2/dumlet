@@ -13,6 +13,7 @@ namespace dumlet
 	class TypeReplacer : public Visitor {
 	private:
 		ASTContext* context_;
+		bool defer_class_types_ = false;
 		std::map<std::string, Type*> type_pairs_;
 
 		bool is_in_generic_function_decl_; // 현재 GenericFunctionDecl 내부를 처리중인지 여부
@@ -28,9 +29,10 @@ namespace dumlet
 		// 교환 실행
 		void Replace(Decl* target);
 
-	private:
 		// 실질적인 타입 변경 수행
 		Type* ReplaceType(GenericType* param_ty);
+
+	private:
 		// GenericType 내부에 타입 파라미터(T, S)가 있는지 검사. 있으면 오류
 		bool HasTypeParam(Type* ty);
 

@@ -2,10 +2,12 @@
 #include "frontend/SourceManager.h"
 
 #include "Visitor.h"
+#include <set>
 
 namespace dumlet
 {
 	class ASTContext;
+	class TypeReplacer;
 	class ClassDecl;
 	class GenericClassDecl;
 
@@ -20,6 +22,7 @@ namespace dumlet
 		SourceSpan cur_err_token_;
 		std::deque<ClassDecl*> worklist_for_classes_;
 		bool has_error_;
+		std::set<GenericClassDecl*> resolving_;
 
 	public:
 		using Visitor::Visit;
@@ -30,23 +33,23 @@ namespace dumlet
 		// ASTContext 에 등록된 객체 전체를 instantiation 한다.
 		bool Instantiate();
 		// type argument 로 generic function 을 instantiation 한다.
-		FunctionDecl* Instantiate(GenericFunctionDecl* gfd, std::vector<Type*>& type_arguments);
+		FunctionDecl* Instantiate(GenericFunctionDecl* gfd, std::vector<Type*>& type_arguments, SourceSpan use);
 
 	private:
-		// GenericType => ClassDecl 변환
-		ClassDecl* ConvertGenericTypeToClassDecl(GenericType* gty);
+		Type* ResolvePattern(Type* pattern, TypeReplacer& substitutions);
+		void CheckBounds(std::vector<GenericType*>& params, std::vector<Type*>& args, TypeReplacer& substitutions);
 		// Type Parameter 가 없는 GenericClassDecl => ClassDecl 변환
 		ClassDecl* ConvertNoneGenericClassDeclToClassDecl(GenericClassDecl* gcd);
 		// ClassDecl 에 암시적인 생성자/소멸자 설정
 		void SetupCtorDtor(ClassDecl* in_cd);
 		// ClassDecl 설정
-		void SetupClassDecl(ClassDecl* new_cd, GenericClassDecl* gcd);
+		void SetupClassDecl(ClassDecl* new_cd, GenericClassDecl* gcd, TypeReplacer& substitutions);
 		// gtv 가 mother_gcd 의 Type Variable 인지 여부
 		bool IsTypeVar(GenericClassDecl * mother_gcd, GenericType * in_gtv);
 		// GenericType 의 instantiation 실행
 		Type* InstantiateType(GenericType* type_arg);
 		// GenericClassDecl => ClassDecl, GenericClassDecl 를 ClassDecl 로 실체화
-		ClassDecl* InstantiateGenericClassDecl(GenericClassDecl* gcd, std::vector<Type*>& type_args);
+		ClassDecl* InstantiateGenericClassDecl(GenericClassDecl* gcd, std::vector<Type*>& type_args, TypeReplacer& substitutions);
 		// GenericFunctionDecl => FunctionDecl, GenericFunctionDecl 를 FunctionDecl 로 실체화
 		FunctionDecl* InstantiateGenericFunctionDecl(GenericFunctionDecl* gfd, std::vector<Type*>& type_args);
 		// ClassDecl 의 member method 들에 this pointer 설정

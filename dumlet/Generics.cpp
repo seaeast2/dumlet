@@ -112,8 +112,9 @@ bool dumlet::GenericsInstantiator::Instantiate()
 	return !has_error_;
 }
 
-FunctionDecl* dumlet::GenericsInstantiator::Instantiate(GenericFunctionDecl* gfd, std::vector<Type*>& type_arguments)
+FunctionDecl* dumlet::GenericsInstantiator::Instantiate(GenericFunctionDecl* gfd, std::vector<Type*>& type_arguments, SourceSpan use)
 {
+	cur_err_token_ = use;
 	if (!gfd)
 		assert(0 && "invalid GenericFunctionDecl.");
 
@@ -140,15 +141,47 @@ FunctionDecl* dumlet::GenericsInstantiator::Instantiate(GenericFunctionDecl* gfd
 	return instantiated_fd;
 }
 
-ClassDecl* dumlet::GenericsInstantiator::ConvertGenericTypeToClassDecl(GenericType* gty)
+// Only mutate a private copy of a hierarchy or constraint pattern.
+// ReplaceType consumes a bare type parameter, or substitutes its children.
+Type* GenericsInstantiator::ResolvePattern(Type* pattern, TypeReplacer& substitutions)
 {
-	if (!gty)
-		return nullptr;
+	if (!pattern->IsGenericTy())
+		return pattern;
+	auto* copy = static_cast<GenericType*>(pattern)->Clone();
+	if (auto* direct = substitutions.ReplaceType(copy))
+		return direct;
+	std::unique_ptr<GenericType> owner(copy);
+	return InstantiateType(copy);
+}
 
-	Type* tmp_ty = InstantiateType(gty);
-	ClassType* instantiated_cty = static_cast<ClassType*>(tmp_ty);
-
-	return instantiated_cty->GetClassDecl();
+void GenericsInstantiator::CheckBounds(std::vector<GenericType*>& params,
+	std::vector<Type*>& args, TypeReplacer& substitutions)
+{
+	for (size_t i = 0; i < params.size(); ++i)
+	{
+		auto* bound = params[i]->GetTypeBound();
+		if (!bound)
+			continue;
+		auto* required = ResolvePattern(bound, substitutions);
+		auto* actual = args[i];
+		if (actual == required)
+			continue;
+		if (actual->IsClassTy() && required->IsClassTy())
+		{
+			auto* target = static_cast<ClassType*>(required);
+			auto* cls = static_cast<ClassType*>(actual);
+			if (cls->IsKindOfBaseClassTy(target))
+				continue;
+			if (target->IsInterface())
+			{
+				for (; cls && !cls->IsKindOfInterfaceTy(target); cls = cls->GetBaseClassTy()) {}
+				if (cls)
+					continue;
+			}
+		}
+		throw DumletGenericsException(cur_err_token_, "Type " + actual->GetName() +
+			" violates constraint " + params[i]->GetName() + " extends " + required->GetName());
+	}
 }
 
 ClassDecl* dumlet::GenericsInstantiator::ConvertNoneGenericClassDeclToClassDecl(GenericClassDecl* gcd)
@@ -164,7 +197,8 @@ ClassDecl* dumlet::GenericsInstantiator::ConvertNoneGenericClassDeclToClassDecl(
 	cty = context_->GetClassTypeFromDecl(new_cd);
 	context_->AddClassType(cty);
 
-	SetupClassDecl(new_cd, gcd);
+	TypeReplacer substitutions(context_);
+	SetupClassDecl(new_cd, gcd, substitutions);
 
 	SetThisPtrToClassDeclMethods(cty, new_cd); // ClassDecl 의 각 method 들에 this 포인터 설정
 	return new_cd;
@@ -223,26 +257,26 @@ void dumlet::GenericsInstantiator::SetupCtorDtor(ClassDecl* in_cd)
 	}
 }
 
-void dumlet::GenericsInstantiator::SetupClassDecl(ClassDecl* new_cd, GenericClassDecl* gcd)
+void GenericsInstantiator::SetupClassDecl(ClassDecl* new_cd, GenericClassDecl* gcd,
+	TypeReplacer& substitutions)
 {
 	new_cd->sourceDeclaration = gcd;
-	// Setting ClassDecl
-	// 1. Setting the base class
-	ClassDecl* base_cd = ConvertGenericTypeToClassDecl(gcd->GetBaseClassTy());
-	new_cd->SetBaseClass(base_cd);
-
-	// 2. Setting interfaces
-	std::vector<GenericType* >& itys = gcd->GetInterfaceTys();
-	for (auto ity : itys)
-	{
-		ClassDecl* interface_cd = ConvertGenericTypeToClassDecl(ity);
-		new_cd->AddInterface(interface_cd);
-	}
-
-	// 3. 변환한 Parser 순회에서 해야할 ClassDecl 셋팅을 처리
+	auto resolve = [&](GenericType* pattern) {
+		auto* type = ResolvePattern(pattern, substitutions);
+		if (!type->IsClassTy())
+			throw DumletGenericsException(gcd->GetToken(), "Expected a class or interface in hierarchy");
+		auto* decl = static_cast<ClassType*>(type)->GetClassDecl();
+		for (auto* base = decl; base; base = base->GetBaseClass())
+			if (base == new_cd)
+				throw DumletGenericsException(gcd->GetToken(), "Cyclic inheritance of " + gcd->GetName());
+		return decl;
+	};
+	if (auto* base = gcd->GetBaseClassTy())
+		new_cd->SetBaseClass(resolve(base));
+	for (auto* iface : gcd->GetInterfaceTys())
+		new_cd->AddInterface(resolve(iface));
 	SetupCtorDtor(new_cd);
 }
-
 
 bool dumlet::GenericsInstantiator::IsTypeVar(GenericClassDecl* mother_gcd, GenericType* in_gtv)
 {
@@ -282,14 +316,25 @@ Type* dumlet::GenericsInstantiator::InstantiateType(GenericType* gty)
 	if (!gcd)
 	{
 		std::string err = "Generics 오류 : 타입 " + gty->GetName() + "의 정의를 찾을 수 없습니다.";
-		throw DumletGenericsException(nullptr, err);
+		throw DumletGenericsException(cur_err_token_, err);
 	}
 
-	ClassDecl* instantiated_cd = InstantiateGenericClassDecl(gcd, type_args);
+	// Resolve hierarchy dependencies before publishing the specialization.
+	// Member references are processed later, after publication.
+	if (!resolving_.insert(gcd).second)
+		throw DumletGenericsException(cur_err_token_ ? cur_err_token_ : gcd->GetToken(),
+			"Cyclic specialization of " + gcd->GetName());
+	struct Resolution {
+		std::set<GenericClassDecl*>& active;
+		GenericClassDecl* decl;
+		~Resolution() { active.erase(decl); }
+	} resolution{ resolving_, gcd };
+	TypeReplacer substitutions(context_);
+	ClassDecl* instantiated_cd = InstantiateGenericClassDecl(gcd, type_args, substitutions);
 	if (!instantiated_cd)
 	{
 		std::string err = "Generics 오류 : 일반 타입 " + gty->GetName() + "을 실체화(instantiation) 할 수 없습니다.";
-		throw DumletGenericsException(nullptr, err);
+		throw DumletGenericsException(cur_err_token_, err);
 	}
 
 	/*
@@ -298,7 +343,7 @@ Type* dumlet::GenericsInstantiator::InstantiateType(GenericType* gty)
 	*/
 	instantiated_cd->SetName(gty->GetGenericName());
 
-	SetupClassDecl(instantiated_cd, gcd);
+	SetupClassDecl(instantiated_cd, gcd, substitutions);
 
 	// ASTContext 에 추가
 	//context_->AddClassDecl(instantiated_cd);
@@ -311,7 +356,7 @@ Type* dumlet::GenericsInstantiator::InstantiateType(GenericType* gty)
 	return new_cty;
 }
 
-ClassDecl* dumlet::GenericsInstantiator::InstantiateGenericClassDecl(GenericClassDecl* gcd, std::vector<Type*>& type_args)
+ClassDecl* dumlet::GenericsInstantiator::InstantiateGenericClassDecl(GenericClassDecl* gcd, std::vector<Type*>& type_args, TypeReplacer& substitutions)
 {
 	if (!gcd)
 		assert(0 && "invalid GenericClassDecl.");
@@ -322,7 +367,7 @@ ClassDecl* dumlet::GenericsInstantiator::InstantiateGenericClassDecl(GenericClas
 		if (type_arg->IsGenericTy())
 		{
 			std::string err = "Generics 오류 : generic 클래스 " + gcd->GetName() + "의 실체화 타입 인자에 generic 타입이 섞여 있습니다.";
-			throw DumletGenericsException(gcd->source_file(), gcd->GetToken(), err);
+			throw DumletGenericsException(cur_err_token_ ? cur_err_token_ : gcd->GetToken(), err);
 		}
 	}
 
@@ -331,19 +376,13 @@ ClassDecl* dumlet::GenericsInstantiator::InstantiateGenericClassDecl(GenericClas
 	if (type_params.size() != type_args.size())
 	{
 		std::string err = "Generics 오류 : 일반 타입 " + gcd->GetName() + "의 타입 파라미터와 타입 인자의 개수가 다릅니다. 실체화를 할 수 없습니다.";
-		throw DumletGenericsException(gcd->source_file(), gcd->GetToken(), err);
+		throw DumletGenericsException(cur_err_token_ ? cur_err_token_ : gcd->GetToken(), err);
 	}
 
-	// GenericClassDecl 에서 Clone() 으로 ClassDecl 생성
+	substitutions.SetTypeParamsArgsPair(type_params, type_args);
+	CheckBounds(type_params, type_args, substitutions);
 	ClassDecl* cloned_cd = gcd->CloneToClassDecl();
-	if (!cloned_cd)
-		return nullptr;
-
-	// 타입 대체기 실행
-	TypeReplacer type_replacer(context_);
-	type_replacer.SetTypeParamsArgsPair(type_params, type_args);
-	type_replacer.Replace(cloned_cd);
-
+	substitutions.Replace(cloned_cd);
 	return cloned_cd;
 }
 
@@ -375,6 +414,7 @@ FunctionDecl* dumlet::GenericsInstantiator::InstantiateGenericFunctionDecl(Gener
 	// 타입 대체기 실행
 	TypeReplacer type_replacer(context_);
 	type_replacer.SetTypeParamsArgsPair(type_params, type_args);
+	CheckBounds(type_params, type_args, type_replacer);
 	type_replacer.Replace(cloned_fd);
 
 	return cloned_fd;

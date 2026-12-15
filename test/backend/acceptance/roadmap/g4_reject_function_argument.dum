@@ -1,0 +1,7 @@
+// 테스트 목적: 제네릭 함수에 추론된 타입도 호출 위치에서 제약을 검사한다.
+// EXPECT_REJECT: semantic; constraint; int; Base
+class Base {}
+<T extends Base> int tag(T value) { return 1; }
+int main() {
+    return tag(17); // EXPECT_ERROR_HERE
+}

@@ -190,6 +190,7 @@ AssignNode* dumlet::VarDecl::TakeInitializer()
 	VariableNode* lhs = new VariableNode(GetName());
 	lhs->SetToken(GetToken());
 	AssignNode* an = new AssignNode(lhs, rhs);
+	an->declarationInitializer = true;
 	an->SetToken(rhs->GetToken());
 	SetInitializer(nullptr);
 

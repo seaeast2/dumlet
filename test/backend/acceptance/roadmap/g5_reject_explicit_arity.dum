@@ -1,0 +1,6 @@
+// 테스트 목적: 명시한 타입 인자의 개수가 다르면 추론 호출로 처리하지 않는다.
+// EXPECT_REJECT: semantic; generic; explicit type arguments
+<T> T identity(T value) { return value; }
+int main() {
+    return identity<int, bool>(7); // EXPECT_ERROR_HERE
+}

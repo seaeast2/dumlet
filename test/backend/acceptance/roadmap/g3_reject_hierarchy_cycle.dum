@@ -1,0 +1,8 @@
+// 테스트 목적: 필드의 자기 참조와 달리 순환 상속은 사용 위치에서 거부한다.
+// EXPECT_REJECT: semantic; cyclic; First
+class First<T> extends Second<T> {}
+class Second<T> extends First<T> {}
+int main() {
+    First<int> obj; // EXPECT_ERROR_HERE
+    return 0;
+}

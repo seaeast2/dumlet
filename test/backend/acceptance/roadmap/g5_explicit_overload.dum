@@ -1,0 +1,15 @@
+// 테스트 목적: 명시한 타입 인자로 일반 오버로드를 건너뛰고 추론할 수 없는 메서드도 호출한다.
+void printf(string fmt, int value);
+int choose(int value) { return 11; }
+<T> int choose(T value) { return 22; }
+class Picker {
+    <T> int tag() { return 33; }
+}
+int main() {
+    local Picker p = new Picker();
+    printf("%d ", choose(1));
+    printf("%d ", choose<int>(1));
+    printf("%d", p.tag<bool>());
+    return 0;
+}
+/* >>>11 22 33<<< */

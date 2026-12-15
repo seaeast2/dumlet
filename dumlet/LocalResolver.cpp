@@ -426,11 +426,13 @@ std::any dumlet::LocalResolver::Visit(FuncCallNode* node)
 			- Closure 함수 호출은 Closure 클래스(VarDecl)와 FuncCallNode 를 연결시킨다.
 		*/
 		FunctionDecl* fd = nullptr;
-		fd = ResolveClosureCall(vn, node, vd);
+		if (!vn->GetExplicitTypeArgs())
+			fd = ResolveClosureCall(vn, node, vd);
 		if (!fd)
 		{ // 클로저가 아닌 일반 함수 호출 처리
 			// 현재 스코프 내의 함수들중 매치되는 함수 검색
-			fd = DeduceFuncInScope(node, func_name); 
+			if (!vn->GetExplicitTypeArgs())
+				fd = DeduceFuncInScope(node, func_name);
 			// 일반 함수들중에 매칭되는 함수가 없으면 generic 함수에서 검색
 			/*
 			* Generic 함수는 전역, class 멤버 두가지가 있을 수 있으므로
@@ -533,7 +535,7 @@ std::any dumlet::LocalResolver::Visit(FuncCallNode* node)
 
 		// 클래스 멤버 함수중에서 일치하는 함수를 추측하여 선택
 		// 만약 클래스 멤버함수중에서 일치하는 함수가 없으면 Closure 인 멤버 변수가 있는지 검색하여 선택
-		FunctionDecl* fd = DeduceFuncInClassMember(cd, node, func_name);
+		FunctionDecl* fd = mrn->GetExplicitTypeArgs() ? nullptr : DeduceFuncInClassMember(cd, node, func_name);
 		if (!fd)
 			fd = DeduceGenericFuncInClassMember(cd, node, func_name);
 		if (fd)
@@ -544,7 +546,8 @@ std::any dumlet::LocalResolver::Visit(FuncCallNode* node)
 		{ // 클래스 멤버 함수중 일치하는 함수가 없을 때 Closure 검색
 			// Class 멤버 변수중 Closure 검색
 			VarDecl* vd = cd->GetField(func_name);
-			fd = ResolveClosureCall(mrn, node, vd);
+			if (!mrn->GetExplicitTypeArgs())
+				fd = ResolveClosureCall(mrn, node, vd);
 			if (!fd)
 			{
 				std::string err = "의미해석 오류 : 클래스 멤버 함수 " + func_name + "()의 정의를 찾을 수 없습니다.";
@@ -1432,8 +1435,7 @@ FunctionDecl* dumlet::LocalResolver::DeduceGenericFuncInScope(FuncCallNode* node
 	Scope* cur_scope = ss_->Top();
 	std::vector<GenericFunctionDecl*> candidate_gfds = cur_scope->FindGenericFuncDecls(func_name);
 	
-	std::vector<ExprNode*>& args = node->GetArgs()->GetExprs();
-	return DeduceGenericFuncImpl(candidate_gfds, args);
+	return DeduceGenericFuncImpl(candidate_gfds, node);
 }
 
 FunctionDecl* dumlet::LocalResolver::DeduceGenericFuncInClassMember(ClassDecl* cd, FuncCallNode* node, std::string func_name)
@@ -1449,180 +1451,8 @@ FunctionDecl* dumlet::LocalResolver::DeduceGenericFuncInClassMember(ClassDecl* c
 			candidate_gfds.push_back(generic_method);
 	}
 
-	// argument 목록
-	std::vector<ExprNode*>& args = node->GetArgs()->GetExprs();
-
-	return DeduceGenericFuncImpl(candidate_gfds, args);
+	return DeduceGenericFuncImpl(candidate_gfds, node);
 }
-
-FunctionDecl* dumlet::LocalResolver::DeduceGenericFuncImpl(std::vector<GenericFunctionDecl*>& candiate_gfds, std::vector<ExprNode*>& args)
-{
-	std::vector<Type*> arg_tys; // 함수호출의 인자로 제공된 타입
-
-	/*
-	* ex)
-	<T, S> void foo(List<T> t, AA<S> s) {...}
-
-	List<int> tt;
-	AA<float> ss;
-	foo(tt, ss);
-
-		- arg_tys : List<int>, AA<float>
-		- generic_param_tys : List<T>, AA<S>
-		- deduced_tys : T, S 에 해당하는 int, float
-	*/
-
-	// 1. 함수 호출의 모든 인자들의 타입을 arg_tys 에 저장함.
-	TypeEvaluator te(sema_->context_);
-	for (auto arg : args)
-	{
-		Type* arg_ty = te.Evaluate(arg);
-		if (!arg_ty)
-			return nullptr;
-
-		if (arg_ty->GetGenericOriginTy()) // GenericType 에서 실체화된 타입이면 GenericType 을 입력한다.
-			arg_tys.push_back(arg_ty->GetGenericOriginTy());
-		else
-			arg_tys.push_back(arg_ty);
-	}
-
-	// 2. generic 함수중 이름이 일치하는 것이 있는지 검색
-	for (auto gfd : candiate_gfds)
-	{
-		std::vector<Type*> generic_param_tys; // generic 함수의 파라미터로 제공된 타입
-		std::vector<std::pair<GenericType*, Type*>> deduced_tys; // type parameter 로 추론된 타입
-		std::vector<Type*> type_arguments;
-
-		generic_param_tys = gfd->GetParamTypes(); // 이 함수의 파라미터들의 타입의 목록
-		// 3. 일치하는 generic 함수가 있으면 파라미터 개수가 일치하는지 비교
-		if (generic_param_tys.size() != arg_tys.size())
-			continue;
-
-		// 4. 앞서 만들어둔 arg_types 으로 type parameter 의 타입 추측
-		// arg_types 와 GenericFunctionDecl 의 Param type 을 DFS 로 탐색한다.
-		deduced_tys = DeduceTypeArguments(gfd->GetGenericTypeParams(), generic_param_tys, arg_tys);
-
-		// 5. type parameter 의 정의 순서에 따라 type argument 를 정렬한 목록을 얻는다.
-		type_arguments = GetTypeArgumentInOrder(gfd->GetGenericTypeParams(), deduced_tys);
-
-		// 5.1 결과물과 type parameter 의 개수가 맞지 않으면, 중간에 추측이 실패한 것으로 간주하고 다음 후보 함수로 넘어간다.
-		if (type_arguments.size() != gfd->GetGenericTypeParams().size())
-			continue;
-
-		return InstantiateMethod(gfd, type_arguments);
-	}
-	return nullptr;
-}
-
-std::vector<std::pair<GenericType*, Type*>> 
-dumlet::LocalResolver::DeduceTypeArguments(
-	std::vector<GenericType*>& type_params, // generic 타입 파라미터 타입
-	std::vector<Type*>& generic_param_tys, // generic 함수의 파라미터 타입들
-	std::vector<Type*>& arg_tys) // 함수 호출시 파라미터 타입
-{
-	std::vector<std::pair<GenericType*, Type*>> type_param_type_arg_pairs;
-
-	std::vector<Type*>::iterator gpty_itr = generic_param_tys.begin();
-	std::vector<Type*>::iterator arty_itr = arg_tys.begin();
-	for (; gpty_itr != generic_param_tys.end(); gpty_itr++, arty_itr++)
-	{
-		std::vector<std::pair<GenericType*, Type*>> tmp;
-		tmp = DeduceTypeArgumentsImpl(type_params, (*gpty_itr), (*arty_itr));
-		if (!tmp.empty())
-			std::copy(tmp.begin(), tmp.end(), std::back_inserter(type_param_type_arg_pairs));
-	}
-
-	return type_param_type_arg_pairs;
-}
-
-std::vector<std::pair<GenericType*, Type*>> 
-dumlet::LocalResolver::DeduceTypeArgumentsImpl( 
-	std::vector<GenericType*>& type_params, Type* generic_param_ty, Type* arg_ty)
-{
-	GenericType* gparam_ty = nullptr, * garg_ty = nullptr;
-	std::vector<std::pair<GenericType*, Type*>> type_param_type_arg_pairs;
-
-	// 대상이 GenericType 이 아니면 타입 추측의 대상이 아님.
-	if (!generic_param_ty->IsGenericTy())
-		return std::vector<std::pair<GenericType*, Type*>>();
-	gparam_ty = static_cast<GenericType*>(generic_param_ty);
-	
-	if (!arg_ty->IsGenericTy())
-	{
-		if (gparam_ty->IsTerminal() && IsTypeParam(type_params, gparam_ty))
-		{ // Type parameter 를 찾았을 때
-			// TODO : 혹시 이미 존재하는 type param 매칭 타입이 뒤에 입력되는 매칭 타입과 다를 경우 오류 생성
-			if (!HasTypeParamArgTyPair(type_param_type_arg_pairs, gparam_ty)) // 중복 체크
-				type_param_type_arg_pairs.push_back(std::make_pair(gparam_ty, arg_ty));
-			return type_param_type_arg_pairs;
-		}
-		else
-			throw DumletSemaException(cur_fd_stack_.top()->source_file(), nullptr, "의미해석 오류 : generic 함수의 타입 추론과정에 오류가 있습니다. 한쪽의 타입이 generic 타입 형식이 아닙니다.");
-	}
-	garg_ty = static_cast<GenericType*>(arg_ty);
-	if (gparam_ty->GetTypeVars().size() != garg_ty->GetTypeVars().size())
-		return {};
-
-	// type variable 을 탐색하면서 type parameter 를 찾는다.
-	std::vector<Type*>::iterator gpty_itr = gparam_ty->GetTypeVars().begin();
-	std::vector<Type*>::iterator arty_itr = garg_ty->GetTypeVars().begin();
-	for (; gpty_itr != gparam_ty->GetTypeVars().end(); gpty_itr++, arty_itr++)
-	{
-		std::vector<std::pair<GenericType*, Type*>> tmp;
-		tmp = DeduceTypeArgumentsImpl(type_params, (*gpty_itr), (*arty_itr));
-		if (!tmp.empty())
-			std::copy(tmp.begin(), tmp.end(), std::back_inserter(type_param_type_arg_pairs));
-	}
-
-	return type_param_type_arg_pairs;
-}
-
-bool dumlet::LocalResolver::IsTypeParam(std::vector<GenericType*>& type_params, GenericType* type_param_candidate)
-{
-	for (auto type_param : type_params)
-	{
-		if (type_param->GetName() == type_param_candidate->GetName())
-			return true;
-	}
-	return false;
-}
-
-bool dumlet::LocalResolver::HasTypeParamArgTyPair(std::vector<std::pair<GenericType*, Type*>>& type_param_arg_ty_pairs, GenericType* gt)
-{
-	for (auto type_param_arg_ty_pair : type_param_arg_ty_pairs)
-	{
-		if (type_param_arg_ty_pair.first->GetName() == gt->GetName())
-			return true;
-	}
-	return false;
-}
-
-std::vector<Type*> dumlet::LocalResolver::GetTypeArgumentInOrder(
-	std::vector<GenericType*>& type_params, 
-	std::vector<std::pair<GenericType*, Type*>>& type_param_arg_ty_pairs)
-{
-	std::vector<Type*> type_arg;
-
-	for (auto type_param : type_params)
-	{
-		auto it = std::find_if(type_param_arg_ty_pairs.begin(),
-			type_param_arg_ty_pairs.end(),
-			[&](std::pair<GenericType*, Type*> input) -> bool
-			{ 
-				if (input.first->GetName() == type_param->GetName())
-					return true;
-				return false;
-			});
-
-		if (it != type_param_arg_ty_pairs.end())
-			type_arg.push_back(it->second);
-		/*else
-			throw DumletSemaException(cur_fd_stack_.top()->source_file(), nullptr, "의미해석 오류 : generic 함수의 type parameter 에 타입을 알 수 없는 타입이 있습니다.");*/
-	}
-
-	return type_arg;
-}
-
 
 void dumlet::LocalResolver::CalcArrayDimSize(std::vector<int>& out_arr_dim, ExprListNode* el, int depth)
 {

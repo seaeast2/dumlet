@@ -1,0 +1,153 @@
+{
+  "beforeCompiler": "59fc994d8708c1823259abaf7f0f35579122ee7bc5d91a6b0c5c9e7f0cdc190a",
+  "builds": {
+    "x64Debug": {
+      "build": "x64Debug",
+      "toolset": "v143",
+      "tools": {
+        "dl.exe": "67236efb29d40a43fe29f32502c34f8c8079f90ec13c44f1b3d63a707a0fdd48",
+        "dumlet.exe": "b105abf5a4a47c50d061307310707ad6a8f039742c0ef5826d3ce0a8cdfca763",
+        "dvm.exe": "b9bda3c7220da155d71df82dcc49787753160833fcc7cf4b3e3117e3bc326222",
+        "dvm_ffi.dll": "a3b7b4b46d3033d561b0fff637e7202e879d2f23a0879ac8bc05c3703b08824c",
+        "ddb.exe": "4be5b9ea93a94e2e0af6e1183a098ab53e88bafea566107d67c264871dbe330d"
+      },
+      "probe": "e332380a203e3a8c8bba6febe678ca16be1b75eb1ce7cbe0805103bdcaabd8ae",
+      "baseline": "51bbd499ea96575ac42aca30f8b9256c4287868ea1ef1f577836c2b07b047d85",
+      "results": "fe0347dbed9c4c828e888f05d9f6f8cc85b01f37d5437ba269611707f043eda7",
+      "inputs": "455a886e85e4e0dd60a99236acb3dedcf9f8a547c4cdf90806ba0486179356c9",
+      "libraries": "477a9c3d952cebbc23ab359ff60de9b635f055590b29cf0f951e34e34612330f",
+      "host": "c3eb4f00864c459102adec7c420086bd5b15d21fe996ec5b0d5fb596dd433de3",
+      "ffiBytecode": {
+        "0-stack": "230e71b97c72ad72685daab5e455bce648fa6383ae475b712ba1c10bc31d2ac2",
+        "2-linear": "032c7dfc60594ff0519d64bef028fd8181ad42b430ad14a1ababf008ea9a270c"
+      }
+    },
+    "x64Release": {
+      "build": "x64Release",
+      "toolset": "v143",
+      "tools": {
+        "dl.exe": "797fffb45ef08fdf7005c921d3f5168ef3b17939a398e93ce4d793f29c36fb62",
+        "dumlet.exe": "ecdbf9627963fa86664bc945cdfd17d6b40257d186de9b1c856dfb8d1497aa68",
+        "dvm.exe": "7447671ed7b34529bf9b2d27f5411367a0bd29b409cf50be738fdbb9cc83f418",
+        "dvm_ffi.dll": "e380721b279c902344b6a73cf21e1c21393c5f4770ae670d5b66c7c9146a5760",
+        "ddb.exe": "9eac5ebcc12229f990a2f17b4a08105924033859ca8d72fc4b589ddcda22a97c"
+      },
+      "probe": "eadf4bb2372cbe87c4d4d01d72a7d73c28a57da69f2d4715e6476945d22f184b",
+      "baseline": "1167a063b3c97999724abf91787d26140ab81e3dd7e5077e510c7381c9d236dd",
+      "results": "b9b33c7b10f2d2c78e3373a8f7bfaa64b39d93c7d7679ab7051fd836e002ad40",
+      "inputs": "455a886e85e4e0dd60a99236acb3dedcf9f8a547c4cdf90806ba0486179356c9",
+      "libraries": "477a9c3d952cebbc23ab359ff60de9b635f055590b29cf0f951e34e34612330f",
+      "host": "50a741aeb8bf94be882ce5ab2c597a306e018578e8f560a7329f65261012b7d4",
+      "ffiBytecode": {
+        "0-stack": "230e71b97c72ad72685daab5e455bce648fa6383ae475b712ba1c10bc31d2ac2",
+        "2-linear": "032c7dfc60594ff0519d64bef028fd8181ad42b430ad14a1ababf008ea9a270c"
+      }
+    },
+    "Win32Debug": {
+      "build": "Win32Debug",
+      "toolset": "v143",
+      "tools": {
+        "dl.exe": "425b335bac5da381dda6670e23fbbee74add6099911ec4257c0abdf0180fa0a6",
+        "dumlet.exe": "a996fd5623a738cd96fb2eaf42b27c4b9fb8beca8cb576a50f7786cbba39fcf4",
+        "dvm.exe": "f284d6ab23baeb2e730ac5ab6a54321bc30f04e5130525f99a00a734e3845058",
+        "dvm_ffi.dll": "77f9d24301377c91a8d48ebdaffcf6a6f99ee16a4fe94291294899acf8999a92",
+        "ddb.exe": "464549253ed665bc5a7ccb1672c78b5a16ad4bf7f611372028dd46156e9dbc5a"
+      },
+      "probe": "8eb475c79499c319ca131a6bece9e7c4cced539c8f4e94d74bbbd32ef10b0c4f",
+      "baseline": "868adb2d18564c0544d3b2cc7a4d78f58963cf6d3bd8d618ccf51f0c769e6a7b",
+      "results": "1c05403c2a11e04a5ddbaa5d4bbf9b32ccbc0cc5bb430fa7c7e3cad8a845c9f8",
+      "inputs": "455a886e85e4e0dd60a99236acb3dedcf9f8a547c4cdf90806ba0486179356c9",
+      "libraries": "477a9c3d952cebbc23ab359ff60de9b635f055590b29cf0f951e34e34612330f",
+      "host": "903c12de14ddd6af9a9a4f529581161780ed14df5e1c4e89f181f22de7cc531e",
+      "ffiBytecode": {
+        "0-stack": "230e71b97c72ad72685daab5e455bce648fa6383ae475b712ba1c10bc31d2ac2",
+        "2-linear": "032c7dfc60594ff0519d64bef028fd8181ad42b430ad14a1ababf008ea9a270c"
+      }
+    },
+    "Win32Release": {
+      "build": "Win32Release",
+      "toolset": "v143",
+      "tools": {
+        "dl.exe": "fca8797bf09af46d9be6d95acd95ce74f57255e66458714d8c8a7f5ff8c3fffd",
+        "dumlet.exe": "f218a8d63b4f6ff6d7b8682d95d809bb15c71369b52eb641e9569b36f54b7602",
+        "dvm.exe": "f23e127ae56c1b07aab48e614c18b7e012b1db8ce85ad4601de3a310a97f5640",
+        "dvm_ffi.dll": "87b0aa07c22d67445c8c91e9ef338ace0ff6e86859e4d510955d8475af257158",
+        "ddb.exe": "f7cfced05126c9652b2773f99461f0f484c510c7707f447d7f730573d4502be5"
+      },
+      "probe": "6568bf5c5b25699ab2da7d5cc40df51eab01b3e8266148dc7eb268f96c036400",
+      "baseline": "b0b44e95daf0344324df858a947bb27f4fb89c8b58d706e085a9c6cfbca58720",
+      "results": "35f6209422c15691c02943e98df3a36991d22d5847fdda20a34f2c36388c61af",
+      "inputs": "455a886e85e4e0dd60a99236acb3dedcf9f8a547c4cdf90806ba0486179356c9",
+      "libraries": "477a9c3d952cebbc23ab359ff60de9b635f055590b29cf0f951e34e34612330f",
+      "host": "b3bbd3682a7b687e484b1e3dd149a05a6508967f2415315e52f2f335d1a90bcc",
+      "ffiBytecode": {
+        "0-stack": "230e71b97c72ad72685daab5e455bce648fa6383ae475b712ba1c10bc31d2ac2",
+        "2-linear": "032c7dfc60594ff0519d64bef028fd8181ad42b430ad14a1ababf008ea9a270c"
+      }
+    }
+  },
+  "performance": {
+    "integer": {
+      "source": "11be18bf9741b03a11a495328b2cbbf8ea80f5bc12ac16b1f802226cd451ac5b",
+      "0-stack": "13596f43e5229b615b0a44d702a6ee5de646077bbfb931770d0a67dcc98c7a93",
+      "2-linear": "a0d6c919718cc5cae5b42f26b32035c64877ab50f377a2b71a447ed0e8374444"
+    },
+    "self_assign": {
+      "source": "f953c09ff1429e1395c4993e2df9e2015e01ef520de3373e0c2dded96c740fd3",
+      "0-stack": "c26b00b0dcf2b2ccd57937e561285196ab684cd40c08e6380fe02e0afb3a42b8",
+      "2-linear": "98ef47f3c446b9c7d269f6c046c26f71e6139ba0f295d8142b6e8e06a5cced75"
+    },
+    "checksum": {
+      "source": "1766cf5b45460d6e5fe1aed36304d73f2d98c26c79fa49cfece88bd5cec18ee6",
+      "0-stack": "364ace14c58c472df7d99eabba5f3f978008cbb7fd6fd2a45580ff51a9e3808e",
+      "2-linear": "92aa99bfbbae9617a3d73bad15c5ee9d9c09b5cbf8b77a0028caa295ab87ec1c"
+    }
+  },
+  "acceptance": {
+    "cross/arc_receiver_closure_branch_returns.dum": "575c8f0f42b859fa44316e60da35fd33f65aab0cf2fcdc0b95d954e8865d4f06",
+    "cross/arc_switch_continue_cleanup.dum": "d87684610eef8a4cddaf53ca50b0b1fda530ac4106f81200a0b7d0589698a889",
+    "cross/array_stride_alias_ternary.dum": "1b9e04acd9fc0ae32201a26a66d8ddf2916a7c4f22f2eb449490a1f12826e872",
+    "cross/closure_higher_order_independent.dum": "691efc7fd7051cfe24c4e6f3909daf8a8532db9ac922698dd5a783404a8e76f1",
+    "cross/closure_object_alias_interface.dum": "9fefce3daaf1f437e3bd0bb3228f9c8a4f5c3f3eb9fba2517c8f05c736fa0be4",
+    "cross/conditional_alias_call.dum": "ca44e68b7b1894670d67312ce901b5109e3750dedf6bab03e2afe149b2a819d3",
+    "cross/duplicate_import_closure_do_loop.dum": "1386cabe5f18eed71c41211ed7dc0169c69b74c743ef658b23f5ffe7bde884fa",
+    "cross/enum_member_global_operator.dum": "82132a7755734ef0243266cac9a8919b3de6531a8580d21c7ec9f5ba9ac2acd7",
+    "cross/enum_switch_continue.dum": "90a6e2f336a37ee0dc9e27292b6067a2eafd8201474c684e2df5ae62bcc5fc42",
+    "cross/generic_overload_array_side_effect.dum": "66ab8da1b091164c822e1f52420e67ee789c64ed3ca1669c5e3622e4b17e3ce9",
+    "cross/interface_mixed_arguments_spill.dum": "2e8ae66790909598cccff206e1c1495787a85bf31e8aae1323d1da330327d375",
+    "cross/interfaces_ancestor_virtual.dum": "ef52e8e7ef08d83bff4e813355a4d94f8b0dd13db263fddc1605b20f0b9e91ce",
+    "cross/licm_guarded_division.dum": "a857861a935e9d1540b00ac31780a64848971f35d254bc093db904ffe1e23181",
+    "cross/local_destructor_loop_exits.dum": "d91273cdfc11f616e9d676e3e98d757e6102dbac895a26e3e409e2cdb47a7abb",
+    "cross/loop_checksum_zero_even_odd.dum": "08c922b42c89adda8f52546c2c980f410091f8b201c5cc3c9e0b2f9b11f80ea1",
+    "cross/matrix_compound_once.dum": "617e51fdfd1fb2a08b6c53670df9b6b933aa31762b09975b533639306b8cc65f",
+    "cross/phi_critical_bypass.dum": "424648183dc72dbf7a201417534fa14967cef36bd7193baf91fa4ea6a9dbbc7a",
+    "cross/phi_swap_continue_break.dum": "f1828c13d00ab8c87d50cd4131978cbe7d89d740fb8376da4710e4e3f486c42c",
+    "cross/reject_assignment_in_do_condition.dum": "9880eea3be879bfbbb884d97f62956ed3acdcbd08501c22849319b88d689ad3c",
+    "cross/reject_assignment_in_for_initializer.dum": "a004ad41160b6b3023e76cd76718d78b6e5a92cc6a13e94768a10374c16717fd",
+    "cross/reject_assignment_in_short_circuit.dum": "943bf59f103d96ca2cfe1639db8d3719488edb39021eb4e28ebabf2f55cbfb6e",
+    "cross/repeat_vm_init_once.dum": "e376cc315cab9356aee31f3ab4b6e573ee73679d1eed3913b5d9de7faafa2d1f",
+    "cross/repeat_vm_reinit.dum": "dd8b03e267fbd9c9ba8e08cea13ef62e51d60c0b8c4fe2278f16b4bcf7f2eb04",
+    "cross/short_circuit_operator.dum": "7bd8a1a27f36d48f699d322e85e5798c0ba9b5bb115c63e0f040747f187ac47c",
+    "host/ffi_repeat.dum": "351dd777f86453185a628a34a5e68c1e952df1601f05678931efb8c3667a5675",
+    "roadmap/g1_box_first.dum": "e0d4d77e3be9272f375aafa9baf2fb0a35399d02b1fb64e6be363df6a915b070",
+    "roadmap/g1_mutual_fields.dum": "2952264bf3b90a253f23950bb43d8d61a6bdfcf373dd2acb078d922079d05b51",
+    "roadmap/g1_reader_first.dum": "a22785cf9fbcf71aa0970feec855f85a58b0277375eaad3e9b8d3d0d6c47f6ba",
+    "roadmap/g1_recursive_field.dum": "d65931675c377a6d919847e68c9eebffd0373f6af2eefdc66b3687dd4ba370d8",
+    "roadmap/g2_interface_bool_first.dum": "b24d6ff7c9d4b99fb3ff1d70a946b794a0566afa90f0f46d589bd3387a3ac086",
+    "roadmap/g2_interface_int_first.dum": "dc092fac3ec9e08c1f6246497252ed1899a338d70e2fb455e6bf5f20ae33a55c",
+    "roadmap/g3_parent_bool_first.dum": "df60f6b090a0396e38f9cf0ad72d5ffb9544098b6745b10124bde5efbf7c94d8",
+    "roadmap/g3_parent_int_first.dum": "a6e15dc24fcb79cb16af68329b6bc283214ef60623f22b63b9db69ad7dc2992f",
+    "roadmap/g3_reject_hierarchy_cycle.dum": "a0661f320b157323723ef5b23451dce8e99eea4fd6acee2ce09d916925f6ec65",
+    "roadmap/g4_base.dum": "6d0f8d235a5a2fdc8a2400e27e07a410010d898b6294e203322448178ee19b11",
+    "roadmap/g4_direct_subtype.dum": "4bd1e18f503411f1098fba730f8626dfa13b5e11fa79cc300d044fd2c914ae15",
+    "roadmap/g4_reject_function_argument.dum": "15d993b6de1339334cf767c27c445aa98cc04664f842ffe126765d51bfc19c6b",
+    "roadmap/g4_reject_primitive.dum": "0d444c7d630348948dfacd969f2be29afcd7576cf7bd260c800fabc9a3b2e9fd",
+    "roadmap/g4_reject_unrelated.dum": "c344e51194d40f59ad462bfe82722b236c238850d8debcc853505a1701a55a64",
+    "roadmap/g4_transitive_subtype.dum": "ddd4969e2e7e4b7148342c8e50ddcea719d3d430f1f709912983aea13735256d",
+    "roadmap/g5_const_local_branch.dum": "8e56ef24b927b9d79aa35bde33dd12040663dbfca5d71c8e8ee11994df11d6ae",
+    "roadmap/g5_const_local_reassign.dum": "6ebfcf0f376e0069ea799a2004f1781df40744ce31d1062592579a33b81efb0d",
+    "roadmap/g5_explicit_overload.dum": "d9fb2453aa6a4c6ede707f3ef42e9f41397f911dbe10f35174b1bb8375913ab3",
+    "roadmap/g5_explicit_type_arguments.dum": "c2d1866a726a73eea76918d13b0b93328f1a69fbdeb95edfa925b0f77899ecf6",
+    "roadmap/g5_reject_explicit_arity.dum": "fca7ca91889132661cda3a20591bc054ad319f6a6b31765ff0312e2e6a559eb7"
+  }
+}

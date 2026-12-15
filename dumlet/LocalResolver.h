@@ -42,7 +42,7 @@ namespace dumlet
 			FunctionDecl* function;
 		};
 		std::vector<GenericInstance> instances_;
-		FunctionDecl* InstantiateMethod(GenericFunctionDecl* generic, std::vector<Type*>& types);
+		FunctionDecl* InstantiateMethod(GenericFunctionDecl* generic, std::vector<Type*>& types, SourceSpan use);
 		ClassDecl* BindAncestor(MemberRefNode* member);
 		std::any ResolveAncestor(FuncCallNode* call, MemberRefNode* member, ClassDecl* ancestor);
 
@@ -129,19 +129,7 @@ namespace dumlet
 		// class 멤버 함수 기반 generic 함수 추론
 		FunctionDecl* DeduceGenericFuncInClassMember(ClassDecl* cd, FuncCallNode* node, std::string func_name);
 		// generic 함수 추론 구현
-		FunctionDecl* DeduceGenericFuncImpl(std::vector<GenericFunctionDecl*>& candiate_gfds, std::vector<ExprNode*>& args);
-
-		// TODO : 아래 함수들은 클래스 추출하기 리팩터링을 해야 함.
-		// 타입 인자 추측
-		std::vector<std::pair<GenericType*, Type*>> DeduceTypeArguments(std::vector<GenericType*>& type_params, std::vector<Type*>& generic_param_tys, std::vector<Type*>& arg_tys);
-		// 타입 인자 추측 (재귀적으로 탐색)
-		std::vector<std::pair<GenericType*, Type*>> DeduceTypeArgumentsImpl(std::vector<GenericType*>& type_params, Type* generic_param_ty, Type* arg_ty);
-		// 입력된 타입이 Type parameter 가 맞는지 여부 반환
-		bool IsTypeParam(std::vector<GenericType*>& type_params, GenericType* type_param_candidate);
-		// 입력된 타입이 Type parameter 매칭 테이블이 이미 존재 하는지 여부 반환
-		bool HasTypeParamArgTyPair(std::vector<std::pair<GenericType*, Type*>>& type_param_arg_ty_pairs, GenericType* gt);
-		// Type parameter 순서로 된 Type Arguments 를 얻는다.
-		std::vector<Type*> GetTypeArgumentInOrder(std::vector<GenericType*>& type_params, std::vector<std::pair<GenericType*, Type*>>& type_param_arg_ty_pairs);
+		FunctionDecl* DeduceGenericFuncImpl(std::vector<GenericFunctionDecl*>& candiate_gfds, FuncCallNode* call);
 
 		// ExprListNode 에서 Array 크기 계산
 		void CalcArrayDimSize(std::vector<int>& out_arr_dimen, ExprListNode* el, int depth);

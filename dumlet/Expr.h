@@ -53,6 +53,7 @@ namespace dumlet
 
 		bool do_arc_; // ARC 처리 여부
 	public:
+		bool declarationInitializer = false;
 		AssignNode() = delete;
 		AssignNode(ExprNode* lhs, ExprNode* rhs);
 

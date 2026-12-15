@@ -7,7 +7,7 @@
 | 검사군 | 수 | 검증 목표 |
 | --- | ---: | --- |
 | cross | 24 | 이미 지원한다고 문서화한 기능을 함께 사용했을 때의 출력·진단·종료 코드. 새 조합이 기존 컴파일러에서 실패하면 회귀 또는 기존 결함 후보로 기록한다. |
-| roadmap | 15 | G1~G4의 제네릭 완료 기준과 G5의 후속 지역 const·명시적 타입 인자. 현재 알려진 미구현 항목도 성공을 요구하므로 작업 전에는 실패할 수 있다. |
+| roadmap | 20 | G1~G4의 제네릭 완료 기준과 G5의 후속 지역 const·명시적 타입 인자. 상호 참조, 순환 상속 거부, 함수 제약과 명시적 오버로드 선택도 검사한다. |
 | host | 1 | 실제 호스트의 FFI 콜백과 동일 VM 재실행 검수. 일반 드라이버·VM 검사에 섞지 않는다. |
 
 ## 1. 빠른 검사와 전체 검사
@@ -20,10 +20,10 @@ python test/backend/acceptance.py --bin x64Debug --group cross --out test/tmp/cr
 python test/backend/acceptance.py --bin x64Debug --group roadmap --out test/tmp/roadmap-debug
 ```
 
-기본 네 모드는 0-stack, ssa-stack, 1-stack, 2-linear다. 첫 유형별 PR에서는 아래처럼 범위를 좁힐 수 있다.
+기본 네 모드는 0-stack, ssa-stack, 1-stack, 2-linear다. G1은 아래처럼 범위를 좁혀 재현할 수 있다. [PR 검사](../../../.github/workflows/compiler.yml)는 x64 Debug에서 전체 roadmap을 두 모드로 실행한다.
 
 ```powershell
-python test/backend/acceptance.py --bin x64Debug --group roadmap --case g1_reader_first --case g1_box_first --mode 0-stack --mode 2-linear --out test/tmp/g1-check --dump
+python test/backend/acceptance.py --bin x64Debug --group roadmap --case g1_reader_first --case g1_box_first --case g1_recursive_field --mode 0-stack --mode 2-linear --out test/tmp/g1-check --dump
 ```
 
 통합 단계에서는 x64Debug, x64Release, Win32Debug, Win32Release 각각에서 같은 명령을 새 출력 폴더로 반복하고 --all-modes로 아홉 모드를 검사한다. 기존 전체 행렬은 별도로 실행한다. ARC가 들어간 새 픽스처의 기본 검사는 소멸 순서를 포함한 출력 검사이며, 실제 힙 반납 검사에는 해당 빌드용 --arc-probe test/tmp/arc-probe/x64Debug/probe.exe를 추가한다. 없는 probe는 성공으로 처리하지 않는다.
@@ -46,7 +46,7 @@ python test/backend/acceptance.py --bin x64Debug --group roadmap --case g1_reade
 
 ## 3. 실제 호스트와 성능 확인
 
-host/ffi_repeat.dum을 -c로 컴파일한다. 실제 호스트에서 FFI 테이블을 초기화하고 슬롯 34의 dumlet_image_create 변환기가 실제 네이티브 호출을 하도록 연결한 뒤 바이트코드를 적재한다. 저장소 기본 DLL의 해당 네이티브 호출 본문은 주석 처리돼 있으므로, 그 DLL을 등록하거나 dvm.exe -t로 반복 실행한 것만으로는 이 검사를 합격 처리하지 않는다.
+host/ffi_repeat.dum을 -c로 컴파일한다. 실제 호스트에서 FFI 테이블을 초기화하고 슬롯 34의 dumlet_image_create 변환기가 실제 네이티브 호출을 하도록 연결한 뒤 바이트코드를 적재한다. 기본 DLL은 34번 슬롯에 등록한 호스트 함수를 호출한다. 콜백을 등록하지 않고 dvm.exe -t만 실행하면 이 검사를 통과할 수 없다.
 
 새 VM에서 한 번 적재하고 같은 인스턴스를 두 번 실행한다. 네이티브 콜백에 문자열 host-ffi-probe가 실행당 한 번 전달돼야 한다. 호스트가 선택한 두 ID를 스크립트 출력에서 확인한다. 첫 ID 쌍과 다른 ID 쌍으로 새 VM에서 반복한다. 각 시험의 출력은 I40;T41R<첫 ID>;T42R<둘째 ID>;다. 두 시험이 같은 ID 쌍을 재사용하면 합격하지 않는다.
 
@@ -78,3 +78,18 @@ python test/backend/acceptance/verify_host.py --report test/tmp/host-actual.json
 검사기는 수집한 기록의 형식·해시·호출·출력을 비교한다. 기록의 출처와 실제 호스트 실행은 별도로 확인한다. 실제 호스트 기록 없이는 이 항목은 **미검증**이다.
 
 성능 재측정에는 cross/loop_checksum_zero_even_odd.dum의 0회·짝수·홀수 반복 체크섬을 사용한다. O0과 O2 모두 정답을 유지해야 하며, 실행 시간에 대한 합격을 의미하지 않는다. 동일한 x64 Release 도구 조건에서 컴파일·VM 초기화·동일 VM 반복 시간과 실행 명령·스필·ARC 계측을 별도 기록한다. 비교 절차는 [백엔드 벤치마크](../README.md)를 참고한다.
+
+## 4. 호스트와 성능 검사 실행
+
+[호스트](host/host.c)는 솔루션에서 빌드한 dvm.lib와 dvm_ffi.lib에 링크한다. 각 구성에 맞는 VS 개발자 프롬프트에서 호스트와 계측기를 다시 빌드한다. 아래 명령은 저장소 루트에서 x64 Release를 검사한다.
+
+```powershell
+test\backend\acceptance\host\build.cmd x64Release
+test\backend\arc\build_probe.cmd x64Release
+python test/backend/embedding.py --bin x64Release --out test/tmp/host-run
+python test/backend/bench_embed.py --out test/tmp/host-bench --samples 30 --warmup 3
+```
+
+[embedding.py](../embedding.py)는 스크립트 출력과 네이티브 이벤트를 따로 저장한다. 각 모드에서 콜백의 인자와 반환값을 보고서에 기록하고 verify_host.py를 호출한다. 호스트는 각 인스턴스를 파괴하기 전에 콜백을 해제한다. FFI 테이블이 전역이므로 인스턴스는 순차 실행한다.
+
+[bench_embed.py](../bench_embed.py)는 기존 정수 루프, ARC 자기 대입과 0회·짝수·홀수 체크섬을 사용한다. 두 모드의 순서를 번갈아 바꾸며 드라이버 컴파일, VM 생성부터 적재까지, 첫 호출과 동일 VM의 두 번째 호출을 따로 잰다. 계측은 시간 측정과 분리하며 매번 검증한 바이트코드 해시와 두 호출의 출력을 확인한다.

@@ -1,0 +1,16 @@
+// 테스트 목적: 서로 참조하는 특수화 두 개를 중복 생성 없이 해석한다.
+void printf(string fmt, int value);
+class Left<T> { Right<T> right; T value; }
+class Right<T> { Left<T> left; }
+int main() {
+    local Left<int> a = new Left<int>();
+    local Right<int> b = new Right<int>();
+    a.value = 37;
+    a.right = b;
+    b.left = a;
+    printf("%d", a.right.left.value);
+    a.right = null;
+    b.left = null;
+    return 0;
+}
+/* >>>37<<< */
