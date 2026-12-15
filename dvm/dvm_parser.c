@@ -1,4 +1,5 @@
 #include "dvm.h"
+#include "dvm_string.h"
 #include "dvm_ffi.h"
 #include "dvm_external_ffi.h"
 
@@ -222,6 +223,13 @@ static void update_data_label(dvm_ctx* vm, const char* label, int value) {
 }
 
 // 반환 heap offset
+static void check_data_room(dvm_mem* m, int bytes)
+{
+    if (bytes < 0 || m->heap_offset > m->mem_space_size - bytes -
+        dvm_mem_get_fheap_size(HEAP_KIND_32) - dvm_mem_get_fheap_size(HEAP_KIND_128) - 4096)
+        die("program data exceeds VM capacity");
+}
+
 static int dvm_parse_directive(dvm_ctx* vm, const char* label) {
 	int run = 1, start_offset, data_type = -1, str_len = 0, label_val = 0, negative = 1;
 	dvm_mem* m = vm->mem;
@@ -251,6 +259,7 @@ static int dvm_parse_directive(dvm_ctx* vm, const char* label) {
 			token = dvm_lex_next();
 			break;
 		case Tnum:
+            check_data_room(m, data_type == 3 ? 8 : 4);
 			if (data_type == 1 || data_type == 2) { 
 				// .byte, .int
 				// 1. heap 을 4byte 확장
@@ -274,6 +283,7 @@ static int dvm_parse_directive(dvm_ctx* vm, const char* label) {
 			if (data_type != 4)
 				assert(0 && "invalid data type");
 			str_len = strlen(cur_tok->str);
+            check_data_room(m, (str_len + 3) & -4);
 			strcpy(strbuf, cur_tok->str);
 			dvm_trim_double_quote(strbuf);
 			//replace_char(strbuf, '"', ' ');
@@ -288,6 +298,7 @@ static int dvm_parse_directive(dvm_ctx* vm, const char* label) {
 			break;
 
 		case Tiden:
+            check_data_room(m, data_type == 3 ? 8 : 4);
 			/*
 			* 이곳에서 식별자로 들어오는 경우는 아래와 같이 label 이 지정된 경우이다.
 			* label 주소를 저장하도록 한다.
@@ -348,7 +359,19 @@ static int dvm_parse_directive(dvm_ctx* vm, const char* label) {
 		}
 	}
 
-	return start_offset;
+	/* Versioned literal labels preserve old .ascii input, including address
+     * zero. The writer pads every literal with at least one spare word. */
+    if (!strncmp(bk_label, "ds1lit_", 7)) {
+        if (!start_offset) {
+            if (m->heap_offset < 8) die("missing literal padding");
+            memmove((char*)m->mem_space + 4, m->mem_space, m->heap_offset - 4);
+            memset(m->mem_space, 0, 4);
+            start_offset = 4;
+            update_data_label(vm, bk_label, start_offset);
+        }
+        dvm_text_literal(m, start_offset, m->heap_offset);
+    }
+    return start_offset;
 }
 
 // .data section 처리

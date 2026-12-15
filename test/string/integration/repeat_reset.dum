@@ -1,0 +1,10 @@
+// 테스트 목적: 재초기화가 이전 전역 동적 문자열을 해제한다.
+void printf(string fmt, string value);
+string label(int n) { return "v" + n; }
+string shared = label(1);
+int main() {
+    shared += "x";
+    printf("%s", shared);
+    return 0;
+}
+/* >>>v1xv1x<<< */

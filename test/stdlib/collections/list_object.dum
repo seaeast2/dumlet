@@ -1,0 +1,22 @@
+// 테스트 목적: 같은 객체를 중복 저장하고 리스트에서 빼도 외부 참조를 유지한다.
+import List;
+void printf(string fmt, int value);
+class Item {
+    int id;
+    ~Item() { printf("D%d", id); }
+}
+int main() {
+    local Item first = new Item();
+    first.id = 23;
+    {
+        local List<Item> xs = new List<Item>();
+        for (int i = 0; i < 33; i++) xs.Add(first);
+        xs.RemoveAt(0);
+        Item last = xs.GetOr(31, null);
+        printf("L%d", last.id);
+        xs.Clear();
+    }
+    printf("E%d", first.id);
+    return 0;
+}
+/* >>>L23E23D23<<< */

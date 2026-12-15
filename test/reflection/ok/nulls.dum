@@ -1,0 +1,9 @@
+// 테스트 목적: 직접 쓴 null과 타입이 지정된 빈 참조는 검사 결과가 거짓이다.
+void printf(string fmt, string value);
+class Hero {}
+int main() {
+    Hero hero = null;
+    if (!(null is Hero) && !(hero is Hero) && !(hero is object)) printf("%s", "empty");
+    return 0;
+}
+/* >>>empty<<< */

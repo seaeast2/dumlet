@@ -73,7 +73,8 @@ namespace dumlet
 		eExprListNode,
 		eStmtExprNode,
 		eClosureNode,
-		eInstanceOfNode,
+		eIsNode,
+		eTypeOfNode,
 		
 		// StmtNode
 		eStmtNode,

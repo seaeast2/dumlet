@@ -1,0 +1,7 @@
+// 테스트 목적: replace 입력은 문자열 실행 오류로 종료한다.
+// EXPECT_RUNTIME: empty search string
+int main() {
+    string s = "가A";
+    string p = s.Replace("", "!");
+    return 0;
+}

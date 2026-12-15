@@ -1,0 +1,12 @@
+class Pair<T, U> {
+    T first_;
+    U second_;
+
+    Pair(T first, U second) {
+        first_ = first;
+        second_ = second;
+    }
+
+    T GetFirst() { return first_; }
+    U GetSecond() { return second_; }
+}

@@ -1,0 +1,12 @@
+// 테스트 목적: 표준 List의 실제 타입과 독립적으로 특수화한 두 타입을 비교한다.
+import List;
+void printf(string fmt, string value);
+int main() {
+    local List<int> list = new List<int>();
+    list.Add(42);
+    if (list is List<int> && !(list is List<float>)
+        && list.GetType() == typeof(List<int>) && typeof(List<int>) != typeof(List<float>))
+        printf("%s", list.GetType().Name + "/" + typeof(List<float>).Name + "/" + list.Get(0));
+    return 0;
+}
+/* >>>List<int>/List<float>/42<<< */

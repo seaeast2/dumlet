@@ -316,7 +316,7 @@ std::any dumlet::SemanticChecker::Visit(ArrayRefNode* node)
 	b = a[3]; // a는 배열 타입이 아님.
 	방법 : ArrayRefNode 의 선언인 VarDecl 의 타입을 조사하여, 배열이 아니면 오류 출력.
 	*/
-	if (!node->GetVarDecl()->GetType()->IsArrayTy())
+	if (!node->builtinSymbol && !node->GetVarDecl()->GetType()->IsArrayTy())
 	{
 		//assert(0 && "array reference should have array type.");
 		std::string err = "의미해석 오류 : 변수의 타입이 배열이 아니지만, 배열접근 연산자가 사용 되었습니다.";

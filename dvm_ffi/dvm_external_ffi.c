@@ -133,11 +133,12 @@ static void cv_dumlet_sprite_create()
 	REG(EAX) = ifv();*/
 }
 
+static const char* borrowed_text;
 static void cv_dumlet_image_create()
 {
 	// const dumlet_object_id dumlet_image_create(const char* _path);
 	int_func_str create = (int_func_str)ffi_ptrs[34];
-	REG(EAX) = create ? create(get_string(REG(EDI))) : 0;
+	REG(EAX) = create ? create(borrowed_text ? (char*)borrowed_text : get_string(REG(EDI))) : 0;
 }
 
 
@@ -323,10 +324,16 @@ static void cv_dumlet_Image()
 }
 
 
-DVMFFI_API void init_external_ffi(reg_u* regs, void* mem_space)
+DVMFFI_API void bind_external_vm(reg_u* regs, void* mem_space, const char* text)
 {
+    borrowed_text = text;
 	g_registers = regs;
 	g_mem_space = mem_space;
+}
+
+DVMFFI_API void init_external_ffi(reg_u* regs, void* mem_space)
+{
+    bind_external_vm(regs, mem_space, NULL);
 
 	/*
 	* Internal ffi 함수 목록

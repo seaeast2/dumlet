@@ -1,0 +1,8 @@
+// 테스트 목적: format 입력은 문자열 실행 오류로 종료한다.
+// EXPECT_RUNTIME: invalid format
+import Text;
+int main() {
+    string s = "가A";
+    local List<string> values = Split(s, "x"); string p = Format("{", values);
+    return 0;
+}

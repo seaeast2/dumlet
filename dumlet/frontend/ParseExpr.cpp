@@ -46,6 +46,7 @@ bool CanStartOperand(TokenKind kind)
 {
     switch (kind) {
     case K::Identifier:
+    case K::TYPEOF:
     case K::OPERATOR:
     case K::THIS:
     case K::NEW:
@@ -182,20 +183,20 @@ ExprNode* Parser::ParseBitAnd()
 
 ExprNode* Parser::ParseEquality()
 {
-    return ParseBinary(&Parser::ParseInstanceOf, {{K::EQUAL, Op::eEqual}, {K::NOTEQUAL, Op::eNotEqual}});
+    return ParseBinary(&Parser::ParseIs, {{K::EQUAL, Op::eEqual}, {K::NOTEQUAL, Op::eNotEqual}});
 }
 
-ExprNode* Parser::ParseInstanceOf()
+ExprNode* Parser::ParseIs()
 {
     auto* expr = ParseRelational();
-    if (!Match(K::INSTANCEOF))
+    if (!Match(K::IS))
         return expr;
 
     const auto& op = Previous();
     auto* type = ParseType();
-    auto* node = Make<InstanceOfNode>(expr, type);
+    auto* node = Make<IsNode>(expr, type);
     node->SetToken(op.span);
-    Unsupported(op, "Runtime type checks with 'instanceof' are not implemented.");
+    context_->reflection = true;
     return node;
 }
 
@@ -288,6 +289,15 @@ ExprNode* Parser::ParsePostfix()
 
 ExprNode* Parser::ParsePrimary()
 {
+    if (Match(K::TYPEOF)) {
+        const auto start = Previous().span;
+        Consume(K::LPAREN, "expected '(' after typeof");
+        auto* node = Make<TypeOfNode>(ParseType());
+        node->SetToken(start);
+        Consume(K::RPAREN, "expected ')' after type");
+        context_->reflection = true;
+        return node;
+    }
     if (Match(K::LPAREN)) {
         auto* expr = ParseExpression();
         Consume(K::RPAREN, "Expected ')' after grouped expression.");

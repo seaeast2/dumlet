@@ -1,0 +1,7 @@
+// 테스트 목적: exhaust 입력은 문자열 실행 오류로 종료한다.
+// EXPECT_RUNTIME: arena exhausted
+int main() {
+    string s = "가A";
+    for (int i = 0; i < 22; i++) s += s;
+    return 0;
+}

@@ -1,0 +1,7 @@
+// 테스트 목적: 변수 이름을 타입으로 사용하면 거부한다.
+// EXPECT_REJECT: semantic; 타입 actor의 정의
+class A {}
+int main() {
+    A actor = null; Type t = typeof(actor); // EXPECT_ERROR_HERE
+    return 0;
+}

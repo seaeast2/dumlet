@@ -1,0 +1,59 @@
+import StdBuffer;
+
+class Queue<T> {
+    StdBuffer<T> storage_;
+    int capacity_;
+    int head_;
+    int size_;
+    T empty_;
+
+    Queue() {
+        capacity_ = 8;
+        storage_ = new StdBuffer<T>(capacity_);
+    }
+
+    ~Queue() { delete storage_; }
+
+    int GetSize() { return size_; }
+    bool IsEmpty() { return size_ == 0; }
+
+    bool Enqueue(T value) {
+        if (size_ == capacity_) {
+            if (capacity_ * 2 > 28 * 28 * 28) return false;
+            StdBuffer<T> next = new StdBuffer<T>(capacity_ * 2);
+            for (int i = 0; i < size_; i++) {
+                next.Write(i, storage_.Read((head_ + i) % capacity_));
+            }
+            delete storage_;
+            storage_ = next;
+            head_ = 0;
+            capacity_ *= 2;
+        }
+        storage_.Write((head_ + size_) % capacity_, value);
+        size_++;
+        return true;
+    }
+
+    T PeekOr(T fallback) {
+        if (size_ == 0) return fallback;
+        return storage_.Read(head_);
+    }
+
+    T DequeueOr(T fallback) {
+        if (size_ == 0) return fallback;
+        T value = storage_.Read(head_);
+        storage_.Write(head_, empty_);
+        head_ = (head_ + 1) % capacity_;
+        size_--;
+        return value;
+    }
+
+    void Clear() {
+        while (size_ > 0) {
+            storage_.Write(head_, empty_);
+            head_ = (head_ + 1) % capacity_;
+            size_--;
+        }
+        head_ = 0;
+    }
+}

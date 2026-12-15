@@ -33,9 +33,11 @@ extern DVMFFI_API ffi_ptr ffi_ptrs[MAX_FFI];
 extern DVMFFI_API ffi_ptr ffi_converter_ptrs[MAX_FFI]; // ffi 변환 함수들
 
 #ifdef DVM
+extern "C" DVMFFI_API void bind_external_vm(reg_u* regs, void* mem_space, const char* text);
 extern "C" DVMFFI_API void init_external_ffi(reg_u * regs, void* mem_space);
 extern "C" DVMFFI_API void set_ffi(ffi_ptr p, int idx);
 #else
+DVMFFI_API void bind_external_vm(reg_u* regs, void* mem_space, const char* text);
 DVMFFI_API void init_external_ffi(reg_u* regs, void* mem_space);
 DVMFFI_API void set_ffi(ffi_ptr p, int idx);
 #endif

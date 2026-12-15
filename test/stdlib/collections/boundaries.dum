@@ -1,0 +1,29 @@
+// 테스트 목적: 범위를 벗어나면 원래 상태를 유지하고, 삭제 뒤 같은 공간을 재사용한다.
+import List;
+void printf(string fmt, int value);
+int main() {
+    local List<int> xs = new List<int>();
+    if (xs.Reserve(-1) || xs.Reserve(2147483647)) return 1;
+    if (xs.Insert(1, 7) || xs.RemoveAt(0) || xs.Set(-1, 4)) return 2;
+    if (xs.GetAllocSize() != 8 || !xs.IsEmpty()) return 3;
+    xs.Reserve(36);
+    xs.Reserve(12);
+    xs.Insert(0, 20);
+    xs.Insert(0, 10);
+    xs.Insert(2, 40);
+    xs.Insert(2, 30);
+    if (xs.Insert(-1, 0) || xs.RemoveAt(4) || xs.Set(4, 0)) return 4;
+    for (int i = 0; i < xs.GetSize(); i++) printf("%d ", xs.Get(i));
+    xs.RemoveAt(1);
+    xs.RemoveAt(0);
+    xs.RemoveAt(1);
+    printf("%d ", xs.Get(0));
+    xs.Clear();
+    printf("%d ", xs.GetOr(0, -5));
+    xs.Add(1);
+    xs.Set(0, 9);
+    printf("%d ", xs.Get(0));
+    printf("%d", xs.GetAllocSize());
+    return 0;
+}
+/* >>>10 20 30 40 30 -5 9 36<<< */

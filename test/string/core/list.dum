@@ -1,0 +1,16 @@
+// 테스트 목적: 리스트 안의 리터럴과 필드 재대입을 확인한다.
+import List;
+void printf(string fmt, string value);
+class Text { string value; }
+int main() {
+    local List<string> xs = new List<string>();
+    local Text t = new Text();
+    t.value = "A";
+    xs.Add(t.value);
+    t.value = "B";
+    xs.Add(t.value);
+    printf("%s", xs.Get(0));
+    printf("%s", xs.Get(1));
+    return 0;
+}
+/* >>>AB<<< */

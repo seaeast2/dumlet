@@ -1,0 +1,20 @@
+// 테스트 목적: 분기와 조기 반환, 좌우 평가 순서 및 조건식의 임시 참조를 검사한다.
+void printf(string fmt, string text);
+string current;
+string change() {
+    current = "y" + 2;
+    return current;
+}
+string join(string a, string b) { return a + b; }
+int main() {
+    current = "x" + 1;
+    string text = join(current, change());
+    for (int i = 0; i < 100; i++) {
+        if ((i + "!").Contains("0")) continue;
+        string branch = i == 1 ? "a" + i : "b" + i;
+        if (i == 1) text += branch;
+    }
+    printf("%s", text);
+    return 0;
+}
+/* >>>x1y2a1<<< */

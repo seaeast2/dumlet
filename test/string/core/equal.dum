@@ -1,0 +1,12 @@
+// 테스트 목적: 표기법과 저장 위치가 달라도 내용이 같으면 같다.
+void printf(string fmt, string value);
+int main() {
+    string a = "same";
+    string b = "s\141me";
+    printf("%s / ", a);
+    printf("%s / ", b);
+    if (a == b) printf("%s", "equal");
+    else printf("%s", "different");
+    return 0;
+}
+/* >>>same / same / equal<<< */

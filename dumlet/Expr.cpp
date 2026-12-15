@@ -1447,22 +1447,40 @@ ASTNode* dumlet::ClosureNode::Clone()
 
 //== ClosureNode =============================================================
 
-dumlet::InstanceOfNode::InstanceOfNode(ExprNode* expr, TypeNode* type)
+dumlet::TypeOfNode::TypeOfNode(TypeNode* type) : type_node_(type)
+{
+	kind_ = EAstNodeKind::eTypeOfNode;
+	type->SetParentNode(this);
+}
+
+std::string dumlet::TypeOfNode::toString()
+{
+	return "typeof(" + type_node_->toString() + ")";
+}
+
+ASTNode* dumlet::TypeOfNode::Clone()
+{
+	auto* cloned = new TypeOfNode(static_cast<TypeNode*>(type_node_->Clone()));
+	cloned->SetToken(GetToken());
+	return cloned;
+}
+
+dumlet::IsNode::IsNode(ExprNode* expr, TypeNode* type)
 	: expr_(expr), type_node_(type)
 {
-	kind_ = EAstNodeKind::eInstanceOfNode;
+	kind_ = EAstNodeKind::eIsNode;
 	expr_->SetParentNode(this);
 	type_node_->SetParentNode(this);
 }
 
-std::string dumlet::InstanceOfNode::toString()
+std::string dumlet::IsNode::toString()
 {
-	return expr_->toString() + " instanceof " + type_node_->toString();
+	return expr_->toString() + " is " + type_node_->toString();
 }
 
-ASTNode* dumlet::InstanceOfNode::Clone()
+ASTNode* dumlet::IsNode::Clone()
 {
-	auto* cloned = new InstanceOfNode(static_cast<ExprNode*>(expr_->Clone()),
+	auto* cloned = new IsNode(static_cast<ExprNode*>(expr_->Clone()),
 		static_cast<TypeNode*>(type_node_->Clone()));
 	cloned->SetToken(GetToken());
 	return cloned;

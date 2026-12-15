@@ -103,7 +103,8 @@ bool dumlet::ASTNode::IsExpr()
 	case EAstNodeKind::eExprListNode:
 	case EAstNodeKind::eStmtExprNode:
 	case EAstNodeKind::eClosureNode:
-	case EAstNodeKind::eInstanceOfNode:
+	case EAstNodeKind::eIsNode:
+	case EAstNodeKind::eTypeOfNode:
 		return true;
 	default:
 		return false;
@@ -225,8 +226,10 @@ std::string dumlet::ASTNode::toString()
 		return ((StmtExprNode*)this)->toString();
 	case EAstNodeKind::eClosureNode:
 		return ((ClosureNode*)this)->toString();
-	case EAstNodeKind::eInstanceOfNode:
-		return ((InstanceOfNode*)this)->toString();
+	case EAstNodeKind::eIsNode:
+		return ((IsNode*)this)->toString();
+	case EAstNodeKind::eTypeOfNode:
+		return ((TypeOfNode*)this)->toString();
 	
 			// StmtNode
 	case EAstNodeKind::eStmtNode:
@@ -353,8 +356,10 @@ std::any ASTNode::Accept(ASTVisitor* visitor)
 		return visitor->Visit(reinterpret_cast<StmtExprNode*>(this));
 	case EAstNodeKind::eClosureNode:
 		return visitor->Visit(reinterpret_cast<ClosureNode*>(this));
-	case EAstNodeKind::eInstanceOfNode:
-		return visitor->Visit(reinterpret_cast<InstanceOfNode*>(this));
+	case EAstNodeKind::eIsNode:
+		return visitor->Visit(reinterpret_cast<IsNode*>(this));
+	case EAstNodeKind::eTypeOfNode:
+		return visitor->Visit(reinterpret_cast<TypeOfNode*>(this));
 
 
 		// StmtNode

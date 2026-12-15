@@ -70,6 +70,9 @@ std::any dumlet::TypeEvaluator::Visit(ExprNode* node)
 	return node->Accept(this);
 }
 
+std::any dumlet::TypeEvaluator::Visit(IsNode*) { return context_->GetBoolTy(); }
+std::any dumlet::TypeEvaluator::Visit(TypeOfNode*) { return context_->GetReflectionTy(); }
+
 std::any dumlet::TypeEvaluator::Visit(TypeNode* node)
 {
 	std::any result;
@@ -104,7 +107,8 @@ std::any dumlet::TypeEvaluator::Visit(OpAssignNode* node)
 		return result;
 
 	
-	if (OpKindUtil::IsOpAssign(node->GetOp())) 
+	if (lhsty->IsStringTy() && node->GetOp() == EBinOpKind::ePlusAssign) return lhsty;
+    if (OpKindUtil::IsOpAssign(node->GetOp()))
 	{ // 사칙연산일 경우
 		result = context_->ImplicitTypeCasting(lhsty, rhsty);
 	}
@@ -200,6 +204,7 @@ std::any dumlet::TypeEvaluator::Visit(CondExprNode* node)
 
 std::any dumlet::TypeEvaluator::Visit(FuncCallNode* node)
 {
+    if (node->builtinResult) return node->builtinResult;
 	std::any result;
 	if (node->GetFuncDecl())
 	{
@@ -226,6 +231,7 @@ std::any dumlet::TypeEvaluator::Visit(FuncCallNode* node)
 
 std::any dumlet::TypeEvaluator::Visit(ArrayRefNode* node)
 {
+    if (node->builtinResult) return node->builtinResult;
 	std::any result;
 
 	/*
@@ -305,6 +311,7 @@ std::any dumlet::TypeEvaluator::Visit(VariableNode* node)
 
 std::any dumlet::TypeEvaluator::Visit(MemberRefNode* node)
 {
+    if (node->builtinResult) return node->builtinResult;
 	std::any result;
 
 	if (node->GetVarDecl())

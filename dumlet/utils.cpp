@@ -73,7 +73,8 @@ std::string dumlet::PrintEAstNodeKind(EAstNodeKind kind)
 		CASE(eExprListNode)
 		CASE(eStmtExprNode)
 		CASE(eClosureNode)
-		CASE(eInstanceOfNode)
+		CASE(eIsNode)
+		CASE(eTypeOfNode)
 
 			// StmtNode
 		CASE(eStmtNode)

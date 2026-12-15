@@ -1,0 +1,6 @@
+// 테스트 목적: 타입 값 간 순서 비교를 거부한다.
+// EXPECT_REJECT: semantic; Type only supports
+int main() {
+    if (typeof(int) < typeof(string)) return 1; // EXPECT_ERROR_HERE
+    return 0;
+}

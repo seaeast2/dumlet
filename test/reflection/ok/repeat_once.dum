@@ -1,0 +1,11 @@
+// 테스트 목적: 초기화를 한 번만 수행해도 두 번째 호출에서 타입 표를 유지한다.
+void printf(string fmt, string value);
+class Marker {}
+int calls;
+Type t = typeof(Marker);
+int main() {
+    calls++;
+    printf("%s", t.Name + calls);
+    return 0;
+}
+/* >>>Marker1Marker2<<< */

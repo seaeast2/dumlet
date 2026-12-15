@@ -1,0 +1,7 @@
+// 테스트 목적: 잘못된 리스트 타입 인자 개수를 사용 위치에서 거부한다.
+// EXPECT_REJECT: semantic; Generics; \bList(?=[^A-Za-z0-9_])
+import List;
+int main() {
+    List<int, bool> xs; // EXPECT_ERROR_HERE
+    return 0;
+}

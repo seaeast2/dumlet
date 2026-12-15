@@ -1,0 +1,6 @@
+// 테스트 목적: 기본 타입 값의 메서드 호출을 거부한다.
+// EXPECT_REJECT: semantic; GetType requires an object reference
+int main() {
+    int x = 3; Type t = x.GetType(); // EXPECT_ERROR_HERE
+    return 0;
+}

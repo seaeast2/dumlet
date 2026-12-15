@@ -1,0 +1,7 @@
+// 테스트 목적: 검사식을 이어 쓰면 거부한다.
+// EXPECT_REJECT: parse; after expression
+class A {}
+int main() {
+    A a = null; a is A is A; // EXPECT_ERROR_HERE
+    return 0;
+}

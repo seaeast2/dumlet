@@ -1,0 +1,15 @@
+// 테스트 목적: 스칼라 값과 UTF-8 길이, 경계 검색, 이모지와 결합 문자를 확인한다.
+void printf(string fmt, string text);
+int main() {
+    string a = "A한😀";
+    if (a.Length != 3 || a.ByteLength != 8 || a[2] != 128512) return 1;
+    if (!a.StartsWith("A") || !a.EndsWith("한😀") || !a.Contains("한")) return 2;
+    if (a.IndexOf("😀") != 2 || a.IndexOf("") != 0 || a.IndexOf("B") != -1) return 3;
+    if (!a.Substring(3, 0).IsEmpty()) return 4;
+    string accent = "é";
+    if (accent.Length != 2 || accent == "é") return 5;
+    string greeting = ("  " + a + "\t").Trim().Replace("A", "나");
+    printf("%s", greeting.Substring(0, 2) + a.Substring(2, 1));
+    return 0;
+}
+/* >>>나한😀<<< */

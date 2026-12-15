@@ -53,9 +53,10 @@ CASES = [
     dict(name="closures_as_values", file="expressions/closures.dum",
          rules="expression primary identifierSuffix arguments expressionList",
          ast=["ClosureNode", "FuncCallNode", '"name":"combine"'], output="27,6,"),
-    dict(name="instanceof", rules="instanceOfExpression",
-         source="bool check(object x){ return x instanceof Box<int>; }",
-         ast=["InstanceOfNode", '"name":"Box"'], unsupported="Runtime type checks"),
+    dict(name="reflection", rules="isExpression typeOfExpression",
+         source='void printf(string f, string v); class A {} int main(){ A x = new A(); '
+                'if (x is A && x.GetType() == typeof(A)) printf("%s", typeof(A).Name); delete x; return 0; }',
+         ast=["IsNode", "TypeOfNode", '"name":"A"'], output="A"),
     dict(name="selectors_and_delete", file="expressions/objects.dum",
          rules="statement primary identifierSuffix creator createdName classCreatorRest "
                "destroyer selector arguments",
@@ -122,7 +123,7 @@ for name, rule, body, diagnostic in [
     ("assignment_return", "expression", "return x = 2;", "expected ';' after return"),
     ("assignment_argument", "arguments", "f(x = 1);", "Expected ')' after arguments"),
     ("bad_ternary", "conditionalExpression", "a ? b;", "Expected ':' after the true branch"),
-    ("double_instanceof", "instanceOfExpression", "a instanceof B instanceof C;",
+    ("double_is", "isExpression", "a is B is C;",
      "expected ';' after expression"),
     ("prefix_increment", "unaryExpression", "++x;", "Expected an expression"),
     ("prefix_decrement", "unaryExpression", "--x;", "Expected an expression"),

@@ -1,4 +1,5 @@
 #include "dvm.h"
+#include "dvm_string.h"
 #include "dvm_ffi.h"
 #include "dvm_external_ffi.h"
 
@@ -20,7 +21,7 @@ static void gprintf(dvm_ctx* vm, const char* fmt);
 // VM 주소 위치 에서 머신 string 주소 반환
 static char* get_string(int addr)
 {
-	return (char*)g_vm->mem->mem_space + addr;
+	return (char*)dvm_string_data(g_vm->mem, addr);
 }
 
 // ffi 변환 함수들 =======================================
@@ -40,6 +41,17 @@ static void cv_vmalloc()
 {
 	REG(EAX) = dvm_mem_vmalloc(g_vm, REG(EDI), REG(ESI));
 }
+
+static void cv_dr_alloc(void)
+{
+    int addr = dvm_mem_vmalloc(g_vm, REG(EDI), REG(ESI));
+    dvm_set_type(g_vm->mem, addr, REG(EDX));
+    REG(EAX) = addr;
+}
+
+static void cv_dr_type(void) { REG(EAX) = dvm_actual_type(g_vm->mem, REG(EDI), REG(ESI)); }
+static void cv_dr_name(void) { REG(EAX) = dvm_type_name(g_vm->mem, REG(EDI)); }
+static void cv_dr_is(void) { REG(EAX) = dvm_is_type(g_vm->mem, REG(EDI), REG(ESI)); }
 
 static void cv_vmfree()
 {
@@ -104,6 +116,12 @@ static void cv_arc_delete()
 void init_internal_ffi(dvm_ctx* vm)
 {
 	g_vm = vm;
+#define TEXT_NAME(name) #name,
+    static const char* const names[] = { DVM_TEXT_OPS(TEXT_NAME) };
+#undef TEXT_NAME
+    dvm_ext_func_map[63] = "ds_host";
+    for (int i = 0; i < ds_count; ++i)
+        dvm_ext_func_map[64 + i] = names[i];
 
 	dvm_ext_func_map[0] = "printf"; // 0
 	ffi_converter_ptrs[0] = cv_printf;
@@ -146,11 +164,38 @@ void init_internal_ffi(dvm_ctx* vm)
 
 	dvm_ext_func_map[13] = "arc_delete";
 	ffi_converter_ptrs[13] = cv_arc_delete;
+    dvm_ext_func_map[14] = "dr_alloc";
+    ffi_converter_ptrs[14] = cv_dr_alloc;
+    dvm_ext_func_map[15] = "dr_type";
+    ffi_converter_ptrs[15] = cv_dr_type;
+    dvm_ext_func_map[16] = "dr_name";
+    ffi_converter_ptrs[16] = cv_dr_name;
+    dvm_ext_func_map[17] = "dr_is";
+    ffi_converter_ptrs[17] = cv_dr_is;
 }
 
 void call_external_func(dvm_ctx* vm, int idx)
 {
-	ffi_converter_ptrs[idx]();
+	g_vm = vm;
+    if (idx >= 64 && idx < 64 + ds_count) {
+        enum dvm_text_op op = (enum dvm_text_op)(idx - 64);
+        dvm_text_execute(vm->mem, op);
+        if (op == ds_box_drop && REG(EAX)) dvm_mem_vmfree(vm, REG(EAX));
+        return;
+    }
+    if (idx == 63) {
+        /* The host owns the returned bytes only until its next invocation. */
+        typedef const char* (*host_string)(const char*);
+        host_string host = (host_string)ffi_ptrs[63];
+        if (!host) die("missing ds_host callback");
+        const char* result = host(get_string(REG(EDI)));
+        REG(EAX) = result ? dvm_string_copy(vm->mem, result, strlen(result)) : 0;
+        return;
+    }
+    if (idx >= 32)
+        bind_external_vm((reg_u*)vm->mem->registers, vm->mem->mem_space,
+                         idx == 34 ? get_string(REG(EDI)) : NULL);
+    ffi_converter_ptrs[idx]();
 }
 
 
@@ -186,7 +231,7 @@ static void gprintf(dvm_ctx* vm, const char* fmt)
 			}
 			case 's': // 문자열 출력
 			{
-				char* s = (char*)vm->mem->mem_space + ireg[icnt++];
+				char* s = get_string(ireg[icnt++]);
 				//puts(s); // 표준 출력 함수로 출력
 				fputs(s, stdout);
 				break;

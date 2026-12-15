@@ -1,0 +1,20 @@
+// 테스트 목적: 빌더의 자동 확장과 예약, 스냅샷 독립성 및 원시값 추가를 검증한다.
+import StringBuilder;
+void printf(string fmt, string text);
+int main() {
+    local StringBuilder builder = new StringBuilder();
+    builder.Append("HP ");
+    builder.Append(75);
+    string saved = builder.ToString();
+    builder.Clear();
+    builder.Reserve(128);
+    for (int i = 0; i < 100; i++) builder.Append("한");
+    string longText = builder.ToString();
+    builder.Clear();
+    builder.Append("MP ");
+    builder.Append(3.5f);
+    builder.Append(false);
+    printf("%s", saved + "/" + longText.ByteLength + "/" + builder.ToString());
+    return 0;
+}
+/* >>>HP 75/300/MP 3.5false<<< */

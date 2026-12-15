@@ -1,0 +1,49 @@
+// The DVM's 128-byte pool has room for 30 four-byte array slots.
+// Keep 28 per node, including the arrays that index child buffers.
+// Only containers own these nodes. Leaf elements are never explicitly deleted.
+class StdBuffer<T> {
+    T[] data_;
+    StdBuffer<T>[] children_;
+    int span_;
+    int count_;
+
+    StdBuffer(int capacity) {
+        if (capacity <= 28) {
+            data_ = new T[capacity];
+        } else {
+            span_ = 28;
+            while (span_ * 28 < capacity) span_ *= 28;
+            count_ = (capacity + span_ - 1) / span_;
+            children_ = new StdBuffer<T>[count_];
+            for (int i = 0; i < count_; i++) {
+                int length = capacity - i * span_;
+                if (length > span_) length = span_;
+                children_[i] = new StdBuffer<T>(length);
+            }
+        }
+    }
+
+    ~StdBuffer() {
+        if (span_ == 0) {
+            delete data_;
+        } else {
+            for (int i = 0; i < count_; i++) {
+                delete children_[i];
+            }
+            delete children_;
+        }
+    }
+
+    T Read(int index) {
+        if (span_ == 0) return data_[index];
+        return children_[index / span_].Read(index % span_);
+    }
+
+    void Write(int index, T value) {
+        if (span_ == 0) {
+            data_[index] = value;
+        } else {
+            children_[index / span_].Write(index % span_, value);
+        }
+    }
+}

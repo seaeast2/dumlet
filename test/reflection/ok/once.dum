@@ -1,0 +1,21 @@
+// 테스트 목적: 좌항을 한 번만 실행하고 조기 반환과 반복 조회 뒤에 모든 임시 값을 놓는다.
+void printf(string fmt, string value);
+class Box {}
+Box value;
+int calls;
+Box next() { calls++; return value; }
+string lookup(Box x) {
+    if (x is Box) return x.GetType().Name;
+    return "";
+}
+int main() {
+    value = new Box();
+    if (next() is Box == true && calls == 1) {
+        string name = "";
+        for (int i = 0; i < 100; i++) name = lookup(value);
+        printf("%s", name + calls);
+    }
+    delete value;
+    return 0;
+}
+/* >>>Box1<<< */

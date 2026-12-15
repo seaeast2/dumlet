@@ -1,0 +1,14 @@
+int Min(int a, int b) { return a < b ? a : b; }
+int Max(int a, int b) { return a > b ? a : b; }
+float Min(float a, float b) { return a < b ? a : b; }
+float Max(float a, float b) { return a > b ? a : b; }
+
+int Clamp(int value, int low, int high) {
+    return Max(low, Min(value, high));
+}
+
+float Clamp(float value, float low, float high) {
+    return Max(low, Min(value, high));
+}
+
+float Lerp(float a, float b, float t) { return a + (b - a) * t; }

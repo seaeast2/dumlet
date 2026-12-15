@@ -3,6 +3,7 @@
 
 namespace dumlet
 {
+	class Type;
 	class ExprListNode;
 	class FuncCallNode;
 	enum class EAstNodeKind;
@@ -51,7 +52,10 @@ namespace dumlet
 		FuncCallNode* operator_call_ = nullptr;
 	public:
 		// Preserve the parsed expression for diagnostics and bind its implementation once.
-		void SetOperatorCall(FuncCallNode* call) { operator_call_ = call; }
+		// LocalResolver binds primitive string and reflection operations.
+        const char* builtinSymbol = nullptr;
+        Type* builtinResult = nullptr;
+        void SetOperatorCall(FuncCallNode* call) { operator_call_ = call; }
 		FuncCallNode* GetOperatorCall() const { return operator_call_; }
 		void SetExplicitTypeArgs(ExprListNode* args) { explicit_type_args_ = args; }
 		ExprListNode* GetExplicitTypeArgs() const { return explicit_type_args_; }

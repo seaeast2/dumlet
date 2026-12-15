@@ -1,0 +1,4 @@
+// 테스트 목적: 내장 타입의 재선언을 거부한다.
+// EXPECT_REJECT: parse; cannot redeclare built-in Type
+class Type {} // EXPECT_ERROR_HERE
+int main() { return 0; }

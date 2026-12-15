@@ -1,0 +1,12 @@
+// 테스트 목적: Split 메서드와 전체 원소가 비어 있는 분할을 검증한다.
+import Text;
+void printf(string fmt, string text);
+int main() {
+    string s = "⭐a⭐";
+    local List<string> values = s.Split("⭐");
+    local List<string> empty = Split("", "-");
+    if (empty.GetSize() == 1 && empty.Get(0).IsEmpty())
+        printf("%s", Format("{0}/{1}/{2}", values));
+    return 0;
+}
+/* >>>/a/<<< */

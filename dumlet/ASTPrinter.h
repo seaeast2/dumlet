@@ -58,7 +58,8 @@ namespace dumlet
 		virtual std::any Visit(ExprListNode* node) { return std::any(); }
 		virtual std::any Visit(StmtExprNode* node) { return std::any(); }
 		virtual std::any Visit(ClosureNode* node) { return std::any(); }
-		virtual std::any Visit(InstanceOfNode* node) { return std::any(); }
+		virtual std::any Visit(IsNode* node) { return std::any(); }
+		virtual std::any Visit(TypeOfNode* node) { return std::any(); }
 		
 
 		// StmtNode

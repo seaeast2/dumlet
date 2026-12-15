@@ -1,0 +1,6 @@
+// 테스트 목적: Type 인스턴스의 직접 생성을 거부한다.
+// EXPECT_REJECT: semantic; cannot construct Type
+int main() {
+    Type t = new Type(); // EXPECT_ERROR_HERE
+    return 0;
+}

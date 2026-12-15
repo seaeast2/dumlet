@@ -1,0 +1,6 @@
+// 테스트 목적: mixed 입력을 의미 분석이나 IR 생성 단계에서 거부한다.
+// EXPECT_REJECT: semantic; string
+int main() {
+    int n = 1; n += "x"; // EXPECT_ERROR_HERE
+    return 0;
+}

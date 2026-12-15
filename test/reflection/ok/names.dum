@@ -1,0 +1,19 @@
+// 테스트 목적: 예약어와 접두사가 겹치는 이름, 필드와 배열의 Type 값 및 일반 함수를 유지한다.
+void printf(string fmt, string value);
+class Entry { Type info; }
+int GetType() { return 3; }
+int main() {
+    int isReady = 1;
+    int island = 2;
+    Entry e = new Entry();
+    Type[] values = new Type[1];
+    Type typeofValue = typeof(Entry);
+    e.info = typeofValue;
+    values[0] = e.info;
+    if (values[0] == e.GetType())
+        printf("%s", e.info.Name + isReady + island + GetType());
+    delete values;
+    delete e;
+    return 0;
+}
+/* >>>Entry123<<< */

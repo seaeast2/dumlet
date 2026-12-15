@@ -1,0 +1,51 @@
+import List;
+
+// F is a closure (T, T)->int. Move only strictly greater keys so ties stay stable.
+<T, F> void SortBy(List<T> values, F compare) {
+    int size = values.GetSize();
+    for (int i = 1; i < size; i++) {
+        T item = values.Get(i);
+        int j = i;
+        while (j > 0) {
+            T previous = values.Get(j - 1);
+            if (compare(previous, item) <= 0) break;
+            values.Set(j, previous);
+            j--;
+        }
+        values.Set(j, item);
+    }
+}
+
+void Sort(List<int> values) {
+    local (int, int)->int order = (int a, int b)->int {
+        if (a < b) return -1;
+        if (a > b) return 1;
+        return 0;
+    };
+    SortBy(values, order);
+}
+
+// Lower bound in the half-open interval [low, high).
+int BinarySearch(List<int> values, int key) {
+    int low = 0;
+    int high = values.GetSize();
+    while (low < high) {
+        int mid = low + (high - low) / 2;
+        if (values.Get(mid) < key) low = mid + 1;
+        else high = mid;
+    }
+    if (low < values.GetSize() && values.Get(low) == key) return low;
+    return -1;
+}
+
+int Sum(List<int> values) {
+    int total = 0;
+    for (int i = 0; i < values.GetSize(); i++) total += values.Get(i);
+    return total;
+}
+
+// F is a closure (T)->void. The callback must not resize the list.
+<T, F> void ForEach(List<T> values, F action) {
+    int size = values.GetSize();
+    for (int i = 0; i < size; i++) action(values.Get(i));
+}

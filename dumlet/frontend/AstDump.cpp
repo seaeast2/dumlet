@@ -155,8 +155,10 @@ class AstDump {
             Operator(unary->GetOp()); Child("expr", unary->GetExpr());
         } else if (auto* cast = dynamic_cast<CastNode*>(node)) {
             Text("kind", "CastNode"); Child("type", cast->GetCastType()); Child("expr", cast->GetExpr());
-        } else if (auto* check = dynamic_cast<InstanceOfNode*>(node)) {
-            Text("kind", "InstanceOfNode"); Child("expr", check->GetExpr()); Child("type", check->GetTypeNode());
+        } else if (auto* query = dynamic_cast<TypeOfNode*>(node)) {
+            Text("kind", "TypeOfNode"); Child("type", query->GetTypeNode());
+        } else if (auto* check = dynamic_cast<IsNode*>(node)) {
+            Text("kind", "IsNode"); Child("expr", check->GetExpr()); Child("type", check->GetTypeNode());
         } else if (auto* call = dynamic_cast<FuncCallNode*>(node)) {
             Text("kind", "FuncCallNode"); Child("callee", call->GetFuncExpr()); Child("args", call->GetArgs());
         } else if (auto* member = dynamic_cast<MemberRefNode*>(node)) {

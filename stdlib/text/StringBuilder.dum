@@ -1,0 +1,22 @@
+// A handle denotes one VM-owned mutable buffer. It must never escape as a string.
+int ds_builder();
+int ds_append(int buffer, string value);
+int ds_reserve(int buffer, int bytes);
+void ds_clear(int buffer);
+string ds_snapshot(int buffer);
+void ds_dispose(int buffer);
+
+class StringBuilder {
+    int buffer_;
+
+    StringBuilder() { buffer_ = ds_builder(); }
+    ~StringBuilder() { ds_dispose(buffer_); }
+
+    void Reserve(int bytes) { buffer_ = ds_reserve(buffer_, bytes); }
+    void Append(string value) { buffer_ = ds_append(buffer_, value); }
+    void Append(int value) { Append("" + value); }
+    void Append(float value) { Append("" + value); }
+    void Append(bool value) { Append("" + value); }
+    void Clear() { ds_clear(buffer_); }
+    string ToString() { return ds_snapshot(buffer_); }
+}

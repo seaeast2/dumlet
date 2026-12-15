@@ -39,6 +39,13 @@ static void check_error(const char* format, ...)
 #include "dvm.h"
 #define dvm_die_(file, ...) \
     (expected_error ? check_error(__VA_ARGS__) : dvm_die_(file, __VA_ARGS__))
+static void text_report(dvm_string_stats s)
+{
+    fprintf(stderr, "STRING_HEAP {\"alloc\":%llu,\"free\":%llu,\"liveBytes\":%llu,"
+                    "\"peakBytes\":%llu,\"copiedBytes\":%llu,\"invalid\":%llu}\n",
+            s.alloc, s.released, s.live, s.peak, s.copied, s.invalid);
+}
+#define DVM_TEXT_REPORT(stats) text_report(stats)
 #include "../../../dvm/dvm_memory.c"
 #undef dvm_die_
 #undef dvm_mem_vmalloc

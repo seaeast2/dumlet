@@ -251,6 +251,10 @@ union dvm_reg_u {
 	} i16;
 };
 
+typedef struct {
+    unsigned long long alloc, released, live, peak, copied, invalid;
+} dvm_string_stats;
+
 struct dvm_mem {
 	/*
 	 *	Similar to x86 FLAGS register
@@ -290,6 +294,8 @@ struct dvm_mem {
 	dvm_reg_u*	registers; // 물리 레지스터
 	dvm_reg_u	nullreg;
 	struct dvm_arc_state* arc_state;
+    struct dvm_strings* strings;
+    struct dvm_types* types;
 };
 
 /* 함수 정보 */
@@ -342,6 +348,16 @@ int*	dvm_htab_find_ptr(dvm_htab_ctx* htab, const char* key);
 char*	dvm_htab_find_ref(dvm_htab_ctx* htab, const char* key);
 
 /* tvm_memory.c */
+/* Data is borrowed. Copy returns one owned reference in this VM. */
+void dvm_load_types(dvm_mem* mem, char* source, int* length);
+void dvm_set_type(dvm_mem* mem, int addr, int id);
+int dvm_actual_type(dvm_mem* mem, int addr, int site);
+int dvm_type_name(dvm_mem* mem, int id);
+int dvm_is_type(dvm_mem* mem, int addr, int target);
+const char* dvm_string_data(dvm_mem* mem, int addr);
+int dvm_string_copy(dvm_mem* mem, const char* bytes, size_t count);
+void dvm_string_retain(dvm_mem* mem, int addr);
+void dvm_string_release(dvm_mem* mem, int addr);
 dvm_mem* dvm_mem_create(size_t size);
 void	dvm_mem_destroy(dvm_mem* mem);
 void	dvm_stack_create(dvm_mem* mem);

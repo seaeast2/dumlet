@@ -1,0 +1,14 @@
+// 테스트 목적: 첫 실행의 두 원소를 보존한 전역 리스트를 두 번째 실행에서 네 원소로 늘린다.
+import List;
+void printf(string fmt, int n);
+List<int> items = new List<int>();
+int main() {
+    items.Add(items.GetSize());
+    items.Add(items.GetSize());
+    for (int pass = 0; pass < 3; pass++) {
+        for (int i = 0; i < items.GetSize(); i++) printf("%d", items.Get(i));
+    }
+    if (items.GetSize() == 4) delete items;
+    return 0;
+}
+/* >>>010101012301230123<<< */

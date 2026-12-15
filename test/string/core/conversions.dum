@@ -1,0 +1,13 @@
+// 테스트 목적: 숫자 덧셈과 연결 순서, 단정도 변환 및 논리값을 검사한다.
+void printf(string fmt, string text);
+int main() {
+    string a = 1 + 2 + "점";
+    string b = "점수" + 1 + 2;
+    string c = ToString(-2147483647 - 1);
+    c += "/";
+    c += 2147483647;
+    string d = ToString(1.25f) + " " + true + " " + ToString(false);
+    printf("%s", a + " " + b + " " + c + " " + d);
+    return 0;
+}
+/* >>>3점 점수12 -2147483648/2147483647 1.25 true false<<< */

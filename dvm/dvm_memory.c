@@ -23,7 +23,7 @@ static ALLOC_Allocator* allocators[] = {
 
 #define MAX_ALLOCATORS   (sizeof(allocators) / sizeof(allocators[0]))
 
-static XAllocData self = { allocators, MAX_ALLOCATORS };
+
 
 /* The fixed pools admit at most one live allocation per block. Its queue
  * links live in the block's side record, so neither FIFO can overflow and
@@ -37,6 +37,7 @@ typedef struct {
 enum arc_phase { ARC_LIVE, ARC_DELIVERED, ARC_DELETING };
 
 struct arc_block {
+    unsigned string_box_owners;
 	int offset;
 	int bytes;
 	int vtables;
@@ -49,6 +50,8 @@ struct arc_block {
 };
 
 struct dvm_arc_state {
+    /* A boxed string in a suspended VM must survive activation of another VM. */
+    ALLOC_Allocator pools[MAX_ALLOCATORS];
 	arc_queue temporary;
 	arc_queue pending;
 	arc_block blocks[MAX_32_BLOCKS + MAX_128_BLOCKS];
@@ -59,6 +62,7 @@ struct dvm_arc_state {
 #endif
 
 static int heap_initialized;
+static unsigned active_memories;
 
 static arc_block* block_at(dvm_mem* m, int offset)
 {
@@ -275,8 +279,7 @@ extern "C" {
 
 	void dvm_mem_init_fheap() {
 		/* Pool heads can point into the previous VM's address space. */
-		if (heap_initialized)
-			ALLOC_Term();
+		if (heap_initialized) return;
 		for (size_t i = 0; i < MAX_ALLOCATORS; ++i) {
 			ALLOC_Allocator* pool = allocators[i];
 			pool->pHead = NULL;
@@ -300,6 +303,7 @@ extern "C" {
 			return heap32Memory_Size;
 		else if (heap_kind == HEAP_KIND_128)
 			return heap128Memory_Size;
+        return 0;
 	}
 
 	/* fixed alloc */
@@ -325,7 +329,16 @@ extern "C" {
 			die("Invalid heap allocation (%d bytes, %d vtables)", size, vt_num);
 		size += (ADDR_SIZE*2 + vt_num * ADDR_SIZE); /* (refcnt/vtnum + type_info) + (vtable num * 4) */
 		/* Reused reference fields and array slots must start at null. */
-		uint8_t* a = XALLOC_Calloc(&self, 1, size);
+		ALLOC_Allocator* pools = m->arc_state->pools;
+        if (!pools[0].pPool) {
+            memcpy(&pools[0], &heap32Obj, sizeof(*pools));
+            memcpy(&pools[1], &heap128Obj, sizeof(*pools));
+            pools[0].pPool = (char*)m->mem_space + m->heap_offset;
+            pools[1].pPool = pools[0].pPool + heap32Memory_Size;
+        }
+        ALLOC_Allocator* local[] = { &pools[0], &pools[1] };
+        XAllocData self = { local, MAX_ALLOCATORS };
+        uint8_t* a = XALLOC_Calloc(&self, 1, size);
 		if (!a)
 			die("VM heap exhausted");
 		uint8_t* start_ptr = (a + (ADDR_SIZE*2 + vt_num * ADDR_SIZE));
@@ -363,6 +376,9 @@ extern "C" {
 
 //----------------------------------------------------------------------------
 
+#include "dvm_string.inc"
+#include "dvm_reflection.inc"
+
 dvm_mem *dvm_mem_create(size_t size)
 {
 	dvm_mem *m = (dvm_mem *)calloc(1, sizeof(dvm_mem));
@@ -376,16 +392,21 @@ dvm_mem *dvm_mem_create(size_t size)
 
 	// vm 의 메모리 할당
 	m->mem_space_size = size;
-	m->mem_space = calloc(1, size);
+	m->mem_space = calloc(1, size + TEXT_BYTES);
+    if (!m->mem_space) text_error("VM allocation failed");
+    text_init(m);
+    ++active_memories;
 	m->arc_state = dvm_emalloc(sizeof(*m->arc_state));
 	return m;
 }
 
 void dvm_mem_destroy(dvm_mem *m) {
-	if (heap_initialized) {
+	if (--active_memories == 0 && heap_initialized) {
 		ALLOC_Term();
 		heap_initialized = 0;
 	}
+	destroy_types(m->types);
+	text_destroy(m);
 	free(m->arc_state);
 	free(m->mem_space);
 	free(m->registers);
@@ -447,6 +468,7 @@ void dvm_mem_vmfree(dvm_ctx* vm, int offset)
 		unlink_block(block);
 	}
 	block->phase = ARC_DELETING;
+	text_drop_slots(m, offset, block->bytes);
 	int32_t* data = (int32_t*)((uint8_t*)m->mem_space + offset);
 	for (int i = 0; i < block->slots; ++i) {
 		int element = data[i];

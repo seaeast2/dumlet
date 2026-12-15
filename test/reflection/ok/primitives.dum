@@ -1,0 +1,14 @@
+// 테스트 목적: 기본 타입과 박싱 타입 이름을 구분하며 typeof는 생성자를 호출하지 않는다.
+import boxing;
+void printf(string fmt, string value);
+class NotCreated {
+    NotCreated() { printf("%s", "unexpected"); }
+}
+int main() {
+    if (typeof(string) != typeof(String) && typeof(NotCreated) == typeof(NotCreated))
+        printf("%s", typeof(int).Name + "/" + typeof(float).Name + "/" +
+            typeof(bool).Name + "/" + typeof(string).Name + "/" + typeof(String).Name +
+            "/" + typeof(object).Name + "/" + typeof(NotCreated).Name);
+    return 0;
+}
+/* >>>int/float/bool/string/String/object/NotCreated<<< */

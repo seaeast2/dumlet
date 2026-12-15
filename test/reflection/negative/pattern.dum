@@ -1,0 +1,7 @@
+// 테스트 목적: 패턴 변수 선언을 허용하지 않는다.
+// EXPECT_REJECT: parse; after expression
+class A {}
+int main() {
+    A a = null; a is A value; // EXPECT_ERROR_HERE
+    return 0;
+}

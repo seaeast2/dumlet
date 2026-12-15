@@ -69,7 +69,8 @@ namespace dumlet
 		//virtual std::any Visit(ExprListNode* node) override;
 		//virtual std::any Visit(StmtExprNode* node) override;
 		virtual std::any Visit(ClosureNode* node) override;
-		// virtual std::any Visit(InstanceOfNode* node) override;
+		virtual std::any Visit(IsNode* node) override;
+		virtual std::any Visit(TypeOfNode* node) override;
 
 
 		// StmtNode
@@ -84,7 +85,7 @@ namespace dumlet
 		//virtual std::any Visit(GotoNode* node) override;
 		virtual std::any Visit(IfNode* node) override;
 		//virtual std::any Visit(LabelNode* node) override;
-		//virtual std::any Visit(ReturnNode* node) override;
+		virtual std::any Visit(ReturnNode* node) override;
 		virtual std::any Visit(WhileNode* node) override;
 		virtual std::any Visit(DoWhileNode* node) override;
 		//virtual std::any Visit(StmtListNode* node) override;

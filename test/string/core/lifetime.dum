@@ -1,0 +1,29 @@
+// 테스트 목적: 동적 문자열 참조가 필드와 배열 및 컬렉션 확장과 삭제를 지나도 유효하다.
+import List;
+void printf(string fmt, string text);
+class Box { string text; }
+string readFirst(List<string> items) {
+    string first = items.Get(0);
+    items.Clear();
+    return first;
+}
+int main() {
+    local List<string> items = new List<string>();
+    local Box box = new Box();
+    if (!box.text.IsEmpty()) return 1;
+    string[] a = new string[2];
+    for (int i = 0; i < 40; i++) {
+        box.text = "value" + i;
+        a[0] = box.text;
+        items.Add(a[0]);
+    }
+    if (box.text.Length != 7 || box.text.ByteLength != 7 || box.text[0] != 118) return 1;
+    if (!items.Get(0).EndsWith("0") || !a[0].StartsWith("value")) return 1;
+    a[1] = a[0];
+    delete a;
+    items.Set(1, box.text);
+    items.RemoveAt(2);
+    printf("%s", readFirst(items) + "/" + box.text);
+    return 0;
+}
+/* >>>value0/value39<<< */

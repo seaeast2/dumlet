@@ -28,6 +28,7 @@ namespace dumlet
 
         void SetName(std::string name);
         std::string GetName();
+        std::string ReflectionName();
 
         int GetSize();
         void SetSize(int size);
@@ -41,6 +42,7 @@ namespace dumlet
         bool IsIntTy() const;
         bool IsFloatTy() const;
         bool IsStringTy() const;
+        bool IsReflectionTy() const;
         bool IsPrimitiveTy() const;
 
         bool IsObjectTy() const;
@@ -211,6 +213,7 @@ namespace dumlet
     public:
         ClassType() = delete;
         ClassType(std::string name);
+        std::string specializationName; // Source spelling, independent of linker mangling.
 
         void SetClassDecl(ClassDecl* decl);
         ClassDecl* GetClassDecl();

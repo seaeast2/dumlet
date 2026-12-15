@@ -1,0 +1,6 @@
+// 테스트 목적: mutate 입력을 의미 분석이나 IR 생성 단계에서 거부한다.
+// EXPECT_REJECT: semantic; read-only
+int main() {
+    string s = "x"; s[0] = 45; // EXPECT_ERROR_HERE
+    return 0;
+}

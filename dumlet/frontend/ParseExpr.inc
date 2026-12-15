@@ -11,7 +11,7 @@ ExprNode* ParseBitOr();
 ExprNode* ParseBitXor();
 ExprNode* ParseBitAnd();
 ExprNode* ParseEquality();
-ExprNode* ParseInstanceOf();
+ExprNode* ParseIs();
 ExprNode* ParseRelational();
 ExprNode* ParseShift();
 ExprNode* ParseAdditive();

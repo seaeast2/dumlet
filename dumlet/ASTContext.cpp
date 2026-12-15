@@ -13,6 +13,7 @@ dumlet::ASTContext::ASTContext()
 	intty_ = new PrimitiveType("int", 4);
 	floatty_ = new PrimitiveType("float", 4);
 	stringty_ = new PrimitiveType("string", 0);
+	reflectionty_ = new PrimitiveType("Type", 4);
 	objectty_ = new ObjectType();
 
 	arc_enabled_ = false;
@@ -22,6 +23,7 @@ dumlet::ASTContext::ASTContext()
 
 dumlet::ASTContext::~ASTContext()
 {
+	delete reflectionty_;
 	delete objectty_;
 	delete stringty_;
 	delete floatty_;
@@ -35,6 +37,8 @@ Type* dumlet::ASTContext::GetBoolTy() { return (Type*)boolty_; }
 Type* dumlet::ASTContext::GetIntTy() { return (Type*)intty_; }
 Type* dumlet::ASTContext::GetFloatTy() { return (Type*)floatty_; }
 Type* dumlet::ASTContext::GetStringTy() { return (Type*)stringty_; }
+
+Type* dumlet::ASTContext::GetReflectionTy() { return reflectionty_; }
 
 Type* dumlet::ASTContext::GetObjectTy()
 {
@@ -592,17 +596,6 @@ Type* dumlet::ASTContext::ImplicitTypeCasting(Type* to_ty, Type* from_ty)
 		else if (from_ty->IsFloatTy())
 			return GetFloatTy();
 	}
-	else if (to_ty->IsStringTy())
-	{
-		if (from_ty->IsBoolTy())
-			return GetStringTy();
-		else if (from_ty->IsIntTy())
-			return GetStringTy();
-		else if (from_ty->IsFloatTy())
-			return GetStringTy();
-		else if (from_ty->IsStringTy())
-			return GetStringTy();
-	}
 	else if (to_ty->IsClassTy())
 	{
 		// interface - 할당 연산시 암시적 타입캐스팅 추가
@@ -712,7 +705,7 @@ namespace
 		if (!init) return true;
 		auto* type = variable->GetType();
 		if (type->IsStringTy())
-			return dynamic_cast<StringLiteralNode*>(init) != nullptr;
+			return false; // Register and assign literals in __global_var_init, including repeated runs.
 		if (type->IsFloatTy())
 		{
 			float value;

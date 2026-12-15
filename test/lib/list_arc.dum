@@ -39,6 +39,12 @@ class List<T> {
         }
     }
     
+    // Compatibility with engine code shared with stdlib/collections/List.
+    T GetOr(int index, T fallback) {
+        if (index < 0 || index >= item_size_) return fallback;
+        return items_[index];
+    }
+
     int GetSize() {
         return item_size_;
     }

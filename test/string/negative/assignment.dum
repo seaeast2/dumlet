@@ -1,0 +1,6 @@
+// 테스트 목적: 정수에서 문자열로의 암시적 주소 변환을 거부한다.
+// EXPECT_REJECT: semantic; string
+int main() {
+    string a = 42; // EXPECT_ERROR_HERE
+    return 0;
+}

@@ -1,0 +1,19 @@
+string ds_host(string s);
+int dumlet_image_create(string s);
+void printf(string fmt, string text);
+class Saved { string value; }
+Saved saved = new Saved();
+int main() {
+    if (saved.value.IsEmpty()) {
+        string arg = "img";
+        saved.value = ds_host(arg + 1);
+        string next = ds_host("tmp");
+        printf("%s ", saved.value + "/" + next);
+    } else {
+        string name = "icon";
+        int id = dumlet_image_create(name + ".png");
+        printf("%s ", saved.value + id);
+        delete saved;
+    }
+    return 0;
+}

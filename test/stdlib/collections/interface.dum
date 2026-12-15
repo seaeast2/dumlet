@@ -1,0 +1,31 @@
+// 테스트 목적: 제네릭 인터페이스와 기본 타입을 각기 다른 리스트에 동시에 보관한다.
+import List;
+void printf(string fmt, int value);
+
+interface Reader<T> { T Read(); }
+class Sensor implements Reader<int> {
+    int value;
+    int Read() { return value; }
+}
+
+int main() {
+    local Sensor sensor = new Sensor();
+    sensor.value = 17;
+    Reader<int> source = sensor;
+    local List<Reader<int> > readers = new List<Reader<int> >();
+    local List<bool> active = new List<bool>();
+    for (int i = 0; i < 34; i++) {
+        readers.Add(source);
+        active.Add(i % 2 == 0);
+    }
+    readers.RemoveAt(27);
+    active.RemoveAt(27);
+    int sum = 0;
+    for (int i = 0; i < active.GetSize(); i++) {
+        if (active.Get(i)) sum += readers.Get(i).Read();
+    }
+    printf("%d ", sum);
+    printf("%d", active.GetOr(33, true) ? 1 : 0);
+    return 0;
+}
+/* >>>289 1<<< */

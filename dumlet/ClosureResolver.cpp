@@ -92,10 +92,11 @@ std::any dumlet::ClosureResolver::Visit(VarDecl* node)
 		}
 		else if (node->GetType()->IsStringTy())
 		{
+			node->capturedStringBox = true;
 			boxing_ty = sema_->context_->FindClassType("String");
 			if (!boxing_ty)
 			{
-				std::string err = "의미해석 오류 : float 타입의 박싱클래스인 Float 클래스가 정의되지 않았습니다.";
+				std::string err = "capturing a string requires import boxing";
 				throw DumletException(cur_fd_stack_.top()->source_file(), node->GetToken(), err);
 			}
 			node->SetType(boxing_ty);
@@ -224,11 +225,12 @@ std::any dumlet::ClosureResolver::Visit(FunctionDecl* node)
 {
 	// Keep the original primitive calling convention. Existing references bind
 	// to a local box and the incoming parameter initializes its value.
-	if (auto* body = node->GetBody(); body && sema_->context_->arc_enabled())
+	if (auto* body = node->GetBody())
 	{
 		for (auto& param : node->GetParams())
 		{
-			if (!param->IsCaptured() || !param->GetType()->IsPrimitiveTy())
+			if (!param->IsCaptured() || !param->GetType()->IsPrimitiveTy() ||
+                (!sema_->context_->arc_enabled() && !param->GetType()->IsStringTy()))
 				continue;
 
 			auto* local = param;
@@ -355,7 +357,35 @@ void dumlet::ClosureResolver::ReplaceChild(ASTNode* parent, LHSNode* from, LHSNo
 	}
 	break;
 
-	case EAstNodeKind::eAssignNode:
+	case EAstNodeKind::eOpAssignNode:
+    {
+        auto* op = static_cast<OpAssignNode*>(parent);
+        if (op->GetLHS() == from) op->SetLHS(to);
+        if (op->GetRHS() == from) op->SetRHS(to);
+        break;
+    }
+    case EAstNodeKind::eArrayRefNode:
+    {
+        auto* ref = static_cast<ArrayRefNode*>(parent);
+        if (ref->GetNameExpr() == from) ref->SetNameExpr(to);
+        if (ref->GetIndexExpr() == from) ref->SetIndexExpr(to);
+        break;
+    }
+    case EAstNodeKind::eCondExprNode:
+    {
+        auto* cond = static_cast<CondExprNode*>(parent);
+        if (cond->GetCond() == from) cond->SetCond(to);
+        if (cond->GetThenExpr() == from) cond->SetThenExpr(to);
+        if (cond->GetElseExpr() == from) cond->SetElseExpr(to);
+        break;
+    }
+    case EAstNodeKind::eCastNode:
+        static_cast<CastNode*>(parent)->SetExpr(to);
+        break;
+    case EAstNodeKind::eUnaryOpNode:
+        static_cast<UnaryOpNode*>(parent)->SetExpr(to);
+        break;
+    case EAstNodeKind::eAssignNode:
 	{
 		AssignNode* an = static_cast<AssignNode*>(parent);
 		if (an->GetLHS() == from)
@@ -385,6 +415,9 @@ void dumlet::ClosureResolver::ReplaceChild(ASTNode* parent, LHSNode* from, LHSNo
 	}
 	break;
 
+	case EAstNodeKind::eIsNode:
+		static_cast<IsNode*>(parent)->SetExpr(to);
+		break;
 	case EAstNodeKind::eBinaryOpNode:
 	{
 		BinaryOpNode* bn = static_cast<BinaryOpNode*>(parent);

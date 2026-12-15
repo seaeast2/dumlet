@@ -301,6 +301,35 @@ std::any dumlet::LocalResolver::Visit(ExprNode* node)
 	return node->Accept(this);
 }
 
+namespace {
+void checkReflectionTarget(TypeNode* node, bool test)
+{
+    auto* type = node->GetType();
+    if (!type || (test && !type->IsObjectTy()))
+        throw DumletSemaException(node->GetToken(), "is requires a reference type on the right");
+    if (auto* array = dynamic_cast<ArrayType*>(type)) type = array->GetOriginTy();
+    if (type->IsVoidTy() || type->IsEnumTy() || type->IsClosureTy() ||
+        type->IsFunctionTy() || type->IsReflectionTy() || type->IsGenericTy())
+        throw DumletSemaException(node->GetToken(), "unsupported reflection type " + type->GetName());
+}
+}
+
+std::any dumlet::LocalResolver::Visit(IsNode* node)
+{
+    Visit(node->GetExpr());
+    checkReflectionTarget(node->GetTypeNode(), true);
+    auto* value = TypeEvaluator(sema_->context_).Evaluate(node->GetExpr());
+    if (!value || !value->IsObjectTy())
+        throw DumletSemaException(node->GetToken(), "is requires an object reference on the left");
+    return {};
+}
+
+std::any dumlet::LocalResolver::Visit(TypeOfNode* node)
+{
+    checkReflectionTarget(node->GetTypeNode(), false);
+    return {};
+}
+
 std::any dumlet::LocalResolver::Visit(TypeNode* node)
 {
 	// ArrayType 일 경우 length_expr_ 순회.
@@ -379,6 +408,51 @@ ClassDecl* LocalResolver::BindAncestor(MemberRefNode* member)
 	return ancestor;
 }
 
+namespace {
+bool isTextReceiver(ASTContext* context, ExprNode* expr)
+{
+    if (!expr) return false;
+    auto* type = TypeEvaluator(context).Evaluate(expr);
+    return type && type->IsStringTy();
+}
+
+// Primitive text has no class declaration or implicit object receiver.
+void bindText(ASTContext* context, ExprNode* node, const std::string& name,
+              const std::vector<ExprNode*>& args)
+{
+    struct Method { const char* name; const char* params; char result; const char* symbol; };
+    static const Method methods[] = {
+        { "IsEmpty", "", 'b', "ds_empty" },
+        { "Substring", "ii", 's', "ds_sub" },
+        { "IndexOf", "s", 'i', "ds_index" },
+        { "Contains", "s", 'b', "ds_contains" },
+        { "StartsWith", "s", 'b', "ds_starts" },
+        { "EndsWith", "s", 'b', "ds_ends" },
+        { "Replace", "ss", 's', "ds_replace" },
+        { "Trim", "", 's', "ds_trim" },
+        { "ToString", "i", 's', "ds_int" },
+        { "ToString", "f", 's', "ds_float" },
+        { "ToString", "b", 's', "ds_bool" },
+        { "ToString", "s", 's', "ds_identity" }
+    };
+    TypeEvaluator evaluator(context);
+    std::string params;
+    for (auto* arg : args) {
+        auto* t = evaluator.Evaluate(arg);
+        params += !t ? '?' : t->IsStringTy() ? 's' : t->IsIntTy() ? 'i' :
+            t->IsFloatTy() ? 'f' : t->IsBoolTy() ? 'b' : '?';
+    }
+    for (auto& method : methods) {
+        if (name != method.name || params != method.params) continue;
+        node->builtinSymbol = method.symbol;
+        node->builtinResult = method.result == 's' ? context->GetStringTy() :
+            method.result == 'b' ? context->GetBoolTy() : context->GetIntTy();
+        return;
+    }
+    throw DumletSemaException(node->GetToken(), "no matching string operation: " + name);
+}
+}
+
 std::any dumlet::LocalResolver::Visit(FuncCallNode* node)
 {
 	/*
@@ -413,7 +487,22 @@ std::any dumlet::LocalResolver::Visit(FuncCallNode* node)
 		vn->SetFuncCall(true);
 
 		std::string func_name = vn->GetName();
-		if (IsOperatorName(func_name))
+		// ARC wraps delete in a synthetic refcnt check. Diagnose the operand
+        // before overload resolution hides the original source location.
+        if (func_name == "refcnt" && !vn->GetToken() && node->GetArgs() &&
+            node->GetArgs()->GetExprs().size() == 1) {
+            auto* operand = node->GetArgs()->GetExprs().front();
+            if (TypeEvaluator(sema_->context_).Evaluate(operand) == sema_->context_->GetReflectionTy())
+                throw DumletSemaException(operand->GetToken(), "cannot delete Type");
+            if (isTextReceiver(sema_->context_, operand))
+                throw DumletSemaException(operand->GetToken(), "cannot delete a string");
+        }
+        if (func_name == "ToString" && !vn->GetExplicitTypeArgs() &&
+            !ss_->Top()->FindVarDecl(func_name) && ss_->Top()->FindFuncDecls(func_name).empty()) {
+            bindText(sema_->context_, node, func_name, node->GetArgs()->GetExprs());
+            return {};
+        }
+        if (IsOperatorName(func_name))
 			return ResolveOperator(node, func_name, node->GetArgs()->GetExprs(), node);
 
 		// 클로저인지 검사하기 위하여, 현재 스코프에서 변수이름으로 검색
@@ -514,7 +603,39 @@ std::any dumlet::LocalResolver::Visit(FuncCallNode* node)
 			return ResolveAncestor(node, mrn, ancestor);
 		if (mrn->GetParentExpr())
 			result = Visit(mrn->GetParentExpr());
-		if (IsOperatorName(mrn->GetName()))
+		if (mrn->GetName() == "GetType" && !mrn->GetExplicitTypeArgs() &&
+            node->GetArgs()->GetExprs().empty()) {
+            auto* receiver = TypeEvaluator(sema_->context_).Evaluate(mrn->GetParentExpr());
+            if (!receiver || !receiver->IsObjectTy())
+                throw DumletSemaException(mrn->GetToken(), "GetType requires an object reference");
+            sema_->context_->reflection = true;
+            node->builtinSymbol = "dr_type";
+            node->builtinResult = sema_->context_->GetReflectionTy();
+            return {};
+        }
+        if (!result.has_value() && isTextReceiver(sema_->context_, mrn->GetParentExpr())) {
+            if (mrn->GetExplicitTypeArgs() || mrn->GetName() == "ToString")
+                throw DumletSemaException(node->GetToken(), "invalid string method");
+            if (mrn->GetName() == "Split") {
+                // Delegate the collection result to the imported Text module.
+                auto* input = mrn->GetParentExpr();
+                auto& args = node->GetArgs()->GetExprs();
+                args.insert(args.begin(), input);
+                input->SetParentNode(node->GetArgs());
+                auto* callee = new VariableNode("Split");
+                callee->SetToken(mrn->GetToken());
+                callee->SetFuncCall(true);
+                node->SetFuncExpr(callee);
+                auto* fd = DeduceFuncInScope(node, "Split");
+                if (!fd || fd->GetMotherClass() || !fd->GetReturnType()->IsClassTy())
+                    throw DumletSemaException(node->GetToken(), "string.Split requires import Text and a separator");
+                node->SetFuncDecl(fd);
+                return static_cast<Decl*>(GetClassDeclFromType(fd->GetReturnType()));
+            }
+            bindText(sema_->context_, node, mrn->GetName(), node->GetArgs()->GetExprs());
+            return {};
+        }
+        if (IsOperatorName(mrn->GetName()))
 		{
 			auto operands = node->GetArgs()->GetExprs();
 			operands.insert(operands.begin(), mrn->GetParentExpr());
@@ -611,7 +732,16 @@ std::any dumlet::LocalResolver::Visit(ArrayRefNode* node)
 
 	TypeEvaluator evaluator(sema_->context_);
 	Type* receiver = evaluator.Evaluate(arr_name_expr);
-	if (receiver && receiver->IsClassTy())
+	if (receiver && receiver->IsStringTy()) {
+        Visit(node->GetIndexExpr());
+        auto* index = evaluator.Evaluate(node->GetIndexExpr());
+        if (!index || !index->IsIntTy())
+            throw DumletSemaException(node->GetToken(), "string index requires int");
+        node->builtinSymbol = "ds_at";
+        node->builtinResult = sema_->context_->GetIntTy();
+        return {};
+    }
+    if (receiver && receiver->IsClassTy())
 	{
 		Visit(node->GetIndexExpr());
 		return ResolveOperator(node, "operator[]", { arr_name_expr, node->GetIndexExpr() });
@@ -851,7 +981,20 @@ std::any dumlet::LocalResolver::Visit(MemberRefNode* node)
 	
 	//result = node->GetParentExpr()->Accept(this);
 	result = Visit(node->GetParentExpr());
-	if (!result.has_value())
+	if (var_name == "Name" && TypeEvaluator(sema_->context_).Evaluate(node->GetParentExpr()) ==
+        sema_->context_->GetReflectionTy()) {
+        sema_->context_->reflection = true;
+        node->builtinSymbol = "dr_name";
+        node->builtinResult = sema_->context_->GetStringTy();
+        return {};
+    }
+    if (!result.has_value() && (var_name == "Length" || var_name == "ByteLength") &&
+        isTextReceiver(sema_->context_, node->GetParentExpr())) {
+        node->builtinSymbol = var_name == "Length" ? "ds_length" : "ds_bytes";
+        node->builtinResult = sema_->context_->GetIntTy();
+        return {};
+    }
+    if (!result.has_value())
 	{
 		std::string err = "의미해석 오류 : 멤버 변수 " + node->GetName() + "의 정의를 찾을 수 없습니다.";
 		throw DumletSemaException(cur_fd_stack_.top()->source_file(), node->GetToken(), err);
@@ -878,6 +1021,11 @@ std::any dumlet::LocalResolver::Visit(MemberRefNode* node)
 					throw DumletSemaException(cur_fd_stack_.top()->source_file(), node->GetToken(), err);
 				}
 				result = static_cast<Decl*>(var_cd);
+			}
+			else if (var_ty->IsStringTy())
+			{
+				// A primitive field does not expose its enclosing class as a receiver.
+				result.reset();
 			}
 			
 
@@ -958,7 +1106,9 @@ std::any dumlet::LocalResolver::Visit(NewOpNode* node)
 		}
 
 		TypeNode* tn = static_cast<TypeNode*>(node->GetTypeExpr());
-		if (tn->GetType()->IsArrayTy())
+		if (tn->GetType()->IsReflectionTy())
+            throw DumletSemaException(tn->GetToken(), "cannot construct Type");
+        if (tn->GetType()->IsArrayTy())
 			NewArrayType(node);
 		else if (tn->GetType()->IsClassTy())
 			NewClassType(node);
@@ -985,6 +1135,10 @@ std::any dumlet::LocalResolver::Visit(DeleteOpNode* node)
 		//		MemberRefNode
 		LHSNode* ln = static_cast<LHSNode*>(node->GetExpr());
 		CheckAssignmentTarget(ln);
+        if (TypeEvaluator(sema_->context_).Evaluate(ln) == sema_->context_->GetReflectionTy())
+            throw DumletSemaException(node->GetToken(), "cannot delete Type");
+        if (isTextReceiver(sema_->context_, ln))
+            throw DumletSemaException(node->GetToken(), "cannot delete a string");
 		VarDecl* vd = ln->GetVarDecl();
 		if (vd && vd->GetType()->IsClassTy())
 		{

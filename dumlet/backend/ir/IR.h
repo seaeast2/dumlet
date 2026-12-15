@@ -126,7 +126,15 @@ struct Function {
     BasicBlock& get(BlockId);
     const BasicBlock& get(BlockId) const;
 };
+// IDs are one-based positions. Bases and implemented interfaces precede users.
+struct RuntimeType {
+    std::string name;
+    char kind;
+    int parent = 0;
+    std::vector<int> interfaces;
+};
 struct Module {
+    std::vector<RuntimeType> runtimeTypes;
     std::vector<Symbol> symbols;
     std::vector<DataObject> data;
     std::deque<Function> functions;

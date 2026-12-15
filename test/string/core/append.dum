@@ -1,0 +1,16 @@
+// 테스트 목적: 문자열 자기 연결과 한 번만 평가해야 하는 배열 인덱스를 검사한다.
+void printf(string fmt, string value);
+int calls;
+int next() { calls++; return 0; }
+int main() {
+    string a = "Hello";
+    a += "World";
+    a += a;
+    string[] items = new string[2];
+    items[0] = a;
+    items[next()] += "!";
+    if (calls == 1 && items[1] == "") printf("%s", items[0]);
+    delete items;
+    return 0;
+}
+/* >>>HelloWorldHelloWorld!<<< */

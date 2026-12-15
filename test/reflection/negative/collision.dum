@@ -1,0 +1,4 @@
+// 테스트 목적: 인자 없는 인스턴스 메서드 충돌을 진단한다.
+// EXPECT_REJECT: parse; built-in instance method
+class A { int GetType() { return 0; } } // EXPECT_ERROR_HERE
+int main() { return 0; }

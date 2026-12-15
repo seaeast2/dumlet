@@ -1,0 +1,223 @@
+.text
+.globl AA.AA.dtor.v
+AA.AA.dtor.v:
+	push %ebp
+	movi %esp, %ebp
+	subi $16, %esp
+.Ld1_0:
+	movi %edi, -8(%ebp)
+	movi -8(%ebp), %eax
+	movi %eax, -4(%ebp)
+	leave
+	ret
+.type AA.AA.dtor.v, @function
+.size AA.AA.dtor.v, .-AA.AA.dtor.v
+.text
+.globl AA.set_str.vs
+AA.set_str.vs:
+	push %ebp
+	movi %esp, %ebp
+	subi $48, %esp
+.Ld2_0:
+	movi %edi, -12(%ebp)
+	movi %esi, -16(%ebp)
+	call ds_mark
+	movi %eax, -20(%ebp)
+	movi -12(%ebp), %eax
+	movi %eax, -4(%ebp)
+	movi -16(%ebp), %edi
+	call ds_retain
+	movi -16(%ebp), %eax
+	movi %eax, -8(%ebp)
+	movi -4(%ebp), %eax
+	movi %eax, -24(%ebp)
+	movi $0, -28(%ebp)
+	movi -24(%ebp), %eax
+	addi -28(%ebp), %eax
+	movi %eax, -32(%ebp)
+	movi -8(%ebp), %eax
+	movi %eax, -36(%ebp)
+	movi -36(%ebp), %edi
+	call ds_hold
+	movi %eax, -40(%ebp)
+	movi -32(%ebp), %edi
+	movi -40(%ebp), %esi
+	call ds_store
+	movi -20(%ebp), %edi
+	call ds_drain
+	movi -8(%ebp), %eax
+	movi %eax, -44(%ebp)
+	movi -44(%ebp), %edi
+	call ds_release
+	movi -20(%ebp), %edi
+	call ds_drain
+	leave
+	ret
+.type AA.set_str.vs, @function
+.size AA.set_str.vs, .-AA.set_str.vs
+.text
+.globl AA.AA.v
+AA.AA.v:
+	push %ebp
+	movi %esp, %ebp
+	subi $16, %esp
+.Ld3_0:
+	movi %edi, -8(%ebp)
+	movi -8(%ebp), %eax
+	movi %eax, -4(%ebp)
+	leave
+	ret
+.type AA.AA.v, @function
+.size AA.AA.v, .-AA.AA.v
+.text
+.globl main.i
+main.i:
+	push %ebp
+	movi %esp, %ebp
+	subi $144, %esp
+.Ld4_0:
+	call ds_mark
+	movi %eax, -12(%ebp)
+	movi $0, -16(%ebp)
+	movi -16(%ebp), %eax
+	movi %eax, -4(%ebp)
+	movi $0, -20(%ebp)
+	movi -20(%ebp), %eax
+	movi %eax, -8(%ebp)
+	call __global_var_init.v
+	movi $4, -24(%ebp)
+	movi $1, -28(%ebp)
+	movi -24(%ebp), %edi
+	movi -28(%ebp), %esi
+	call vmalloc
+	movi %eax, -32(%ebp)
+	lea AA.vtable, %eax
+	movi %eax, -36(%ebp)
+	movi $-12, -40(%ebp)
+	movi -32(%ebp), %eax
+	addi -40(%ebp), %eax
+	movi %eax, -44(%ebp)
+	movi -44(%ebp), %ecx
+	movi -36(%ebp), %eax
+	movi %eax, (%ecx)
+	movi -32(%ebp), %edi
+	call AA.AA.v
+	movi -32(%ebp), %eax
+	movi %eax, -4(%ebp)
+	lea ds1lit_0, %eax
+	movi %eax, -48(%ebp)
+	movi -48(%ebp), %edi
+	call ds_retain
+	movi -8(%ebp), %eax
+	movi %eax, -52(%ebp)
+	movi -52(%ebp), %edi
+	call ds_release
+	movi -48(%ebp), %eax
+	movi %eax, -8(%ebp)
+	movi -4(%ebp), %eax
+	movi %eax, -56(%ebp)
+	movi $-12, -60(%ebp)
+	movi -56(%ebp), %eax
+	addi -60(%ebp), %eax
+	movi %eax, -64(%ebp)
+	movi -64(%ebp), %ecx
+	movi (%ecx), %eax
+	movi %eax, -68(%ebp)
+	movi $4, -72(%ebp)
+	movi -68(%ebp), %eax
+	addi -72(%ebp), %eax
+	movi %eax, -76(%ebp)
+	movi -8(%ebp), %eax
+	movi %eax, -80(%ebp)
+	movi -80(%ebp), %edi
+	call ds_hold
+	movi %eax, -84(%ebp)
+	movi -76(%ebp), %eax
+	movi -56(%ebp), %edi
+	movi -84(%ebp), %esi
+	call (%eax)
+	movi -12(%ebp), %edi
+	call ds_drain
+	movi -4(%ebp), %eax
+	movi %eax, -88(%ebp)
+	movi $0, -92(%ebp)
+	movi -88(%ebp), %eax
+	addi -92(%ebp), %eax
+	movi %eax, -96(%ebp)
+	movi -96(%ebp), %ecx
+	movi (%ecx), %eax
+	movi %eax, -100(%ebp)
+	movi -100(%ebp), %edi
+	call ds_hold
+	movi %eax, -104(%ebp)
+	movi -104(%ebp), %edi
+	call printf.vs
+	movi -12(%ebp), %edi
+	call ds_drain
+	lea ds1lit_1, %eax
+	movi %eax, -108(%ebp)
+	movi -108(%ebp), %edi
+	call ds_retain
+	movi -8(%ebp), %eax
+	movi %eax, -112(%ebp)
+	movi -112(%ebp), %edi
+	call ds_release
+	movi -108(%ebp), %eax
+	movi %eax, -8(%ebp)
+	movi -12(%ebp), %edi
+	call ds_drain
+	movi -4(%ebp), %eax
+	movi %eax, -116(%ebp)
+	movi $0, -120(%ebp)
+	movi -116(%ebp), %eax
+	addi -120(%ebp), %eax
+	movi %eax, -124(%ebp)
+	movi -124(%ebp), %ecx
+	movi (%ecx), %eax
+	movi %eax, -128(%ebp)
+	movi -128(%ebp), %edi
+	call ds_hold
+	movi %eax, -132(%ebp)
+	movi -132(%ebp), %edi
+	call printf.vs
+	movi -12(%ebp), %edi
+	call ds_drain
+	movi $0, -136(%ebp)
+	movi -8(%ebp), %eax
+	movi %eax, -140(%ebp)
+	movi -140(%ebp), %edi
+	call ds_release
+	movi -12(%ebp), %edi
+	call ds_drain
+	movi -136(%ebp), %eax
+	leave
+	ret
+.type main.i, @function
+.size main.i, .-main.i
+.text
+.globl __global_var_init.v
+__global_var_init.v:
+	push %ebp
+	movi %esp, %ebp
+.Ld5_0:
+	leave
+	ret
+.type __global_var_init.v, @function
+.size __global_var_init.v, .-__global_var_init.v
+.data
+.balign 1
+ds1lit_0:
+	.ascii "my"
+	.byte 0
+.data
+.balign 1
+ds1lit_1:
+	.ascii "hello"
+	.byte 0
+.data
+.balign 4
+AA.vtable:
+	.int AA.AA.dtor.v+0
+	.int AA.set_str.vs+0
+	.int AA.AA.v+0
+.section .end

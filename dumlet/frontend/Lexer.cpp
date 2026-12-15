@@ -26,7 +26,7 @@ namespace dumlet
             FIXED(ELSE, "else"), FIXED(ENUM, "enum"), FIXED(EXTENDS, "extends"),
             FIXED(FLOAT, "float"), FIXED(FOR, "for"), FIXED(IF, "if"),
             FIXED(GOTO, "goto"), FIXED(IMPLEMENTS, "implements"), FIXED(IMPORT, "import"),
-            FIXED(INSTANCEOF, "instanceof"), FIXED(INT, "int"), FIXED(INTERFACE, "interface"),
+            FIXED(IS, "is"), FIXED(TYPEOF, "typeof"), FIXED(INT, "int"), FIXED(INTERFACE, "interface"),
             FIXED(LONG, "long"), FIXED(LOCAL, "local"), FIXED(NEW, "new"),
             FIXED(OBJECT, "object"), FIXED(OPERATOR, "operator"), FIXED(PACKAGE, "package"),
             FIXED(PRIVATE, "private"), FIXED(PROTECTED, "protected"), FIXED(PUBLIC, "public"),
@@ -296,7 +296,10 @@ namespace dumlet
                 ++pos;
                 while (pos < input.size() && (Letter(input[pos]) || Digit(input[pos])))
                     ++pos;
-                kind = WordKind(input.substr(start, pos - start));
+                const auto word = input.substr(start, pos - start);
+                if (word == "instanceof")
+                    diagnostics_.Error({source_, start, pos}, "replace 'instanceof' with 'is'");
+                kind = WordKind(word);
             } else if (Digit(c) || (c == '.' && Digit(next))) {
                 kind = ScanNumber(input, pos);
             } else if (c == '"' || c == '\'') {

@@ -1,0 +1,10 @@
+// 테스트 목적: 다중 문자 구분자, 빈 항목과 이스케이프한 중괄호를 검사한다.
+import Text;
+void printf(string fmt, string text);
+int main() {
+    local List<string> args = Split("한::두::::", "::");
+    if (args.GetSize() != 4 || args.Get(2) != "" || args.Get(3) != "") return 1;
+    printf("%s", Format("{{{1}}}/{0}/{3}", args));
+    return 0;
+}
+/* >>>{두}/한/<<< */

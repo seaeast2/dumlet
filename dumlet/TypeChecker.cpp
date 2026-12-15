@@ -87,7 +87,9 @@ std::any dumlet::TypeChecker::Visit(VarDecl* node)
 	}
 
 	Type* varty = node->GetTypeNode()->GetType();
-	if (varty != initty)
+	if (varty != initty && (varty->IsStringTy() || initty->IsStringTy()))
+        throw DumletSemaException(node->GetToken(), "invalid string initializer; use ToString");
+    if (varty != initty)
 	{
 		// initializer 의 타입이 다르면 암시적 형변환 시도
 		Type* castedty = sema_->context_->ImplicitTypeCasting(varty, initty);
@@ -117,6 +119,28 @@ std::any dumlet::TypeChecker::Visit(ExprNode* node)
 {
 	return node->Accept(this);
 }
+
+std::any dumlet::TypeChecker::Visit(ReturnNode* node)
+{
+    Visitor::Visit(node);
+    // Lowering uses I32 for Type. Reject forged IDs before representation erases the distinction.
+    if (auto* expr = node->GetExpr()) {
+        if (cur_func_ && (sema_->context_->reflection || cur_func_->GetReturnType()->IsReflectionTy())) {
+            auto* actual = TypeEvaluator(sema_->context_).Evaluate(expr);
+            if (actual && actual->IsReflectionTy() != cur_func_->GetReturnType()->IsReflectionTy())
+                throw DumletSemaException(expr->GetToken(), "invalid Type return");
+        }
+    }
+    return {};
+}
+
+std::any dumlet::TypeChecker::Visit(IsNode* node)
+{
+    node->GetExpr()->Accept(this);
+    return sema_->context_->GetBoolTy();
+}
+
+std::any dumlet::TypeChecker::Visit(TypeOfNode*) { return sema_->context_->GetReflectionTy(); }
 
 std::any dumlet::TypeChecker::Visit(TypeNode* node)
 {
@@ -151,7 +175,9 @@ std::any dumlet::TypeChecker::Visit(AssignNode* node)
 	}
 
 	result = rhsty;
-	if (lhsty != rhsty)
+	if (lhsty != rhsty && (lhsty->IsStringTy() || rhsty->IsStringTy()))
+        throw DumletSemaException(node->GetToken(), "invalid string assignment; use ToString");
+    if (lhsty != rhsty)
 	{
 		// 배열 타입일 경우 왼쪽이 int[], 오른쪽이 int[3] 처럼 크기가 다를 수 있으나, 
 		// depth와 origin type 만 같으면 동일 타입으로 간주한다.
@@ -271,7 +297,13 @@ std::any dumlet::TypeChecker::Visit(OpAssignNode* node)
 		throw DumletSemaException(cur_func_->source_file(), node->GetToken(), err);
 	}
 
-	if (OpKindUtil::IsBitOpAssign(node->GetOp()))
+	if (lhsty->IsStringTy() || rhsty->IsStringTy()) {
+        if (node->GetOp() == EBinOpKind::ePlusAssign && lhsty->IsStringTy() &&
+            (rhsty->IsStringTy() || rhsty->IsIntTy() || rhsty->IsBoolTy() || rhsty->IsFloatTy()))
+            return lhsty;
+        throw DumletSemaException(node->GetToken(), "invalid string compound assignment");
+    }
+    if (OpKindUtil::IsBitOpAssign(node->GetOp()))
 	{
 		Type* type = TypeEvaluator::BitwiseResult(node->GetOp(), lhsty, rhsty);
 		if (!type)
@@ -364,7 +396,20 @@ std::any dumlet::TypeChecker::Visit(BinaryOpNode* node)
 	}
 
 
-	if (OpKindUtil::IsBinOp(node->GetOp()))
+	if (lhsty->IsReflectionTy() || rhsty->IsReflectionTy()) {
+        if (lhsty == rhsty && (node->GetOp() == EBinOpKind::eEqual || node->GetOp() == EBinOpKind::eNotEqual))
+            return sema_->context_->GetBoolTy();
+        throw DumletSemaException(node->GetToken(), "Type only supports == and != between Type values");
+    }
+    if (lhsty->IsStringTy() || rhsty->IsStringTy()) {
+        if (node->GetOp() == EBinOpKind::ePlus &&
+            sema_->context_->TypePromotionInBinOp(lhsty, rhsty))
+            return sema_->context_->GetStringTy();
+        if ((node->GetOp() == EBinOpKind::eEqual || node->GetOp() == EBinOpKind::eNotEqual) &&
+            lhsty->IsStringTy() && rhsty->IsStringTy()) return sema_->context_->GetBoolTy();
+        throw DumletSemaException(node->GetToken(), "invalid string operands");
+    }
+    if (OpKindUtil::IsBinOp(node->GetOp()))
 	{
 		if (lhsty->IsObjectTy() || rhsty->IsObjectTy())
 			throw DumletSemaException(node->GetToken(), "Object arithmetic requires a matching operator overload.");
@@ -502,6 +547,12 @@ std::any dumlet::TypeChecker::Visit(CondExprNode* node)
 
 std::any dumlet::TypeChecker::Visit(FuncCallNode* node)
 {
+    if (node->builtinResult) {
+        if (auto* member = dynamic_cast<MemberRefNode*>(node->GetFuncExpr()))
+            member->GetParentExpr()->Accept(this);
+        for (auto* arg : node->GetArgs()->GetExprs()) arg->Accept(this);
+        return node->builtinResult;
+    }
 	/*
 	목적 : 
 		1. FunctionDecl과 FuncCallNode 간의 파라미터 타입 비교
@@ -598,6 +649,11 @@ std::any dumlet::TypeChecker::Visit(FuncCallNode* node)
 
 std::any dumlet::TypeChecker::Visit(ArrayRefNode* node)
 {
+    if (node->builtinResult) {
+        node->GetNameExpr()->Accept(this);
+        node->GetIndexExpr()->Accept(this);
+        return node->builtinResult;
+    }
 	/*
 	목적 : 배열 index는 int 형인지 검사
 		만약 int 형으로 타입캐스팅이 불가할 경우 오류
@@ -654,6 +710,10 @@ std::any dumlet::TypeChecker::Visit(VariableNode* node)
 
 std::any dumlet::TypeChecker::Visit(MemberRefNode* node)
 {
+    if (node->builtinResult) {
+        node->GetParentExpr()->Accept(this);
+        return node->builtinResult;
+    }
 	std::any result;
 
 	if (node->GetVarDecl())

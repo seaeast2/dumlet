@@ -1,0 +1,23 @@
+// 테스트 목적: 빈 합계, 중복 키의 첫 위치와 정수 범위 양 끝의 정렬을 확인한다.
+import Algorithms;
+void printf(string fmt, int value);
+int main() {
+    local List<int> xs = new List<int>();
+    Sort(xs);
+    printf("%d ", Sum(xs));
+    printf("%d ", BinarySearch(xs, 0));
+    xs.Add(3);
+    xs.Add(1);
+    xs.Add(3);
+    Sort(xs);
+    printf("%d ", Sum(xs));
+    printf("%d ", BinarySearch(xs, 3));
+    printf("%d ", BinarySearch(xs, 2));
+    xs.Add(2147483647);
+    xs.Add(-2147483647 - 1);
+    Sort(xs);
+    for (int i = 0; i < xs.GetSize(); i++) printf("%d ", xs.Get(i));
+    printf("%d", BinarySearch(xs, 2147483647));
+    return 0;
+}
+/* >>>0 -1 7 1 -1 -2147483648 1 3 3 2147483647 4<<< */

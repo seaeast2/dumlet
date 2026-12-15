@@ -1,0 +1,9 @@
+// 테스트 목적: 전역 문자열의 참조를 같은 VM의 두 번째 실행까지 유지한다.
+void printf(string fmt, string value);
+string shared = "A";
+int main() {
+    shared += "B";
+    printf("%s", shared);
+    return 0;
+}
+/* >>>ABABB<<< */

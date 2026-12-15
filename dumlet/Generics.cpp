@@ -349,6 +349,14 @@ Type* dumlet::GenericsInstantiator::InstantiateType(GenericType* gty)
 	//context_->AddClassDecl(instantiated_cd);
 	worklist_for_classes_.push_back(instantiated_cd);
 	ClassType* new_cty = context_->GetClassTypeFromDecl(instantiated_cd);
+    if (!type_args.empty()) {
+        std::string readable = gcd->GetName() + "<";
+        for (size_t i = 0; i < type_args.size(); ++i) {
+            if (i) readable += ",";
+            readable += type_args[i]->ReflectionName();
+        }
+        new_cty->specializationName = readable + ">";
+    }
 	context_->AddClassType(new_cty);
 
 	SetThisPtrToClassDeclMethods(new_cty, instantiated_cd);

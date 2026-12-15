@@ -1,0 +1,18 @@
+// 테스트 목적: 함수 반환과 재귀, 동적 내용 비교, 빈 문자열 연결과 리터럴 접기를 검증한다.
+void printf(string fmt, string value);
+string repeat(string s, int n) {
+    if (n == 0) return s;
+    return repeat(s + s, n - 1);
+}
+int main() {
+    string a = repeat("한", 7);
+    string b = repeat("한한", 6);
+    string c = "du" + "mlet";
+    if (a != b || a.Length != 128 || a.ByteLength != 384) return 1;
+    a = a;
+    a += "";
+    b = "" + b;
+    if (a == b) printf("%s", c + " " + b.Length);
+    return 0;
+}
+/* >>>dumlet 128<<< */

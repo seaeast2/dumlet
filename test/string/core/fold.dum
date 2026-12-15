@@ -1,0 +1,8 @@
+// 테스트 목적: 리터럴 연결은 동적 문자열 할당 없이 처리한다.
+void printf(string fmt, string text);
+int main() {
+    string s = "Hello, " + "한글";
+    printf("%s", s);
+    return 0;
+}
+/* >>>Hello, 한글<<< */

@@ -66,55 +66,55 @@ class Object {
     void Create() {
         printf("Object.Create()\n");
         for (int i = 0; i < components_.GetSize(); i++) {
-            components_.items_[i].Create();
+            components_.GetOr(i, null).Create();
         }
         for (int i = 0; i < children_.GetSize(); i++) {
-            children_.items_[i].Create();
+            children_.GetOr(i, null).Create();
         }
     }
     
     void Start() {
         printf("Object.Start()\n");
         for (int i = 0; i < children_.GetSize(); i++) {
-            children_.items_[i].Start();
+            children_.GetOr(i, null).Start();
         }
     }
     
     void Update() {
         //printf("Object.Update()\n");
         for (int i = 0; i < components_.GetSize(); i++) {
-            components_.items_[i].Update();
+            components_.GetOr(i, null).Update();
         }
         for (int i = 0; i < children_.GetSize(); i++) {
-            children_.items_[i].Update();
+            children_.GetOr(i, null).Update();
         }
     }
     
     void Pause() {
         printf("Object.Pause()\n");
         for (int i = 0; i < children_.GetSize(); i++) {
-            children_.items_[i].Pause();
+            children_.GetOr(i, null).Pause();
         }
     }
     
     void Stop() {
         printf("Object.Stop()\n");
         for (int i = 0; i < children_.GetSize(); i++) {
-            children_.items_[i].Stop();
+            children_.GetOr(i, null).Stop();
         }
     }
     
     void Destroy() {
         printf("Object.Destroy()\n");
         for (int i = 0; i < children_.GetSize(); i++) {
-            children_.items_[i].Destroy();
+            children_.GetOr(i, null).Destroy();
         }
     }
     
     ToolComponent FindToolComponentByTag(ToolComponentTag tag) {
         for (int i = 0; i < components_.GetSize(); i++) {
-            if (components_.items_[i].tag_ == tag)
-                return components_.items_[i];
+            if (components_.GetOr(i, null).tag_ == tag)
+                return components_.GetOr(i, null);
         }
         
         return null;

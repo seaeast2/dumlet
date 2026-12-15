@@ -42,9 +42,9 @@ def verify_reports(out, build, modes, sources):
                 raise ValueError(f"heap reuse regression: {case}")
 
 
-def audit(exe, folder, result):
+def audit(exe, folder, result, *, vm_flags=("-r",), require_alloc=True):
     """Replay only successful compilations and keep the normal VM result separate."""
-    proc = run(folder, "heap", [exe, "-r", folder / "out.vm"])
+    proc = run(folder, "heap", [exe, *vm_flags, folder / "out.vm"])
     reports = re.findall(r"^ARC_HEAP (\{[^\r\n]+\})\r?$", proc["stderr"], re.M)
     stats = json.loads(reports[0]) if len(reports) == 1 else None
     save(folder / "heap.json", dict(process=proc, counters=stats))
@@ -56,7 +56,7 @@ def audit(exe, folder, result):
             errors.append("invalid-free-or-allocation")
         if stats["live"] or stats["alloc"] != stats["free"]:
             errors.append("unreleased")
-        if stats["alloc"] == 0:
+        if require_alloc and stats["alloc"] == 0:
             errors.append("no-allocation")
     if proc["stdout"] != result["stdout"]:
         errors.append("probe-output")

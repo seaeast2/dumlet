@@ -19,3 +19,11 @@ jobs:
       - run: msbuild dumlet.sln /m /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=v143 "/p:RapidJsonIncludeDir=${{ github.workspace }}\rapidjson\include"
       - run: python test/backend/acceptance_tests.py
       - run: python test/backend/acceptance.py --bin x64Debug --group roadmap --mode 0-stack --mode 2-linear --out test/tmp/roadmap
+      - name: Build the x64 heap probe
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          call test\backend\arc\build_probe.cmd x64Debug
+      - run: python test/stdlib/run.py --bin x64Debug --out test/tmp/stdlib --probe test/tmp/arc-probe/x64Debug/probe.exe
+      - run: python test/string/run.py --bin x64Debug --out test/tmp/string --probe test/tmp/arc-probe/x64Debug/probe.exe --case greet --case append --case equal --case utf8 --case closure --case builder --case format --case assignment --case exhaust
+      - run: python test/reflection/run.py --bin x64Debug --out test/tmp/reflection --probe test/tmp/arc-probe/x64Debug/probe.exe --case player --case interfaces --case generics --case null --case old --case readonly

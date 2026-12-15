@@ -1,0 +1,6 @@
+// 테스트 목적: Type 값에 대한 해제를 거부한다.
+// EXPECT_REJECT: semantic; cannot delete Type
+int main() {
+    Type t = typeof(bool); delete t; // EXPECT_ERROR_HERE
+    return 0;
+}

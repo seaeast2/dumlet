@@ -1,0 +1,8 @@
+// 테스트 목적: arg 입력은 문자열 실행 오류로 종료한다.
+// EXPECT_RUNTIME: format index out of range
+import Text;
+int main() {
+    string s = "가A";
+    local List<string> values = Split(s, "x"); string p = Format("{12}", values);
+    return 0;
+}

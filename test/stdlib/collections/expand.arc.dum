@@ -1,0 +1,30 @@
+// 테스트 목적: 확장 중 마지막 참조를 보존하고 살아 있는 큐와 리스트에서 참조를 놓는다.
+import Queue;
+import List;
+void printf(string fmt, int value);
+class Ticket {
+    int id;
+    Ticket(int n) { id = n; }
+    ~Ticket() { printf("D%d", id); }
+}
+
+int main() {
+    Queue<Ticket> queue = new Queue<Ticket>();
+    List<Ticket> list = new List<Ticket>();
+    queue.Enqueue(new Ticket(1));
+    list.Add(new Ticket(2));
+    for (int i = 0; i < 34; i++) {
+        queue.Enqueue(queue.PeekOr(null));
+        list.Add(list.Get(0));
+    }
+    clearmem();
+    printf("N%d", list.GetSize());
+    queue.Clear();
+    clearmem();
+    printf("L%d", list.Get(34).id);
+    list = null;
+    clearmem();
+    printf("Q%d", queue.GetSize());
+    return 0;
+}
+/* >>>N35D1L2D2Q0<<< */

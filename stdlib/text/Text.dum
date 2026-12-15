@@ -1,0 +1,60 @@
+import List;
+import StringBuilder;
+
+void ds_error(string message);
+
+// Keep empty components, including those before or after a separator.
+List<string> Split(string input, string separator) {
+    if (separator.IsEmpty()) ds_error("empty separator");
+    List<string> parts = new List<string>();
+    int width = separator.Length;
+    string rest = input;
+    int pos = rest.IndexOf(separator);
+    while (pos >= 0) {
+        parts.Add(rest.Substring(0, pos));
+        int start = pos + width;
+        rest = rest.Substring(start, rest.Length - start);
+        pos = rest.IndexOf(separator);
+    }
+    parts.Add(rest);
+    return parts;
+}
+
+string Format(string pattern, List<string> values) {
+    local StringBuilder output = new StringBuilder();
+    int length = pattern.Length;
+    int start = 0;
+    int i = 0;
+    while (i < length) {
+        int ch = pattern[i];
+        if (ch != 123 && ch != 125) {
+            i++;
+            continue;
+        }
+        if (i > start) output.Append(pattern.Substring(start, i - start));
+        i++;
+        if (i < length && pattern[i] == ch) {
+            if (ch == 123) output.Append("{");
+            else output.Append("}");
+            i++;
+        } else {
+            if (ch != 123 || i == length || pattern[i] < 48 || pattern[i] > 57)
+                ds_error("invalid format");
+            int index = 0;
+            while (i < length && pattern[i] >= 48 && pattern[i] <= 57) {
+                int digit = pattern[i] - 48;
+                if (index > 214748364 || (index == 214748364 && digit > 7))
+                    ds_error("format index out of range");
+                index = index * 10 + digit;
+                i++;
+            }
+            if (i == length || pattern[i] != 125) ds_error("invalid format");
+            if (index >= values.GetSize()) ds_error("format index out of range");
+            output.Append(values.Get(index));
+            i++;
+        }
+        start = i;
+    }
+    if (start < length) output.Append(pattern.Substring(start, length - start));
+    return output.ToString();
+}

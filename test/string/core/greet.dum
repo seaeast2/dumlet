@@ -1,0 +1,12 @@
+// 테스트 목적: 반환, 별칭과 복합 연결 후 원래 값의 보존을 검사한다.
+void printf(string fmt, string value);
+string greet(string name) { return "Hello, " + name; }
+int main() {
+    string message = greet("Dumlet");
+    string original = message;
+    message += "!";
+    printf("%s | ", original);
+    printf("%s", message);
+    return 0;
+}
+/* >>>Hello, Dumlet | Hello, Dumlet!<<< */

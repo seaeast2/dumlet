@@ -28,6 +28,7 @@ namespace dumlet
 		PrimitiveType* intty_;
 		PrimitiveType* floatty_;
 		PrimitiveType* stringty_;
+		PrimitiveType* reflectionty_;
 		ObjectType* objectty_; // class, array 같은 heap 에 할당되는 타입의 집합
 
 		std::vector<ArrayType*> array_types_;
@@ -62,6 +63,8 @@ namespace dumlet
 		Type* GetIntTy();
 		Type* GetFloatTy();
 		Type* GetStringTy();
+		Type* GetReflectionTy();
+		bool reflection = false;
 		Type* GetObjectTy();
 
 		// 배열 타입

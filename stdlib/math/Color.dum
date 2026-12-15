@@ -1,0 +1,16 @@
+import Math;
+
+class Color {
+    int r, g, b, a;
+
+    Color(int red, int green, int blue, int alpha) {
+        Set(red, green, blue, alpha);
+    }
+
+    void Set(int red, int green, int blue, int alpha) {
+        r = Clamp(red, 0, 255);
+        g = Clamp(green, 0, 255);
+        b = Clamp(blue, 0, 255);
+        a = Clamp(alpha, 0, 255);
+    }
+}

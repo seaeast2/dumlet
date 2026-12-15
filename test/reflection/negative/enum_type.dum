@@ -1,0 +1,7 @@
+// 테스트 목적: 열거형을 조회 대상으로 거부한다.
+// EXPECT_REJECT: semantic; unsupported reflection type Mode
+enum Mode { Idle }
+int main() {
+    Type t = typeof(Mode); // EXPECT_ERROR_HERE
+    return 0;
+}

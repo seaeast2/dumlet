@@ -69,6 +69,7 @@ int dvm_interpret(dvm_ctx* vm, char* filename)
 	dvm_fcopy(source, source_length, fp);
 	fclose(fp);
 
+	dvm_load_types(vm->mem, source, &source_length);
 	err = dvm_preprocess(&source, &source_length, vm->prog->defines);
 
 	/* The preprocessor encountered a problem. */

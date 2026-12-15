@@ -117,6 +117,7 @@ namespace dumlet
 		bool is_captured_class_; 
 
 	public:
+		bool capturedStringBox = false;
 		VarDecl() = delete;
 		VarDecl(TypeNode* type, std::string name, ExprNode* init);
 		virtual ~VarDecl();

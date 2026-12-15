@@ -43,7 +43,7 @@ def arc(build, out, jobs):
 
 def frontend(build, out, snapshots):
     out.mkdir(parents=True)
-    for name, count in [("lexer", 6), ("parser", 20), ("execution", 9), ("driver", 7),
+    for name, count in [("lexer", 6), ("parser", 21), ("execution", 9), ("driver", 7),
                         ("snapshots", None)]:
         args = [sys.executable, TESTS / "frontend" / (f"{name}_test.py" if count else f"{name}.py"),
                 build / "dumlet.exe"]
@@ -142,7 +142,7 @@ def main():
     parser.add_argument("--reference", default="legacy/original",
                         help="relative backend/mode directory below each reference configuration")
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--snapshots", type=Path, help="also run 42 tests and compare syntax snapshots")
+    parser.add_argument("--snapshots", type=Path, help="also run 43 tests and compare syntax snapshots")
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--modes", choices=integration.MODES, nargs="+", default=integration.MODES)
     args = parser.parse_args()

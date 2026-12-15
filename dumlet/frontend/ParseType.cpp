@@ -67,6 +67,10 @@ namespace dumlet
         }
 
         const Token& name = Consume(K::Identifier, "Expected a type name.");
+        if (name.text == "Type") {
+            context_->reflection = true;
+            return context_->GetReflectionTy();
+        }
         auto* type = Make<GenericType>(name.text, nullptr);
         if (Match(K::LT))
         {
@@ -112,6 +116,7 @@ namespace dumlet
             do
             {
                 const Token& name = Consume(K::Identifier, "Expected a type parameter name.");
+                if (name.text == "Type") Error(name, "cannot redeclare built-in Type");
                 Type* bound = Match(K::EXTENDS) ? ParseTypeValue() : nullptr;
                 params.push_back(Make<GenericType>(name.text, bound));
             } while (Match(K::COMMA));
@@ -163,6 +168,8 @@ namespace dumlet
             ret->SetExpr(Make<IntegerLiteralNode>(0));
         else if (result->IsFloatTy())
             ret->SetExpr(Make<FloatLiteralNode>(0.0f));
+        else if (result->IsStringTy())
+            ret->SetExpr(Make<StringLiteralNode>("\"\""));
         else if (!result->IsVoidTy())
             ret->SetExpr(Make<NullLiteralNode>());
         body->AddStmt(ret);

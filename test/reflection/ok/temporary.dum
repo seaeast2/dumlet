@@ -1,0 +1,12 @@
+// 테스트 목적: 직접 검사하는 새 객체의 소멸자와 이름 문자열 수명을 확인한다.
+void printf(string fmt, string value);
+int destroyed;
+class Moment {
+    ~Moment() { destroyed++; }
+}
+int main() {
+    string saved = (new Moment()).GetType().Name;
+    if (new Moment() is Moment) printf("%s", saved);
+    return 0;
+}
+/* >>>Moment<<< */

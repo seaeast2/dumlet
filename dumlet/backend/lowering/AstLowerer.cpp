@@ -7,6 +7,7 @@
 #include "AstLowerer.h"
 #include "DebugInfo.h"
 #include <algorithm>
+#include "../../../dvm/include/dvm_utf8.h"
 #include <cstring>
 #include <stdexcept>
 #include <variant>
@@ -26,7 +27,7 @@ using Kind = EAstNodeKind;
 T typeOf(Type* type, SourceSpan span) {
     if (!type) error(span, "missing type");
     if (type->IsVoidTy()) return T::Void;
-    if (type->IsIntTy() || type->IsBoolTy() || type->IsEnumTy()) return T::I32;
+    if (type->IsIntTy() || type->IsBoolTy() || type->IsEnumTy() || type->IsReflectionTy()) return T::I32;
     if (type->IsFloatTy()) return T::F32;
     if (type->IsStringTy() || type->IsArrayTy() || type->IsClassTy() ||
         type->IsFunctionTy() || type->IsObjectTy()) return T::Ptr;
@@ -77,6 +78,8 @@ std::string decode(StringLiteralNode* literal) {
         default: bytes += '\\'; bytes += raw[i]; break;
         }
     }
+    if (dvm_utf8_count(bytes.data(), bytes.size()) < 0)
+        error(literal->GetToken(), "invalid UTF-8 or embedded NUL in string");
     return bytes;
 }
 
@@ -105,6 +108,8 @@ struct Program {
     std::vector<DebugFunction> debugFunctions;
     SymbolId allocate, release, vtnum, incref, decref, pin, unpin, registerArray, beginDelete, refcnt;
 
+    std::map<std::string, int> typeIds;
+    int runtimeId(Type* type);
     Program(Sema& sema, bool debug);
     void declare(FunctionDecl* fd);
     void buildTable(ClassDecl* cd);
@@ -123,6 +128,7 @@ struct Place {
     std::variant<SlotId, ValueId> location;
     ArrayType* array = nullptr; // fixed shape of a field or global, if known
     ValueId owner{};
+    bool text = false;
 };
 using Operand = std::variant<ValueId, Place>;
 
@@ -146,6 +152,14 @@ struct Body {
     std::vector<BlockId> breaks, continues, loopHeaders;
 
     Body(Program& program, FunctionDecl* fd);
+    std::vector<SlotId> textSlots, boxedStrings;
+    ValueId textMark;
+    ValueId builtinCall(const char* name, T result, std::vector<ValueId> args);
+    ValueId stringify(ValueId input, Type* type);
+    ValueId builtinOperation(ExprNode* node);
+    ValueId reflect(ExprNode* operand, Type* target, SourceSpan site);
+    void drainText();
+    void finishText();
     void local(VarDecl* var, ValueId initial = {});
     void locals(StmtNode* node);
     void statements(const std::vector<StmtNode*>& list);
@@ -204,7 +218,9 @@ struct Body {
 };
 
 Program::Program(Sema& sema, bool debug) : context(*sema.context_), debug(debug) {
-    allocate = module.declareFunction("vmalloc", {T::Ptr, {T::I32, T::I32}});
+    allocate = context.reflection
+        ? module.declareFunction("dr_alloc", {T::Ptr, {T::I32, T::I32, T::I32}})
+        : module.declareFunction("vmalloc", {T::Ptr, {T::I32, T::I32}});
     release = module.declareFunction("vmfree", {T::Void, {T::Ptr}});
     vtnum = module.declareFunction("vtnum", {T::I32, {T::Ptr}});
     incref = module.declareFunction("incref", {T::Void, {T::Ptr}});
@@ -222,7 +238,7 @@ Program::Program(Sema& sema, bool debug) : context(*sema.context_), debug(debug)
     for (auto* literal : sema.GetConstTable()) {
         if (auto* str = dynamic_cast<StringLiteralNode*>(literal)) {
             int id = str->GetConstantIndex();
-            strings[id] = module.declareData("glo" + std::to_string(id));
+            strings[id] = module.declareData("ds1lit_" + std::to_string(id));
         }
     }
 
@@ -256,8 +272,8 @@ Program::Program(Sema& sema, bool debug) : context(*sema.context_), debug(debug)
             } else if (type == T::I32) {
                 evaluator.EvaluateInt(init, bits);
                 initial = bits;
-            } else if (auto* str = dynamic_cast<StringLiteralNode*>(init)) {
-                initial = Relocation{strings.at(str->GetConstantIndex())};
+            } else if (var->GetType()->IsStringTy()) {
+                error(var->GetToken(), "string global requires a runtime initializer");
             }
         }
         module.data.push_back({globals.at(var), {initial}});
@@ -268,6 +284,31 @@ Program::Program(Sema& sema, bool debug) : context(*sema.context_), debug(debug)
     }
     for (auto* cd : context.GetClassDecls())
         if (!cd->IsInterface() && !cd->GetOwnMethods().empty()) buildTable(cd);
+}
+
+int Program::runtimeId(Type* type) {
+    auto name = type->ReflectionName();
+    auto [it, fresh] = typeIds.emplace(name, 0);
+    if (!fresh) {
+        if (!it->second) error({}, "cyclic runtime type " + name);
+        return it->second;
+    }
+    RuntimeType row{name, 'p'};
+    if (auto* cls = dynamic_cast<ClassType*>(type)) {
+        auto* cd = cls->GetClassDecl();
+        row.kind = cd->IsInterface() ? 'i' : 'c';
+        auto* base = cd->GetBaseClass();
+        row.parent = runtimeId(base ? base->GetType() : context.GetObjectTy());
+        for (auto* iface : cd->GetInterfaces())
+            row.interfaces.push_back(runtimeId(iface->GetType()));
+    } else if (type->IsArrayTy()) {
+        row.kind = 'a';
+        row.parent = runtimeId(context.GetObjectTy());
+    } else if (type->IsObjectTy()) {
+        row.kind = 'o';
+    }
+    module.runtimeTypes.push_back(std::move(row));
+    return it->second = int(module.runtimeTypes.size());
 }
 
 void Program::declare(FunctionDecl* fd) {
@@ -343,6 +384,11 @@ Body::Body(Program& program, FunctionDecl* fd)
     size_t i = 0;
     for (auto* param : fd->GetParams()) local(param, function.params.at(i++));
     locals(fd->GetBody());
+    if (fd->GetName() == "__global_var_init") {
+        for (auto* var : program.context.GetVarDecls())
+            if (var->GetType()->IsStringTy())
+                builtinCall("ds_store", T::Void, {b.address(program.globals.at(var)), b.null()});
+    }
     statement(fd->GetBody());
     if (!b.terminated()) {
         // An exhaustive return can leave a whole chain of unreachable
@@ -357,6 +403,114 @@ Body::Body(Program& program, FunctionDecl* fd)
             error(b.span, "missing return value in " + symbolName(fd));
         }
     }
+    finishText();
+}
+
+// String temporaries belong to a full expression. A lazily inserted entry
+// mark dominates both arms of a conditional and isolates nested activations.
+ValueId Body::builtinCall(const char* name, T result, std::vector<ValueId> args) {
+    if (result == T::Ptr && !textMark) {
+        Instruction mark;
+        mark.op = Op::Call;
+        mark.symbol = program.module.declareFunction("ds_mark", {T::I32, {}});
+        mark.span = source->GetToken();
+        mark.type = T::I32;
+        mark.result = textMark = function.value(T::I32);
+        auto& entry = function.get(function.entry).instructions;
+        entry.insert(entry.begin(), mark);
+    }
+    Signature sig{result, {}};
+    for (auto id : args) sig.params.push_back(function.type(id));
+    auto symbol = program.module.declareFunction(name, sig);
+    return b.call(symbol, std::move(args));
+}
+
+void Body::drainText() {
+    if (textMark) builtinCall("ds_drain", T::Void, {textMark});
+}
+
+void Body::finishText() {
+    // A compiler-generated manual String box is shared by the declaring
+    // activation and each closure. Its last owner releases the synthetic box.
+    std::vector<VarDecl*> boxes;
+    if (!program.context.arc_enabled() && source->IsDtor() && source->GetMotherClass())
+        for (auto* field : source->GetMotherClass()->GetOwnFields())
+            if (field->capturedStringBox) boxes.push_back(field);
+    if (!textMark && textSlots.empty() && boxes.empty() && boxedStrings.empty()) return;
+    for (auto& block : function.blocks) {
+        if (block.removed || block.term.op != Op::Return) continue;
+        auto end = std::move(block.term);
+        block.term = {};
+        b.at(block.id);
+        b.span = end.span;
+        for (auto* box : boxes) builtinCall("ds_box_drop", T::Void, {read(field(receiver(), box))});
+        for (auto slot : boxedStrings) builtinCall("ds_box_drop", T::Void, {b.load(slot)});
+        for (auto slot : textSlots) builtinCall("ds_release", T::Void, {b.load(slot)});
+        drainText();
+        block.term = std::move(end);
+    }
+}
+
+ValueId Body::stringify(ValueId input, Type* type) {
+    if (type->IsStringTy()) return input;
+    if (type->IsIntTy()) return builtinCall("ds_int", T::Ptr, {input});
+    if (type->IsFloatTy()) return builtinCall("ds_float", T::Ptr, {input});
+    if (type->IsBoolTy()) return builtinCall("ds_bool", T::Ptr, {input});
+    error(b.span, "unsupported conversion to string");
+}
+
+ValueId Body::reflect(ExprNode* operand, Type* target, SourceSpan site) {
+    auto input = value(operand);
+    // A row of a flat multidimensional allocation is an interior address.
+    // Its rank is static, but evaluating the base and index is observable.
+    if (rows.count(input)) {
+        auto* row = TypeEvaluator(&program.context).Evaluate(operand);
+        if (!row || !row->IsArrayTy()) error(site, "missing array row type");
+        int id = program.runtimeId(row);
+        return b.integer(!target ? id : (target == program.context.GetObjectTy() || id == program.runtimeId(target)));
+    }
+    ValueId result;
+    if (target) {
+        auto expected = b.integer(program.runtimeId(target));
+        result = builtinCall("dr_is", T::I32, {input, expected});
+    } else {
+        // Carry the call site even when debug files and .loc are disabled.
+        auto& module = program.module;
+        auto label = module.declareData("ds1lit_site" + std::to_string(module.data.size()));
+        auto text = site.Filename() + ":" + std::to_string(site.Line()) + ":" + std::to_string(site.Column());
+        module.data.push_back({label, {text}, 1, false});
+        result = builtinCall("dr_type", T::I32, {input, b.address(label)});
+    }
+    // A direct new-expression has no variable to delete in manual mode.
+    // Never consume a borrowed variable, field, index or function result.
+    if (!program.context.arc_enabled() && dynamic_cast<NewOpNode*>(operand)) {
+        if (TypeEvaluator(&program.context).Evaluate(operand)->IsClassTy())
+            b.indirect(methodSlot(input, 0), {T::Void, {T::Ptr}}, {input});
+        ownedCall(program.release, {input}, Ownership::Free);
+    }
+    return result;
+}
+
+ValueId Body::builtinOperation(ExprNode* node) {
+    if (std::strcmp(node->builtinSymbol, "dr_type") == 0) {
+        auto* method = static_cast<MemberRefNode*>(static_cast<FuncCallNode*>(node)->GetFuncExpr());
+        return reflect(method->GetParentExpr(), nullptr, method->GetToken());
+    }
+    std::vector<ValueId> args;
+    if (auto* call = dynamic_cast<FuncCallNode*>(node)) {
+        if (auto* method = dynamic_cast<MemberRefNode*>(call->GetFuncExpr()))
+            args.push_back(value(method->GetParentExpr()));
+        for (auto* arg : call->GetArgs()->GetExprs()) args.push_back(value(arg));
+    } else if (auto* index = dynamic_cast<ArrayRefNode*>(node)) {
+        args.push_back(value(index->GetNameExpr()));
+        args.push_back(value(index->GetIndexExpr()));
+    } else {
+        args.push_back(value(static_cast<MemberRefNode*>(node)->GetParentExpr()));
+    }
+    auto result = builtinCall(node->builtinSymbol, typeOf(node->builtinResult, b.span), std::move(args));
+    if (std::strcmp(node->builtinSymbol, "dr_name") == 0)
+        return builtinCall("ds_take", T::Ptr, {result});
+    return result;
 }
 
 void Body::local(VarDecl* var, ValueId initial) {
@@ -368,6 +522,11 @@ void Body::local(VarDecl* var, ValueId initial) {
         function.slots[slot.index].ownership = var->GetName() == "this" ?
             SlotOwnership::Borrowed : SlotOwnership::Owned;
     slots[var] = slot;
+    if (var->capturedStringBox && !program.context.arc_enabled()) boxedStrings.push_back(slot);
+    if (var->GetType()->IsStringTy()) {
+        textSlots.push_back(slot);
+        if (initial) builtinCall("ds_retain", T::Void, {initial});
+    }
     if (debug) {
         auto& list = initial ? debug->params : debug->locals;
         list.push_back({var->GetName(), var->GetType()->GetName(), 4 * (slot.index + 1),
@@ -467,6 +626,7 @@ void Body::statement(StmtNode* node) {
     }
     if (auto* expr = dynamic_cast<ExprStmtNode*>(node)) {
         if (expr->GetExpr()) expression(expr->GetExpr());
+        if (!b.terminated()) drainText();
     } else if (auto* ret = dynamic_cast<ReturnNode*>(node)) {
         for (auto header : loopHeaders) function.get(header).forbidUnroll = true;
         auto result = ret->GetExpr() ? materialize(expression(ret->GetExpr())) : ValueId{};
@@ -474,6 +634,12 @@ void Body::statement(StmtNode* node) {
         if ((expected != T::Void) != bool(result)) {
             error(b.span, "invalid return type in " + symbolName(source) + ": expected " +
                   name(expected) + ", got " + name(result ? function.type(result) : T::Void));
+        }
+        if (result && (expected == T::Ptr || function.type(result) == T::Ptr)) {
+            auto* actual = TypeEvaluator(&program.context).Evaluate(ret->GetExpr());
+            bool text = source->GetReturnType()->IsStringTy();
+            if (actual && actual->IsStringTy() != text) error(b.span, "invalid string return");
+            if (text) builtinCall("ds_retain", T::Void, {result});
         }
         if (result) result = convert(result, expected);
         if (strides.count(result)) error(b.span, "cannot return a multidimensional array without its strides");
@@ -553,6 +719,7 @@ void Body::loop(ExprNode* cond, StmtNode* body, StmtNode* update, bool post) {
     breaks.push_back(done);
     continues.push_back(step);
     b.at(run);
+    drainText();
     statement(body);
     jumpIfOpen(step);
     if (update) {
@@ -564,6 +731,7 @@ void Body::loop(ExprNode* cond, StmtNode* body, StmtNode* update, bool post) {
     loopHeaders.pop_back();
     breaks.pop_back();
     b.at(done);
+    drainText();
 }
 
 void Body::selection(SwitchNode* node) {
@@ -585,7 +753,11 @@ void Body::selection(SwitchNode* node) {
             auto* label = static_cast<LabelNode*>(stmt);
             if (!label->GetExprName()) continue;
             auto next = b.block();
-            b.branch(binary(Bin::eEqual, selected, value(label->GetExprName())), target, next);
+            auto key = value(label->GetExprName());
+            auto* type = TypeEvaluator(&program.context).Evaluate(node->GetCond());
+            auto equal = type && type->IsStringTy() ? builtinCall("ds_equal", T::I32, {selected, key})
+                                                    : binary(Bin::eEqual, selected, key);
+            b.branch(equal, target, next);
             b.at(next);
         }
     }
@@ -625,6 +797,14 @@ ValueId Body::read(const Place& place) {
 
 void Body::write(const Place& place, ValueId val) {
     auto slot = std::get_if<SlotId>(&place.location);
+    if (place.text) {
+        if (!slot) {
+            builtinCall("ds_store", T::Void, {std::get<ValueId>(place.location), val});
+            return;
+        }
+        builtinCall("ds_retain", T::Void, {val});
+        builtinCall("ds_release", T::Void, {b.load(*slot)});
+    }
     auto shape = strides.find(val);
     if (slot && strideSlots.count(*slot)) {
         const auto& dest = strideSlots.at(*slot);
@@ -670,7 +850,7 @@ Place Body::field(ValueId object, VarDecl* var) {
     int displacement = owner->GetFieldOffset(var->GetName());
     if (displacement < 0) error(b.span, "invalid field offset for " + var->GetName());
     return {typeOf(var->GetType(), b.span), offset(object, displacement),
-            dynamic_cast<ArrayType*>(var->GetType()), object};
+            dynamic_cast<ArrayType*>(var->GetType()), object, var->GetType()->IsStringTy()};
 }
 
 Operand Body::reference(LHSNode* node) {
@@ -708,23 +888,25 @@ Operand Body::reference(LHSNode* node) {
             rows[address] = owner;
             return address;
         }
-        return Place{typeOf(type->GetOriginTy(), b.span), address, nullptr, owner};
+        return Place{typeOf(type->GetOriginTy(), b.span), address, nullptr, owner, type->GetOriginTy()->IsStringTy()};
     }
     if (auto* member = dynamic_cast<MemberRefNode*>(node))
         return field(value(member->GetParentExpr()), var);
     auto* variable = static_cast<VariableNode*>(node);
     if (variable->GetThis() && node->GetName() != "this") return field(receiver(), var);
     auto type = typeOf(var->GetType(), b.span);
-    if (auto it = slots.find(var); it != slots.end()) return Place{type, it->second};
+    if (auto it = slots.find(var); it != slots.end()) return Place{type, it->second, nullptr, {}, var->GetType()->IsStringTy()};
     if (auto it = program.globals.find(var); it != program.globals.end())
-        return Place{type, b.address(it->second), dynamic_cast<ArrayType*>(var->GetType())};
+        return Place{type, b.address(it->second), dynamic_cast<ArrayType*>(var->GetType()), {}, var->GetType()->IsStringTy()};
     if (node->GetName() == "this") return receiver();
     error(b.span, "no storage for " + node->GetName() + " in " + symbolName(source));
 }
 
 ValueId Body::materialize(const Operand& result) {
     if (auto* id = std::get_if<ValueId>(&result)) return *id;
-    return read(std::get<Place>(result));
+    const auto& place = std::get<Place>(result);
+    auto loaded = read(place);
+    return place.text ? builtinCall("ds_hold", T::Ptr, {loaded}) : loaded;
 }
 
 Place Body::place(ExprNode* expr) {
@@ -744,8 +926,15 @@ ValueId Body::value(ExprNode* expr) {
 Operand Body::expression(ExprNode* expr) {
     if (!expr) error(b.span, "missing expression");
     Location location(b, expr);
+    if (expr->builtinSymbol) return builtinOperation(expr);
     if (auto* overloaded = expr->GetOperatorCall()) return call(overloaded);
     switch (expr->GetNodeKind()) {
+    case Kind::eTypeOfNode:
+        return b.integer(program.runtimeId(static_cast<TypeOfNode*>(expr)->GetTypeNode()->GetType()));
+    case Kind::eIsNode: {
+        auto* test = static_cast<IsNode*>(expr);
+        return reflect(test->GetExpr(), test->GetTypeNode()->GetType(), expr->GetToken());
+    }
     case Kind::eIntegerLiteralNode: return b.integer(static_cast<IntegerLiteralNode*>(expr)->GetValue());
     case Kind::eBoolLiteralNode: return b.integer(static_cast<BoolLiteralNode*>(expr)->GetValue());
     case Kind::eFloatLiteralNode: return b.floating(static_cast<FloatLiteralNode*>(expr)->GetValue());
@@ -775,6 +964,11 @@ Operand Body::expression(ExprNode* expr) {
             auto* slot = std::get_if<SlotId>(&target.location);
             old = slot && manualOwners.count(*slot) ? b.load(manualOwners.at(*slot)) : read(target);
         }
+        if (!program.context.arc_enabled()) {
+            auto* left = dynamic_cast<LHSNode*>(assign->GetLHS());
+            if (left && left->GetVarDecl() && left->GetVarDecl()->capturedStringBox)
+                builtinCall("ds_box_keep", T::Void, {rhs});
+        }
         write(target, rhs);
         if (arc) ownedCall(program.decref, {old}, Ownership::Release);
         unpin(target.owner);
@@ -784,9 +978,13 @@ Operand Body::expression(ExprNode* expr) {
         auto* assign = static_cast<OpAssignNode*>(expr);
         auto target = place(assign->GetLHS());
         pin(target.owner);
-        auto lhs = read(target);
+        auto lhs = materialize(target);
         auto rhs = value(assign->GetRHS());
-        auto result = convert(binary(assign->GetOp(), lhs, rhs), target.type);
+        ValueId result;
+        if (target.text) {
+            rhs = stringify(rhs, TypeEvaluator(&program.context).Evaluate(assign->GetRHS()));
+            result = builtinCall("ds_concat", T::Ptr, {lhs, rhs});
+        } else result = convert(binary(assign->GetOp(), lhs, rhs), target.type);
         write(target, result);
         unpin(target.owner);
         return result;
@@ -795,8 +993,32 @@ Operand Body::expression(ExprNode* expr) {
         auto* op = static_cast<BinaryOpNode*>(expr);
         if (op->GetOp() == Bin::eLogicalAnd || op->GetOp() == Bin::eLogicalOr)
             return choice(expr);
+        if (op->GetOp() == Bin::ePlus) {
+            auto* left = dynamic_cast<StringLiteralNode*>(op->GetLHS());
+            auto* right = dynamic_cast<StringLiteralNode*>(op->GetRHS());
+            if (left && right) {
+                auto& module = program.module;
+                auto symbol = module.declareData("ds1lit_fold" + std::to_string(module.data.size()));
+                module.data.push_back({symbol, {decode(left) + decode(right)}, 1, false});
+                return b.address(symbol);
+            }
+        }
         auto lhs = value(op->GetLHS());
         auto rhs = value(op->GetRHS());
+        if (function.type(lhs) == T::Ptr || function.type(rhs) == T::Ptr) {
+            TypeEvaluator te(&program.context);
+            auto* left = te.Evaluate(op->GetLHS());
+            auto* right = te.Evaluate(op->GetRHS());
+            if ((left && left->IsStringTy()) || (right && right->IsStringTy())) {
+                if (op->GetOp() == Bin::ePlus) {
+                    lhs = stringify(lhs, left);
+                    rhs = stringify(rhs, right);
+                    return builtinCall("ds_concat", T::Ptr, {lhs, rhs});
+                }
+                auto same = builtinCall("ds_equal", T::I32, {lhs, rhs});
+                return op->GetOp() == Bin::eEqual ? same : b.compare(Predicate::Eq, same, b.integer(0));
+            }
+        }
         return binary(op->GetOp(), lhs, rhs);
     }
     case Kind::eUnaryOpNode: {
@@ -862,6 +1084,8 @@ ValueId Body::cast(CastNode* node) {
             return b.emit(Op::PtrAdd, T::Ptr, {input, adjustment});
         }
     }
+    if (target->IsStringTy())
+        return stringify(input, TypeEvaluator(&program.context).Evaluate(node->GetExpr()));
     return convert(input, typeOf(target, b.span));
 }
 
@@ -953,7 +1177,7 @@ std::vector<ValueId> Body::arguments(ExprListNode* list, ValueId self, FunctionD
         for (auto* arg : list->GetExprs()) {
             auto* type = params[pending.size()]->GetType();
             bool owned = program.context.arc_enabled() && type->IsObjectTy();
-            if (isOperator(target) || owned) pending.emplace_back(value(arg));
+            if (isOperator(target) || owned || type->IsStringTy()) pending.emplace_back(value(arg));
             else pending.push_back(expression(arg));
             if (pending.size() == params.size()) continue;
             // Preserve an already evaluated reference or the container of
@@ -1031,6 +1255,8 @@ ValueId Body::call(FuncCallNode* node) {
                      name == "reg_deadmem") b.last().ownership = Ownership::Manual;
         }
     }
+    if (target->GetReturnType()->IsStringTy())
+        result = builtinCall("ds_take", T::Ptr, {result});
     unpin(self);
     auto slot = manualSlot(node);
     if (auto it = manualOwners.find(slot); it != manualOwners.end()) {
@@ -1055,6 +1281,11 @@ ValueId Body::create(NewOpNode* node) {
     auto* typeNode = dynamic_cast<TypeNode*>(node->GetTypeExpr());
     if (!typeNode || !typeNode->GetType()) error(b.span, "unresolved allocation type");
     auto* type = typeNode->GetType();
+    auto allocate = [&](ValueId bytes, int tables) {
+        std::vector<ValueId> args{bytes, b.integer(tables)};
+        if (program.context.reflection) args.push_back(b.integer(program.runtimeId(type)));
+        return ownedCall(program.allocate, std::move(args), Ownership::Allocate);
+    };
     auto* init = dynamic_cast<ExprListNode*>(node->GetInitExpr());
     if (auto* array = dynamic_cast<ArrayType*>(type)) {
         // One word per element, including when elements are object references.
@@ -1074,7 +1305,7 @@ ValueId Body::create(NewOpNode* node) {
             steps[i] = bytes;
             bytes = b.emit(Op::Mul, T::I32, {bytes, sizes[i]});
         }
-        auto object = ownedCall(program.allocate, {bytes, b.integer(0)}, Ownership::Allocate);
+        auto object = allocate(bytes, 0);
         if (program.context.arc_enabled() && array->GetOriginTy()->IsObjectTy()) {
             auto count = b.emit(Op::Div, T::I32, {bytes, b.integer(4)});
             ownedCall(program.registerArray, {object, count}, Ownership::RegisterArray);
@@ -1094,8 +1325,7 @@ ValueId Body::create(NewOpNode* node) {
     auto* cd = program.context.FindClassDecl(type->GetName());
     if (!cd || cd->IsInterface()) error(b.span, "invalid class allocation " + type->GetName());
     int size = std::max(4, std::max(type->GetSize(), int(cd->GetAllFields().size()) * 4));
-    auto object = ownedCall(program.allocate, {b.integer(size), b.integer(1 + int(cd->GetInterfaces().size()))},
-                            Ownership::Allocate);
+    auto object = allocate(b.integer(size), 1 + int(cd->GetInterfaces().size()));
     const auto implicit = [](FunctionDecl* fd) {
         return fd && fd->implicitSpecialMember && fd->GetBody() &&
                fd->GetBody()->GetStmts().empty() && fd->GetBody()->GetVarDecls().empty();
@@ -1108,7 +1338,8 @@ ValueId Body::create(NewOpNode* node) {
         if (!(t->IsIntTy() || t->IsFloatTy() || t->IsBoolTy()) || field->GetInitializer() || field->IsCaptured())
             plain = false;
     }
-    if (plain) b.last().stackBytes = size;
+    // Frame objects have no type header. Keep observable allocations on the heap.
+    if (plain && !program.context.reflection) b.last().stackBytes = size;
     if (auto it = program.tables.find(cd); it != program.tables.end()) {
         const auto& table = it->second;
         auto start = b.address(table.symbol);
@@ -1138,7 +1369,9 @@ void Body::initialize(ArrayType* type, ExprListNode* items, ValueId base,
             auto input = convert(value(item), typeOf(type->GetOriginTy(), b.span));
             if (program.context.arc_enabled() && type->GetOriginTy()->IsObjectTy())
                 ownedCall(program.incref, {input}, Ownership::Retain);
-            b.emit(Op::Store, T::Void, {offset(base, 4 * index), input});
+            if (type->GetOriginTy()->IsStringTy())
+                builtinCall("ds_store", T::Void, {offset(base, 4 * index), input});
+            else b.emit(Op::Store, T::Void, {offset(base, 4 * index), input});
         } else if (auto* nested = dynamic_cast<ExprListNode*>(item)) {
             auto displacement = b.emit(Op::Mul, T::I32, {b.integer(index), steps.at(depth)});
             auto row = b.emit(Op::PtrAdd, T::Ptr, {base, displacement});

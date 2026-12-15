@@ -1,0 +1,81 @@
+import StdBuffer;
+
+class List<T> {
+    StdBuffer<T> storage_;
+    int size_;
+    int capacity_;
+    T empty_; // DVM zero-initializes fields, including reference slots.
+
+    List() {
+        capacity_ = 8;
+        storage_ = new StdBuffer<T>(capacity_);
+    }
+
+    ~List() { delete storage_; }
+
+    int GetSize() { return size_; }
+    int GetAllocSize() { return capacity_; }
+    bool IsEmpty() { return size_ == 0; }
+
+    bool Reserve(int capacity) {
+        if (capacity < 0 || capacity > 28 * 28 * 28) return false;
+        if (capacity <= capacity_) return true;
+        StdBuffer<T> next = new StdBuffer<T>(capacity);
+        for (int i = 0; i < size_; i++) {
+            next.Write(i, storage_.Read(i));
+        }
+        delete storage_;
+        storage_ = next;
+        capacity_ = capacity;
+        return true;
+    }
+
+    bool Add(T value) {
+        if (size_ == capacity_ && !Reserve(capacity_ * 2)) return false;
+        storage_.Write(size_, value);
+        size_++;
+        return true;
+    }
+
+    T GetOr(int index, T fallback) {
+        if (index < 0 || index >= size_) return fallback;
+        return storage_.Read(index);
+    }
+
+    // Return the zero value of T when the caller has no explicit fallback.
+    T Get(int index) { return GetOr(index, empty_); }
+
+    bool Set(int index, T value) {
+        if (index < 0 || index >= size_) return false;
+        storage_.Write(index, value);
+        return true;
+    }
+
+    bool Insert(int index, T value) {
+        if (index < 0 || index > size_) return false;
+        if (size_ == capacity_ && !Reserve(capacity_ * 2)) return false;
+        for (int i = size_; i > index; i--) {
+            storage_.Write(i, storage_.Read(i - 1));
+        }
+        storage_.Write(index, value);
+        size_++;
+        return true;
+    }
+
+    bool RemoveAt(int index) {
+        if (index < 0 || index >= size_) return false;
+        for (int i = index; i + 1 < size_; i++) {
+            storage_.Write(i, storage_.Read(i + 1));
+        }
+        size_--;
+        storage_.Write(size_, empty_);
+        return true;
+    }
+
+    void Clear() {
+        while (size_ > 0) {
+            size_--;
+            storage_.Write(size_, empty_);
+        }
+    }
+}

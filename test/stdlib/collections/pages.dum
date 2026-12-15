@@ -1,0 +1,16 @@
+// 테스트 목적: 여러 단계에 걸친 버퍼 확장과 마지막 페이지의 읽기 및 삭제를 검증한다.
+import List;
+void printf(string fmt, int n);
+int main() {
+    local List<int> xs = new List<int>();
+    for (int i = 0; i < 1024; i++) xs.Add(i);
+    int sum = 0;
+    for (int i = 0; i < xs.GetSize(); i++) sum += xs.Get(i);
+    printf("%d ", sum);
+    printf("%d ", xs.GetAllocSize());
+    xs.RemoveAt(783);
+    printf("%d ", xs.Get(783));
+    printf("%d", xs.Get(1022));
+    return 0;
+}
+/* >>>523776 1024 784 1023<<< */

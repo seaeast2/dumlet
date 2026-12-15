@@ -1,0 +1,25 @@
+// 테스트 목적: 객체를 꺼내거나 컨테이너를 먼저 파괴해도 반환한 객체와 쌍이 유효하다.
+import Queue;
+import Stack;
+import Pair;
+void printf(string fmt, int value);
+class Entry {
+    int key;
+    ~Entry() { printf("D%d", key); }
+}
+Entry transfer(Entry input) {
+    local Stack<Entry> stack = new Stack<Entry>();
+    local Queue<Entry> queue = new Queue<Entry>();
+    stack.Push(input);
+    queue.Enqueue(stack.PopOr(null));
+    return queue.DequeueOr(null);
+}
+int main() {
+    local Entry original = new Entry();
+    original.key = 17;
+    local Pair<bool, Entry> p = new Pair<bool, Entry>(true, transfer(original));
+    Entry value = p.GetSecond();
+    if (p.GetFirst()) printf("%d", value.key);
+    return 0;
+}
+/* >>>17D17<<< */

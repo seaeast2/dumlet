@@ -48,6 +48,19 @@ msbuild dumlet.sln /m /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=
 | `dvm_ffi.dll` | 가상머신과 외부 함수를 연결합니다. |
 | `ddb.exe` | 디버그 정보가 포함된 스크립트를 디버깅합니다. |
 
+## Dumlet Standard Library 1.0
+
+기본 타입 `string`은 별도 모듈 없이 `"HP " + 75`, `message += "!"`와 내용 비교를 지원합니다. [문자열 사용법](docs/stdlib/strings.md)에서 UTF-8 인덱싱과 반복 연결용 `StringBuilder`, `Split`, `Format` 예제를 확인하세요.
+
+[표준 라이브러리](docs/stdlib/README.md)는 리스트, 스택, 큐, 쌍, 게임 수학, 정렬과 검색을 Dumlet 소스 모듈로 제공합니다. 다음 [첫 예제](test/stdlib/collections/list_intro.dum)는 `3 10 30`을 출력합니다.
+
+```powershell
+.\x64Debug\dl.exe -I stdlib/collections test/stdlib/collections/list_intro.dum -o list_demo
+.\x64Debug\dvm.exe list_demo.vm
+```
+
+배포본은 `-I script/stdlib`을 지정합니다. 기존 엔진 프로젝트는 [이전 안내](docs/stdlib/migration.md)에서 모듈 검색 순서와 객체 소유권을 확인하세요.
+
 ## 백엔드 선택과 진단
 
 기본 설정은 `--opt=0 --regalloc=stack`입니다. `dl.exe`에는 `-o x64Debug\out`처럼 확장자를 뺀 이름을, `dumlet.exe`에는 `-o x64Debug\out.vm`처럼 전체 파일명을 지정합니다. 두 도구 모두 `--backend=dvm`을 허용합니다. 컴파일에 실패하면 드라이버는 0이 아닌 값을 반환합니다. 기존 출력 파일이 남아 있을 수 있으므로 성공 여부를 먼저 확인하세요.
@@ -215,6 +228,21 @@ int main() {
 
 관련 예제는 [부모와 자식 생성자 호출 순서](test/class_06.dum), [멤버와 지역 변수 구분](test/class_07.dum), [메서드 재정의](test/class_08.dum)입니다.
 
+### 실행 중 타입 확인
+
+`actor`가 `Character`를 상속한 `Player` 객체를 가리킨다면 `actor is Character`는 참입니다. `actor.GetType() == typeof(Character)`는 거짓이고 `actor.GetType().Name`은 `"Player"`입니다. [전체 예제](test/reflection/ok/player.dum)는 `Character Player Player`를 출력합니다.
+
+```dum
+if (actor is Player) {
+    Type actual = actor.GetType();
+    if (actual == typeof(Player)) printf("%s", actual.Name);
+}
+```
+
+`null is Player`는 거짓입니다. `GetType()`을 호출하기 전에 빈 참조를 확인하세요. `typeof`는 `int`, `float`, `bool`, `string`, `object`, 클래스, 인터페이스, 배열과 구체화된 제네릭 타입을 받습니다. `is`와 `GetType()`은 객체 참조에 사용합니다.
+
+이전 소스의 `instanceof`는 `is`로 바꾸세요. `is`와 `typeof`를 식별자로 쓰거나 `Type`을 타입으로 선언한 코드, 인자 없는 `GetType()`을 메서드로 정의한 코드는 이름을 바꿔야 합니다. 리플렉션을 사용하는 새 VM 파일은 새 DVM과 함께 배포하세요. [구현과 검증 결과](docs/dumlet-reflection-1.0-results.md)에서 호환 범위를 확인할 수 있습니다.
+
 ### 인터페이스와 제네릭
 
 인터페이스에는 본문 없는 메서드를 선언합니다. 인터페이스는 `extends`로 여러 인터페이스를 상속할 수 있고, 클래스는 [여러 인터페이스를 구현](test/interface_03.dum)할 수 있습니다. `implements`에 나열한 인터페이스의 모든 메서드를 구현해야 합니다.
@@ -270,7 +298,7 @@ int main() {
 
 `(int)->float`는 정수 하나를 받아 실수를 반환하는 함수 타입입니다. 함수를 변수에 저장하고 인자로 넘기거나 반환할 수 있습니다. 클로저가 캡처한 변수는 바깥 함수가 끝난 뒤에도 유지됩니다.
 
-아래 예제는 캡처한 정수 `n`을 객체로 감싸기 위해 [boxing.dum](test/lib/boxing.dum)의 `Int` 클래스를 사용합니다. 컴파일할 때 `-I test\lib`를 추가하세요.
+아래 예제는 캡처한 정수 `n`을 객체로 감싸기 위해 [boxing.dum](stdlib/core/boxing.dum)의 `Int` 클래스를 사용합니다. 컴파일할 때 `-I stdlib\core`를 추가하세요.
 
 ```dum
 import boxing;
@@ -342,10 +370,10 @@ int main() {
 
 ### 자동 참조 카운팅(ARC)
 
-소스 첫머리에 `import refcnt;`를 넣고 [refcnt.dum](test/lib/refcnt.dum)이 있는 폴더를 `-I`로 지정합니다. **컴파일과 실행 양쪽에 `-r`을 사용하세요.** [참조 배열 예제](test/refcnt_08.dum)는 원소의 소멸자에서 `01234`를 출력합니다.
+소스 첫머리에 `import refcnt;`를 넣고 [refcnt.dum](stdlib/core/refcnt.dum)이 있는 폴더를 `-I`로 지정합니다. **컴파일과 실행 양쪽에 `-r`을 사용하세요.** [참조 배열 예제](test/refcnt_08.dum)는 원소의 소멸자에서 `01234`를 출력합니다.
 
 ```powershell
-.\x64Debug\dl.exe -r -I test\lib test\refcnt_08.dum -o x64Debug\arc
+.\x64Debug\dl.exe -r -I stdlib\core test\refcnt_08.dum -o x64Debug\arc
 .\x64Debug\dvm.exe -r x64Debug\arc.vm
 ```
 
@@ -370,7 +398,7 @@ ARC를 켜고 생성한 VM 파일은 `!arc_v2`로 시작합니다. 컴파일러�
 | 클래스 멤버 접근 제한자 | 미구현 | `public`, `private`, `protected`는 예약어이지만 멤버 선언에 사용할 수 없습니다. |
 | `static` 한정자 | 미구현 | `static`은 예약어이지만 정적 변수와 정적 멤버를 선언할 수 없습니다. |
 | 향상된 `for` | 구문만 지원 | `for (T item : items)`를 구문 분석한 뒤 컴파일을 거부합니다. |
-| `instanceof` | 구문만 지원 | 실행 중 타입을 검사하는 식을 컴파일할 수 없습니다. |
+| `is`, `typeof`, `GetType()` | 지원 | 클래스·인터페이스와 배열의 실제 타입 검사, `Type.Name`과 동등 비교를 지원합니다. |
 | 호출 없는 명시적 타입 인자 | 구문만 지원 | `identity<int>;` 같은 함수 참조는 지원하지 않습니다. |
 | 레이블을 지정한 `break`와 `continue` | 구문만 지원 | `break outer;`, `continue outer;`를 구문 분석한 뒤 컴파일을 거부합니다. |
 
@@ -443,7 +471,7 @@ python test\frontend\execution_test.py x64Debug\dumlet.exe
 python test\frontend\driver_test.py x64Debug\dumlet.exe
 ```
 
-[문법 검사](test/grammar/README.md)는 [공식 문법](docs/dumlet-grammar.md)의 구문 규칙 121개와 어휘 규칙 147개를 대조합니다. 정상 입력의 토큰·AST, 잘못된 입력의 진단, 실행 가능한 예제의 VM 출력을 검사합니다. 문법 문서에 추가된 규칙에 대응하는 사례가 없으면 실패합니다.
+[문법 검사](test/grammar/README.md)는 [공식 문법](docs/dumlet-grammar.md)의 구문 규칙 122개와 어휘 규칙 148개를 대조합니다. 정상 입력의 토큰·AST, 잘못된 입력의 진단, 실행 가능한 예제의 VM 출력을 검사합니다. 문법 문서에 추가된 규칙에 대응하는 사례가 없으면 실패합니다.
 
 전체 회귀 검사는 `test` 바로 아래의 `.dum` 파일을 실행합니다. 실패한 테스트가 있으면 종료 코드 1을 반환합니다. 기본 산출물 폴더는 `test/tmp`이고 실패 목록은 루트의 `test_log.txt`에 기록합니다. `--output-dir`을 지정하면 해당 폴더에 두 결과를 모두 저장합니다.
 

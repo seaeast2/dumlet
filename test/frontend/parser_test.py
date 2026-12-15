@@ -132,7 +132,7 @@ class ParserTest(unittest.TestCase):
         self.check("""
             int expressions() {
                 !~ + -x;
-                a || b && c | d ^ e & f == g != h instanceof T;
+                a || b && c | d ^ e & f == g != h is T;
                 i <= j >= k < l > m << n >> o + p - q * r / s % t;
                 a ? b : c ? d : e;
                 (T)x; (T)(a+b); (T)(U)x;
@@ -165,7 +165,7 @@ class ParserTest(unittest.TestCase):
             "a.operator+|;", "operator&|;", "a.operator|%(b);",
             "new T[2][|];", "new T[][|2];", "new T[]|;", "x |>>>= 1;",
             "for (i |= 0; ; ) ;", "for (;; i |= 1) ;", "x++|++;",
-            "a instanceof T |instanceof U;", "delete |this.x;", "return a|=1;",
+            "a is T |is U;", "delete |this.x;", "return a|=1;",
             "int[] xs = {1,|,};", "f(x,|);", "int a,|;", "a << |= b;",
         ]
         globals_ = [
@@ -237,10 +237,21 @@ class ParserTest(unittest.TestCase):
         self.assertIn("missing.dum", report)
         self.assertIn(str(first), report)
 
+    def test_reflection(self):
+        self.check("void f(){ a instanceof Hero; }", error="replace 'instanceof' with 'is'")
+        for expr in ["x is Player p", "x is A is B", "typeof(x + 1)"]:
+            self.check("void f(){ " + expr + "; }", error="syntax error:")
+        tree = self.dump("void f(){ x is Player == true; typeof(List<int>).Name; }")
+        test, name = [s["expr"] for s in tree["functions"][0]["body"]["statements"]]
+        self.assertEqual((test["op"], test["left"]["kind"]), ("==", "IsNode"))
+        self.assertEqual(test["left"]["expr"]["name"], "x")
+        self.assertEqual(name["parent"]["kind"], "TypeOfNode")
+        self.assertEqual((test["left"]["line"], test["left"]["column"]), (1, 12))
+        self.assertEqual((name["parent"]["line"], name["parent"]["column"]), (1, 31))
+
     def test_unsupported(self):
         for source in [
             "void f(){ for (const T t : ts) use(t); }",
-            "bool f(){ return value instanceof T; }",
             "void f(){ identity<int>; }",
             "<T> C(T x) {}",
             "enum E { A = value, B }",
@@ -353,7 +364,7 @@ class ParserTest(unittest.TestCase):
                 a-b-c;
                 a+b*c;
                 a?b:c?d:e;
-                a || b && c | d ^ e & f == g instanceof T;
+                a || b && c | d ^ e & f == g is T;
                 a<b> c;
                 x = a < b > c;
                 obj.f(x).g()[i];
@@ -370,7 +381,7 @@ class ParserTest(unittest.TestCase):
         for op in ("||", "&&", "|", "^", "&", "=="):
             self.assertEqual(logic["op"], op)
             logic = logic["right"]
-        self.assertEqual(logic["kind"], "InstanceOfNode")
+        self.assertEqual(logic["kind"], "IsNode")
         self.assertEqual(logic["type"]["type"]["name"], "T")
         self.assertEqual((assign["right"]["op"], assign["right"]["left"]["op"]), (">", "<"))
         self.assertEqual(ref["kind"], "ArrayRefNode")

@@ -621,6 +621,7 @@ namespace
 		if (ty->IsBoolTy()) return "b";
 		if (ty->IsFloatTy()) return "f";
 		if (ty->IsStringTy()) return "s";
+		if (ty->IsReflectionTy()) return "t";
 		if (ty->IsVoidTy()) return "v";
 		if (ty->IsArrayTy())
 		{
@@ -694,6 +695,8 @@ std::string dumlet::FunctionDecl::GetMangledTypeName(Type* ty)
 		return "f";
 	if (ty->IsStringTy())
 		return "s";
+	if (ty->IsReflectionTy())
+		return "t";
 	if (ty->IsVoidTy())
 		return "v";
 	if (ty->IsClassTy())
@@ -870,6 +873,8 @@ std::string dumlet::GenericFunctionDecl::GetMangledTypeName(Type* ty)
 		return "f";
 	if (ty->IsStringTy())
 		return "s";
+	if (ty->IsReflectionTy())
+		return "t";
 	if (ty->IsVoidTy())
 		return "v";
 	if (ty->IsClassTy())
@@ -884,6 +889,8 @@ std::string dumlet::GenericFunctionDecl::GetMangledTypeName(Type* ty)
 	}
 	if (ty->IsEnumTy())
 		return "e";
+	if (ty->IsObjectTy())
+		return "o";
 	if (ty->IsGenericTy())
 	{
 		return static_cast<GenericType*>(ty)->GetGenericName();

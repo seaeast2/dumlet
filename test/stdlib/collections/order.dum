@@ -1,0 +1,32 @@
+// 테스트 목적: 원형 큐가 끝을 돌아간 뒤 확장될 때 순서와 스택의 역순을 비교한다.
+import Stack;
+import Queue;
+import Pair;
+void printf(string fmt, int value);
+int main() {
+    local Queue<int> q = new Queue<int>();
+    local Stack<int> s = new Stack<int>();
+    for (int i = 0; i < 8; i++) q.Enqueue(i);
+    for (int i = 0; i < 5; i++) q.DequeueOr(-1);
+    for (int i = 8; i < 38; i++) q.Enqueue(i);
+    for (int i = 5; i < 38; i++) {
+        if (q.PeekOr(-1) != i) return 1;
+        s.Push(q.DequeueOr(-1));
+    }
+    for (int i = 37; i >= 5; i--) {
+        if (s.PeekOr(-1) != i || s.PopOr(-1) != i) return 2;
+    }
+    printf("%d ", s.PopOr(-2));
+    printf("%d ", q.DequeueOr(-3));
+    s.Push(42);
+    q.Enqueue(12);
+    s.Clear();
+    q.Clear();
+    if (!s.IsEmpty() || !q.IsEmpty()) return 3;
+    q.Enqueue(99);
+    local Pair<int, bool> pair = new Pair<int, bool>(q.PeekOr(-1), true);
+    printf("%d ", pair.GetFirst());
+    printf("%d", pair.GetSecond() ? 1 : 0);
+    return 0;
+}
+/* >>>-2 -3 99 1<<< */

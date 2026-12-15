@@ -1,0 +1,12 @@
+// 테스트 목적: 매 실행마다 새로 생성한 전역 리스트가 빈 상태에서 시작한다.
+import List;
+void printf(string fmt, int n);
+List<int> items = new List<int>();
+int main() {
+    printf("S%d", items.GetSize());
+    items.Add(7);
+    printf("V%d", items.Get(0));
+    delete items;
+    return 0;
+}
+/* >>>S0V7S0V7<<< */

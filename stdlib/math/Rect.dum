@@ -1,0 +1,21 @@
+import Vector2;
+
+class Rect {
+    float x, y, width, height;
+    Rect(float left, float top, float w, float h) {
+        x = left;
+        y = top;
+        width = w;
+        height = h;
+    }
+
+    bool Contains(Vector2 p) {
+        return x <= p.x && p.x < x + width && y <= p.y && p.y < y + height;
+    }
+
+    bool Intersects(Rect other) {
+        if (width <= 0.0f || height <= 0.0f || other.width <= 0.0f || other.height <= 0.0f) return false;
+        return x < other.x + other.width && other.x < x + width
+            && y < other.y + other.height && other.y < y + height;
+    }
+}

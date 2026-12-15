@@ -26,6 +26,16 @@ void dumlet::Type::SetKind(ETypeKind kind) { kind_ = kind; }
 void dumlet::Type::SetName(std::string name) {	name_ = name;}
 std::string dumlet::Type::GetName() { 	return name_; }
 
+std::string dumlet::Type::ReflectionName()
+{
+    if (auto* a = dynamic_cast<ArrayType*>(this))
+        return a->GetBaseTy()->ReflectionName() + "[]";
+    if (auto* c = dynamic_cast<ClassType*>(this))
+        return c->specializationName.empty() ? name_ : c->specializationName;
+    if (IsObjectTy()) return "object";
+    return name_;
+}
+
 int dumlet::Type::GetSize() { 	return size_; }
 void dumlet::Type::SetSize(int size) { 	size_ = size; }
 
@@ -77,10 +87,15 @@ bool dumlet::Type::IsStringTy() const
 	return true;
 }
 
+bool dumlet::Type::IsReflectionTy() const
+{
+	return kind_ == ETypeKind::ePrimitiveType && name_ == "Type";
+}
+
 bool dumlet::Type::IsPrimitiveTy() const
 {
 	// TODO : string 을 계속 primitive type 놔둬야 할까? Class type 으로 분류하는게 맞는것 같은데...
-	return IsVoidTy() || IsBoolTy() || IsIntTy() || IsFloatTy() || IsStringTy();
+	return IsVoidTy() || IsBoolTy() || IsIntTy() || IsFloatTy() || IsStringTy() || IsReflectionTy();
 }
 
 bool dumlet::Type::IsObjectTy() const
@@ -949,6 +964,8 @@ std::string dumlet::GetShortTypeName(Type* ty)
 		return std::string("f");
 	else if (ty->IsStringTy())
 		return std::string("s");
+	else if (ty->IsReflectionTy())
+		return std::string("t");
 	else if (ty->IsObjectTy())
 		return std::string("o");
 	else if (ty->IsArrayTy())

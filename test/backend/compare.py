@@ -215,7 +215,7 @@ def collect(build, out, sources, backend, mode, jobs, dump=False):
                     sources={p.name: digest(p) for p in sources})
     manifest["libraries"] = {
         str(p.relative_to(TESTS)): digest(p) for directory in TESTS.iterdir()
-        if directory.is_dir() and directory.name not in ("tmp", "backend", "frontend", "grammar")
+        if directory.is_dir() and directory.name not in ("tmp", "backend", "frontend", "grammar", "stdlib", "string", "reflection")
         for p in directory.rglob("*.dum")
     }
     save(out / "manifest.json", manifest)

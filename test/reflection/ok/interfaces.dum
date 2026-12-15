@@ -1,0 +1,24 @@
+// 테스트 목적: 두 번째 인터페이스 주소에서도 원본 타입과 첫 인터페이스를 찾는다.
+void printf(string fmt, string value);
+interface Left { void left(); }
+interface Right { void right(); }
+class Base {}
+class Both extends Base implements Left, Right {
+    void left() { printf("%s", "L"); }
+    void right() { printf("%s", "R"); }
+}
+int main() {
+    Both value = new Both();
+    Left a = value;
+    Right b = value;
+    object erased = value;
+    if (b is Left && b is Right && b is Base && b is Both && b is object
+        && b.GetType() == a.GetType() && erased.GetType() == typeof(Both)) {
+        a.left();
+        b.right();
+        printf("%s", b.GetType().Name);
+    }
+    delete value;
+    return 0;
+}
+/* >>>LRBoth<<< */

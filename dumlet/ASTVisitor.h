@@ -112,7 +112,8 @@ namespace dumlet
 		virtual std::any Visit(ExprListNode* node) = 0;
 		virtual std::any Visit(StmtExprNode* node) = 0;
 		virtual std::any Visit(ClosureNode* node) = 0;
-		virtual std::any Visit(InstanceOfNode* node) = 0;
+		virtual std::any Visit(IsNode* node) = 0;
+		virtual std::any Visit(TypeOfNode* node) = 0;
 		
 
 		// StmtNode

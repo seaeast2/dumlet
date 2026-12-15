@@ -490,6 +490,19 @@ class Printer {
 
 public:
     Printer(const Module& m, bool debug) : module(m) {
+        // Keep .type for function symbols. The length-delimited prefix is
+        // consumed before the legacy instruction lexer and uses logical LF.
+        if (!m.runtimeTypes.empty()) {
+            std::ostringstream records;
+            int id = 0;
+            for (auto& type : m.runtimeTypes) {
+                records << ++id << ' ' << type.kind << ' ' << type.parent << ' ' << type.interfaces.size();
+                for (auto iface : type.interfaces) records << ' ' << iface;
+                records << ' ' << type.name << '\n';
+            }
+            auto body = records.str();
+            out << ".reflection 1 " << id << ' ' << body.size() << '\n' << body;
+        }
         for (const auto& sym : module.symbols) {
             checkName(sym.name);
             if (!names.insert(sym.name).second) fail({}, "duplicate symbol " + sym.name);

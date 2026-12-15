@@ -1,0 +1,41 @@
+// 테스트 목적: 중복 참조의 교체, 마지막 외부 참조 해제, 삭제와 비우기의 수거 시점을 검사한다.
+import List;
+import Queue;
+import Stack;
+void printf(string fmt, int value);
+class Token {
+    int id;
+    Token(int n) { id = n; }
+    ~Token() { printf("D%d", id); }
+}
+Token pop() {
+    Stack<Token> s = new Stack<Token>();
+    s.Push(new Token(3));
+    return s.PopOr(null);
+}
+int main() {
+    List<Token> xs = new List<Token>();
+    Token a = new Token(1);
+    xs.Add(a);
+    xs.Add(a);
+    a = null;
+    xs.Set(0, new Token(2));
+    clearmem();
+    printf("S%d", xs.GetSize());
+    xs.RemoveAt(1);
+    clearmem();
+    printf("R%d", xs.GetSize());
+    xs.Clear();
+    clearmem();
+    printf("C%d", xs.GetSize());
+    Queue<Token> q = new Queue<Token>();
+    q.Enqueue(pop());
+    Token b = q.DequeueOr(null);
+    clearmem();
+    printf("V%d", b.id);
+    b = null;
+    clearmem();
+    printf("E%d", q.GetSize());
+    return 0;
+}
+/* >>>S2D1R1D2C0V3D3E0<<< */

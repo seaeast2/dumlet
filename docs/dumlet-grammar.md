@@ -1,12 +1,12 @@
 # dumlet 문법
 
-[프런트엔드](../dumlet/frontend/)가 읽는 소스의 문법이다. 시작 규칙은 `compilationUnit`이다. [전환 전 문법](../dumlet.g4)의 활성 구문 규칙 121개를 같은 이름으로 유지했다. 아래 표는 규칙마다 담당 함수와 검증 사례를 연결한다. 같은 토큰을 소비하거나 같은 AST 노드를 만드는 규칙은 한 함수에서 함께 처리한다.
+[프런트엔드](../dumlet/frontend/)가 읽는 소스의 문법이다. 시작 규칙은 `compilationUnit`이다. [전환 전 문법](../dumlet.g4)의 구문 규칙에서 `instanceOfExpression`을 `isExpression`으로 바꾸고 `typeOfExpression`을 추가했다. 아래 표는 규칙마다 담당 함수와 검증 사례를 연결한다. 같은 토큰을 소비하거나 같은 AST 노드를 만드는 규칙은 한 함수에서 함께 처리한다.
 
 - 작은따옴표는 토큰의 실제 표기를 감싼다. 공백으로 나열하면 순서대로 읽고 `|`는 선택을 뜻한다. 묶음에는 괄호를 쓴다.
 - `?`는 0회 또는 1회, `*`는 0회 이상, `+`는 1회 이상 반복이다. `EOF`는 입력 끝에 추가되는 `End` 토큰이다.
 - 공식 소스 확장자는 `.dum`이다. `import hello;`는 검색 경로에서 `hello.dum`을 읽는다. [문법 검사](../test/grammar/README.md)는 이 문서의 EBNF에서 구문 규칙과 어휘 규칙을 추출해 각 규칙의 검사 누락을 보고한다.
 - `.dum` 파일은 [기존 테스트](../test/)에서 찾을 수 있다. `test_`로 시작하는 이름은 [파서 테스트](../test/frontend/parser_test.py)와 [렉서 테스트](../test/frontend/lexer_test.py)의 메서드다.
-- `--dump-tokens`는 토큰을 JSON으로 출력한다. `--parse-only`는 문법과 import를 검사한다. 확장 for문, `instanceof`, 식에서의 명시적 타입 인수는 구문 분석을 통과해도 일반 컴파일에서 미지원 진단이 발생한다.
+- `--dump-tokens`는 토큰을 JSON으로 출력한다. `--parse-only`는 문법과 import를 검사한다. 확장 for문과 호출이 없는 명시적 타입 인수는 구문 분석을 통과해도 일반 컴파일에서 미지원 진단이 발생한다.
 
 ## 프로그램과 타입 선언
 
@@ -229,7 +229,7 @@ constantExpression ::= expression
 
 ## 식과 우선순위
 
-[ParseExpr.cpp](../dumlet/frontend/ParseExpr.cpp)에서 `conditionalOrExpression`부터 `multiplicativeExpression`까지 아래로 갈수록 결합이 강해진다. `ParseBinary`는 같은 우선순위의 이항 연산을 왼쪽부터 결합한다. `instanceof`는 한 번만 허용하며 조건 연산자의 거짓 분기는 오른쪽으로 결합한다.
+[ParseExpr.cpp](../dumlet/frontend/ParseExpr.cpp)에서 `conditionalOrExpression`부터 `multiplicativeExpression`까지 아래로 갈수록 결합이 강해진다. `ParseBinary`는 같은 우선순위의 이항 연산을 왼쪽부터 결합한다. `is`는 한 번만 허용하며 조건 연산자의 거짓 분기는 오른쪽으로 결합한다.
 
 `(flags & mask) != 0`과 `(a + b) * c`처럼 괄호로 계산 순서를 지정할 수 있다. `(int)x`, `(int)(a + b)`, `(T)(U)x`는 단항 캐스트다. 괄호 안에 식별자 하나가 있고 바로 뒤에 `+` 또는 `-`가 오면 `(x) - y`처럼 이항 연산으로 읽는다. 음수를 사용자 타입으로 캐스트할 때는 `(T)(-y)`로 쓴다. `(int)-y`는 기본 타입이므로 캐스트다. `++`와 `--`는 후위에서 한 번만 쓸 수 있다.
 
@@ -247,9 +247,9 @@ exclusiveOrExpression ::= andExpression (bitXorOp andExpression)*
 bitXorOp ::= '^'
 andExpression ::= equalityExpression (bitAndOp equalityExpression)*
 bitAndOp ::= '&'
-equalityExpression ::= instanceOfExpression (equalityOp instanceOfExpression)*
+equalityExpression ::= isExpression (equalityOp isExpression)*
 equalityOp ::= '==' | '!='
-instanceOfExpression ::= relationalExpression ('instanceof' type)?
+isExpression ::= relationalExpression ('is' type)?
 relationalExpression ::= shiftExpression (relationalOp shiftExpression)*
 relationalOp ::= '<=' | '>=' | '<' | '>'
 shiftExpression ::= additiveExpression (shiftOp additiveExpression)*
@@ -276,7 +276,7 @@ castExpression ::= '(' Identifier ')' unaryExpressionNotPlusMinus
 | `exclusiveOrExpression`, `bitXorOp` | `ParseBitXor` | `test_expressions` |
 | `andExpression`, `bitAndOp` | `ParseBitAnd` | `test_expressions` |
 | `equalityExpression`, `equalityOp` | `ParseEquality` | `test_expressions` |
-| `instanceOfExpression` | `ParseInstanceOf` | `test_expressions`, `test_unsupported` |
+| `isExpression` | `ParseIs` | `test_reflection`, `test_expression_tree` |
 | `relationalExpression`, `relationalOp` | `ParseRelational` | `if_01.dum`, `test_expressions` |
 | `shiftExpression`, `shiftOp` | `ParseShift` | `test_expressions` |
 | `additiveExpression`, `additiveOp` | `ParseAdditive` | `test_expressions` |
@@ -284,6 +284,12 @@ castExpression ::= '(' Identifier ')' unaryExpressionNotPlusMinus
 | `unaryExpression` | `ParseUnary` | `test_expressions` |
 | `unaryExpressionNotPlusMinus` | `ParseUnary`, `ParsePostfix` | `test_expressions`, `for_while_02.dum` |
 | `castExpression` | `ParseCast`, `IsCast` | `casting_01.dum`, `test_expressions` |
+
+### 실행 중 타입 확인
+
+`x is T`는 참조를 한 번 평가하고 실제 타입, 조상 클래스와 구현한 인터페이스를 확인한다. `null`이면 거짓이다. 기본 타입은 이 검사의 피연산자로 쓸 수 없다. 이전 표기 `instanceof`는 `is`로 바꾼다. `is`와 `typeof`는 예약어이며 `isReady`와 `typeofValue`는 식별자다.
+
+`typeof(T)`는 타입 이름을 받아 객체 생성 없이 `Type` 값을 돌려준다. `x.GetType()`은 실제 객체의 타입을 돌려주고, 빈 참조이면 실행 오류다. `Type`은 읽기 전용 `Name`과 `==`, `!=`를 제공한다. `Type` 재선언과 인자 없는 인스턴스 메서드 `GetType()` 정의는 허용하지 않는다. [사용 예제](../test/reflection/ok/player.dum)에서 두 검사 결과를 비교할 수 있다.
 
 ## 기본식, 호출, 생성과 해제
 
@@ -294,7 +300,8 @@ castExpression ::= '(' Identifier ')' unaryExpressionNotPlusMinus
 `A.f(args)`에서 `A`가 보이는 변수나 필드이면 기존 객체 호출 규칙을 따른다. 값이 없고 `A`가 현재 인스턴스 메서드의 조상 클래스라면 [조상 메서드 명시 호출](dumlet-ancestor-method-call-plan.md)로 해석한다. 지정한 클래스부터 부모 방향으로 재정의와 오버로드를 확인하고, 선택한 구현을 현재 객체에 직접 호출한다. 클로저에서는 바깥 메서드의 객체를 캡처한다. `A.f().g()`의 `g()`는 반환 객체의 일반 메서드 호출이다. `super`는 일반 식별자로 읽는다.
 
 ```ebnf
-primary ::= parExpression | 'this' | literal | 'new' creator | 'operator' operatorOp arguments
+typeOfExpression ::= 'typeof' '(' type ')'
+primary ::= typeOfExpression | parExpression | 'this' | literal | 'new' creator | 'operator' operatorOp arguments
           | Identifier ('.' Identifier)* typeArguments? identifierSuffix?
 identifierSuffix ::= '[' expression ']' | arguments
 creator ::= createdName (arrayCreatorRest | classCreatorRest)
@@ -308,6 +315,7 @@ arguments ::= '(' expressionList? ')'
 
 | 구문 규칙 | 담당 함수 | 검증 사례 |
 | --- | --- | --- |
+| `typeOfExpression` | `ParsePrimary` | `test_reflection` |
 | `primary` | `ParsePrimary`, `ParseExplicitTypeArgs`, `ParseOperatorName` | `function_03.dum`, `test_expressions`, `test_operators` |
 | `identifierSuffix` | `ParsePrimary`, `ParseInvocation`, `ParseSelectors` | `function_03.dum`, `arr_10.dum` |
 | `creator` | `ParseCreator` | `arr_10.dum` |
@@ -353,7 +361,8 @@ IF ::= 'if'
 GOTO ::= 'goto'
 IMPLEMENTS ::= 'implements'
 IMPORT ::= 'import'
-INSTANCEOF ::= 'instanceof'
+IS ::= 'is'
+TYPEOF ::= 'typeof'
 INT ::= 'int'
 INTERFACE ::= 'interface'
 LONG ::= 'long'
@@ -433,6 +442,14 @@ HexSignificand ::= HexNumeral '.'? | '0' [xX] HexDigits? '.' HexDigits
 BinaryExponent ::= BinaryExponentIndicator SignedInteger
 BinaryExponentIndicator ::= [pP]
 ```
+
+### string 값과 연산
+
+`string`은 불변 UTF-8 값이다. 이스케이프를 해석한 결과에 잘못된 UTF-8이나 NUL이 있으면 컴파일 오류다. 빈 문자열은 `""`로 쓴다. `null` 대입과 비교, `delete`는 허용하지 않는다.
+
+`+`는 한쪽이 문자열일 때 다른 쪽의 `string`, `int`, `float`, `bool` 값을 이어 붙인다. `+=`는 문자열 저장 위치를 한 번 평가하여 연결한 값으로 갱신한다. `==`와 `!=`는 UTF-8 내용으로 비교한다. `ToString(value)`는 명시적 변환이다. 숫자를 문자열에 직접 대입할 수 없다.
+
+`s.Length`와 `s.ByteLength`는 각각 유니코드 스칼라 개수와 바이트 수다. 읽기 전용인 `s[i]`의 결과는 0부터 시작하는 해당 위치의 코드 포인트(`int`)다. `Substring`과 `IndexOf`도 문자 위치를 사용한다. 구문은 기존 멤버 접근, 호출, 첨자와 같다. [문자열 사용법](stdlib/strings.md)에서 연산 규칙과 표준 모듈을 확인할 수 있다.
 
 ### 논리값, 문자, 문자열과 null
 

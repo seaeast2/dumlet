@@ -1,0 +1,37 @@
+// 테스트 목적: 동일 키의 객체 순서, 캡처 상태와 빈 목록을 포함한 방문 횟수를 확인한다.
+import Algorithms;
+void printf(string fmt, int value);
+class Row {
+    int key;
+    int id;
+    Row(int k, int n) { key = k; id = n; }
+}
+class Stats { int count; int order; }
+int main() {
+    local Row a = new Row(2, 1);
+    local Row b = new Row(1, 2);
+    local Row c = new Row(2, 3);
+    local Row d = new Row(1, 4);
+    local Stats stats = new Stats();
+    local List<Row> rows = new List<Row>();
+    local (Row)->void visit = (Row row)->void {
+        stats.count++;
+        stats.order = stats.order * 10 + row.id;
+    };
+    local (Row, Row)->int byKey = (Row x, Row y)->int {
+        if (x.key < y.key) return -1;
+        if (x.key > y.key) return 1;
+        return 0;
+    };
+    ForEach(rows, visit);
+    rows.Add(a);
+    rows.Add(b);
+    rows.Add(c);
+    rows.Add(d);
+    SortBy(rows, byKey);
+    ForEach(rows, visit);
+    printf("%d ", stats.count);
+    printf("%d", stats.order);
+    return 0;
+}
+/* >>>4 2413<<< */

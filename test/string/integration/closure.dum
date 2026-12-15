@@ -1,0 +1,15 @@
+// 테스트 목적: 클로저로 캡처한 문자열의 박싱과 재대입을 확인한다.
+import boxing;
+void printf(string fmt, string value);
+int main() {
+    string s = "a" + 1;
+    local (string)->string append = (string suffix)->string {
+        s += suffix;
+        return s;
+    };
+    string first = append("b");
+    string second = append("c");
+    printf("%s", first + "/" + second);
+    return 0;
+}
+/* >>>a1b/a1bc<<< */

@@ -1,0 +1,8 @@
+// 테스트 목적: split 입력은 문자열 실행 오류로 종료한다.
+// EXPECT_RUNTIME: empty separator
+import Text;
+int main() {
+    string s = "가A";
+    local List<string> values = Split(s, "");
+    return 0;
+}

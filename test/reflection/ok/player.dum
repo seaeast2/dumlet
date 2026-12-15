@@ -1,0 +1,19 @@
+// 테스트 목적: 부모 타입 참조의 실제 타입과 타입 이름을 구분한다.
+void printf(string fmt, string value);
+
+class Character {}
+class Player extends Character {}
+
+int main() {
+    Character actor = new Player();
+
+    if (actor is Character) printf("%s ", "Character");
+    if (actor is Player) printf("%s ", "Player");
+
+    Type actual = actor.GetType();
+    if (actual == typeof(Player)) printf("%s", actual.Name);
+
+    delete actor;
+    return 0;
+}
+/* >>>Character Player Player<<< */

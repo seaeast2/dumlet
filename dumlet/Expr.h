@@ -543,27 +543,9 @@ namespace dumlet
 		virtual ASTNode* Clone() override;
 	};
 
-	/*
-	메모리 할당 :
-		* new type 의 size 를 얻기
-			* 암시적으로 'size + vtable pointer size' 크기의 메모리를 할당한다.
-		* 내부적으로 int alloc(int size); 형태의 내장 함수를 호출
-		* alloc() 의 반환 값은 메모리의 offset
-			* 반환되는 메모리 주소는 데이터의 첫번째 item 의 위치이다.
-			* 반환되는 메모리 주소 -8 를 함으로써, 첫번째 vtable의 주소를 얻는다.
-		+--------------+ -12
-		| vtable ...   |
-		+--------------+ -8
-		| vtable1 addr |
-		+--------------+ -4
-		| type info    |
-		+--------------+ <-- vmalloc return address
-		| data section |
-		+     ...      +
-
-	IR emit :
-		%t8 =w call $vmalloc(w 10)
-	*/
+	// Heap references point at the first data field. Relative to that address,
+	// -4 holds refcount/vtable count, -8 the type ID, -12 the primary vtable.
+	// Additional interface vtables follow at -16, -20, ...
 	class NewOpNode : public ExprNode
 	{
 	private:
@@ -690,13 +672,24 @@ namespace dumlet
 		virtual ASTNode* Clone() override;
 	};
 
-	class InstanceOfNode : public ExprNode
+	class TypeOfNode : public ExprNode
+	{
+		TypeNode* type_node_;
+	public:
+		explicit TypeOfNode(TypeNode* type);
+		TypeNode* GetTypeNode() const { return type_node_; }
+		std::string toString() override;
+		ASTNode* Clone() override;
+	};
+
+	class IsNode : public ExprNode
 {
 	ExprNode* expr_;
 	TypeNode* type_node_;
 
 public:
-	InstanceOfNode(ExprNode* expr, TypeNode* type);
+	IsNode(ExprNode* expr, TypeNode* type);
+		void SetExpr(ExprNode* expr) { expr_ = expr; expr->SetParentNode(this); }
 	ExprNode* GetExpr() const { return expr_; }
 	TypeNode* GetTypeNode() const { return type_node_; }
 

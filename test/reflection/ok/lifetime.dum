@@ -1,0 +1,18 @@
+// 테스트 목적: 생성자 호출 전에 타입을 기록하고 메모리 재사용 뒤에도 이름을 보존한다.
+void printf(string fmt, string value);
+class Parent {
+    Parent() { printf("%s", this.GetType().Name); }
+}
+class Child extends Parent {}
+class Other { int GetType(int n) { return n; } }
+int main() {
+    Child c = new Child();
+    string saved = c.GetType().Name;
+    delete c;
+    Other x = new Other();
+    if (x is Other && !(x is Child) && x.GetType(4) == 4)
+        printf("%s", "/" + saved + "/" + x.GetType().Name);
+    delete x;
+    return 0;
+}
+/* >>>Child/Child/Other<<< */

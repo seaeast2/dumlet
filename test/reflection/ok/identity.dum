@@ -1,0 +1,16 @@
+// 테스트 목적: 같은 레이아웃의 클래스, 상속과 무관한 타입, Type 인자와 반환값을 구분한다.
+void printf(string fmt, string value);
+class A { int n; }
+class B { int n; }
+Type copy(Type t) { return t; }
+int main() {
+    A a = new A();
+    B b = new B();
+    Type t = copy(a.GetType());
+    if (t != b.GetType() && t == typeof(A) && !(a is B) && !(b is A))
+        printf("%s", t.Name + b.GetType().Name);
+    delete a;
+    delete b;
+    return 0;
+}
+/* >>>AB<<< */

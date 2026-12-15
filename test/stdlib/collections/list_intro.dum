@@ -1,0 +1,15 @@
+// 테스트 목적: 계획서의 첫 실행 예제를 검증한다.
+import List;
+void printf(string fmt, int value);
+
+int main() {
+    local List<int> values = new List<int>();
+    values.Add(10);
+    values.Add(20);
+    values.Add(30);
+    printf("%d ", values.GetSize());
+    printf("%d ", values.GetOr(0, -1));
+    printf("%d", values.GetOr(2, -1));
+    return 0;
+}
+/* >>>3 10 30<<< */

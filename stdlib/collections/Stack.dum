@@ -1,0 +1,25 @@
+import List;
+
+class Stack<T> {
+    List<T> values_;
+
+    Stack() { values_ = new List<T>(); }
+    ~Stack() { delete values_; }
+
+    int GetSize() { return values_.GetSize(); }
+    bool IsEmpty() { return values_.IsEmpty(); }
+    void Clear() { values_.Clear(); }
+    bool Push(T value) { return values_.Add(value); }
+
+    T PeekOr(T fallback) {
+        return values_.GetOr(values_.GetSize() - 1, fallback);
+    }
+
+    T PopOr(T fallback) {
+        int last = values_.GetSize() - 1;
+        if (last < 0) return fallback;
+        T value = values_.Get(last);
+        values_.RemoveAt(last);
+        return value;
+    }
+}

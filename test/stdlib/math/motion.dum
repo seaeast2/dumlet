@@ -1,0 +1,38 @@
+// 테스트 목적: 이동과 충돌 판정으로 색을 바꾸고 좌상단 포함과 우하단 제외를 확인한다.
+import Vector2;
+import Vector3;
+import Rect;
+import Color;
+void printf(string fmt, int value);
+
+int main() {
+    local Vector2 start = new Vector2(0.0f, 0.0f);
+    local Vector2 velocity = new Vector2(3.0f, 4.0f);
+    local Vector2 step = velocity.Scale(2.0f);
+    local Vector2 pos = start.Add(step);
+    local Vector2 back = pos.Subtract(step);
+    local Rect target = new Rect(6.0f, 8.0f, 4.0f, 2.0f);
+    local Rect edge = new Rect(10.0f, 8.0f, 1.0f, 1.0f);
+    local Rect hit = new Rect(9.0f, 9.0f, 1.0f, 1.0f);
+    local Rect empty = new Rect(7.0f, 8.0f, 0.0f, 2.0f);
+    local Vector2 corner = new Vector2(10.0f, 10.0f);
+    local Color tint = new Color(-10, 300, 0, 500);
+    if (tint.r != 0 || tint.g != 255 || tint.a != 255) return 1;
+    if (target.Contains(corner) || target.Intersects(edge) || target.Intersects(empty)) return 2;
+    if (target.Contains(pos) && target.Intersects(hit)) tint.Set(300, -1, 5, 128);
+    printf("%d ", tint.r);
+    printf("%d ", tint.g);
+    printf("%d ", tint.b);
+    printf("%d ", tint.a);
+    printf("%d ", (int)velocity.LengthSquared());
+    printf("%d ", (int)back.LengthSquared());
+    local Vector3 x = new Vector3(1.0f, 0.0f, 0.0f);
+    local Vector3 z = new Vector3(0.0f, 0.0f, 1.0f);
+    local Vector3 sum = x.Add(z);
+    local Vector3 diff = sum.Subtract(x);
+    local Vector3 scaled = diff.Scale(3.0f);
+    printf("%d ", (int)x.Dot(z));
+    printf("%d", (int)scaled.LengthSquared());
+    return 0;
+}
+/* >>>255 0 5 128 25 0 0 9<<< */

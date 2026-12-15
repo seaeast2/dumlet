@@ -1,0 +1,14 @@
+// 테스트 목적: 배열은 길이와 무관하며 원소 타입과 차수에 따라 구분된다.
+void printf(string fmt, string value);
+int main() {
+    int[] a = new int[3];
+    int[][] b = new int[2][3];
+    object o = a;
+    if (o is object && o is int[] && !(a is float[]) && !(o is int[][])
+        && b is int[][] && b.GetType() != typeof(int[]) && o.GetType() == typeof(int[]))
+        printf("%s", a.GetType().Name + "/" + b.GetType().Name);
+    delete a;
+    delete b;
+    return 0;
+}
+/* >>>int[]/int[][]<<< */
