@@ -55,8 +55,9 @@ CASES = [
          ast=["ClosureNode", "FuncCallNode", '"name":"combine"'], output="27,6,"),
     dict(name="reflection", rules="isExpression typeOfExpression",
          source='void printf(string f, string v); class A {} int main(){ A x = new A(); '
-                'if (x is A && x.GetType() == typeof(A)) printf("%s", typeof(A).Name); delete x; return 0; }',
-         ast=["IsNode", "TypeOfNode", '"name":"A"'], output="A"),
+                'type actual = x.GetType(); '
+                'if (x is A && actual == typeof(A)) printf("%s", actual.Name); delete x; return 0; }',
+         ast=["IsNode", "TypeOfNode", '"name":"A"', '"name":"type"'], output="A"),
     dict(name="selectors_and_delete", file="expressions/objects.dum",
          rules="statement primary identifierSuffix creator createdName classCreatorRest "
                "destroyer selector arguments",

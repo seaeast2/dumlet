@@ -1,13 +1,13 @@
-// 테스트 목적: 예약어와 접두사가 겹치는 이름, 필드와 배열의 Type 값 및 일반 함수를 유지한다.
+// 테스트 목적: 사용자 클래스 Type과 내장 type을 구분하고, 접두사가 겹치는 식별자를 유지한다.
 void printf(string fmt, string value);
-class Entry { Type info; }
+class Type { type info; }
 int GetType() { return 3; }
 int main() {
     int isReady = 1;
     int island = 2;
-    Entry e = new Entry();
-    Type[] values = new Type[1];
-    Type typeofValue = typeof(Entry);
+    Type e = new Type();
+    type[] values = new type[1];
+    type typeofValue = typeof(Type);
     e.info = typeofValue;
     values[0] = e.info;
     if (values[0] == e.GetType())
@@ -16,4 +16,4 @@ int main() {
     delete e;
     return 0;
 }
-/* >>>Entry123<<< */
+/* >>>Type123<<< */

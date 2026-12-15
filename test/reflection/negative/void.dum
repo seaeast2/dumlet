@@ -1,6 +1,6 @@
 // 테스트 목적: void를 타입 조회 대상으로 거부한다.
 // EXPECT_REJECT: semantic; unsupported reflection type void
 int main() {
-    Type t = typeof(void); // EXPECT_ERROR_HERE
+    type t = typeof(void); // EXPECT_ERROR_HERE
     return 0;
 }

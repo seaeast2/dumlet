@@ -128,7 +128,7 @@ std::any dumlet::TypeChecker::Visit(ReturnNode* node)
         if (cur_func_ && (sema_->context_->reflection || cur_func_->GetReturnType()->IsReflectionTy())) {
             auto* actual = TypeEvaluator(sema_->context_).Evaluate(expr);
             if (actual && actual->IsReflectionTy() != cur_func_->GetReturnType()->IsReflectionTy())
-                throw DumletSemaException(expr->GetToken(), "invalid Type return");
+                throw DumletSemaException(expr->GetToken(), "invalid return for 'type'");
         }
     }
     return {};
@@ -399,7 +399,7 @@ std::any dumlet::TypeChecker::Visit(BinaryOpNode* node)
 	if (lhsty->IsReflectionTy() || rhsty->IsReflectionTy()) {
         if (lhsty == rhsty && (node->GetOp() == EBinOpKind::eEqual || node->GetOp() == EBinOpKind::eNotEqual))
             return sema_->context_->GetBoolTy();
-        throw DumletSemaException(node->GetToken(), "Type only supports == and != between Type values");
+        throw DumletSemaException(node->GetToken(), "'type' only supports == and != between 'type' values");
     }
     if (lhsty->IsStringTy() || rhsty->IsStringTy()) {
         if (node->GetOp() == EBinOpKind::ePlus &&

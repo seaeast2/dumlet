@@ -15,15 +15,16 @@
 
 구현 전에는 `instanceof` 구문이 파싱된 뒤 미지원 진단을 냈다. `is`는 구문 오류였고 `typeof`와 `GetType`은 일반 이름으로 해석했다. 이제 옛 표기는 `replace 'instanceof' with 'is'`로 교체 방법을 알려 준다.
 
-- `is`와 `typeof`를 식별자로 썼다면 이름을 바꾼다. `isReady`, `island`, `typeofValue`는 그대로 쓴다.
-- `Type`을 타입으로 재선언하거나 매개변수가 없는 인스턴스 메서드 `GetType()`을 정의할 수 없다. 전역 함수 `GetType()`과 `GetType(int)` 같은 메서드는 유지된다.
+- 내장 타입 선언 `Type actual = actor.GetType();`은 `type actual = actor.GetType();`으로 옮긴다. 대문자 `Type`은 이제 [사용자 정의 클래스 이름](../test/reflection/ok/names.dum)으로 쓸 수 있다. 선언 없이 예전 표기를 사용하면 컴파일러가 소문자 `type`을 안내한다.
+- `is`, `type`, `typeof`를 식별자로 썼다면 이름을 바꾼다. 예를 들어 `ObjectType type`을 `ObjectType objectType`으로 변경한다. `isReady`, `typeName`, `typeofValue`는 그대로 쓴다.
+- 매개변수가 없는 인스턴스 메서드 `GetType()`을 정의할 수 없다. 전역 함수 `GetType()`과 `GetType(int)` 같은 메서드는 유지된다.
 - `is`는 관계 연산 뒤, 동등 비교 앞에서 계산한다. `x is A == true`는 `(x is A) == true`다. `x is A is B`와 `x is A a`는 허용하지 않는다. 검사 후에도 변수의 선언 타입은 같다.
 
 ## 타입과 메모리
 
-- `typeof`는 `int`, `float`, `bool`, `string`, `object`, 클래스, 인터페이스, 배열과 구체화된 제네릭을 지원한다. `is`와 `GetType()`은 객체 참조에 한정한다. 자동 박싱은 없으며 `string`과 `String`은 구분한다. `void`, 열거형, 클로저 타입, `Type` 자체와 열린 제네릭은 조회 대상에서 제외한다.
+- `typeof`는 `int`, `float`, `bool`, `string`, `object`, 클래스, 인터페이스, 배열과 구체화된 제네릭을 지원한다. `is`와 `GetType()`은 객체 참조에 한정한다. 자동 박싱은 없으며 `string`과 `String`은 구분한다. `void`, 열거형, 클로저 타입, `type` 자체와 열린 제네릭은 조회 대상에서 제외한다.
 - [IR 생성기](../dumlet/backend/lowering/AstLowerer.cpp)는 특수화된 타입 이름을 기준으로 한 번씩 등록한다. `List<int>`와 `List<float>`는 서로 다른 ID를 쓴다. 배열은 길이를 제외하고 원소 타입과 차수로 구분한다. 연속 배치한 다차원 배열의 [행을 직접 조회할 때](../test/reflection/ok/rows.dum)는 인덱스를 평가한 뒤 이미 아는 행 타입을 사용한다.
-- `Type`은 4바이트 값이다. 복사와 비교에 게스트 객체 할당이나 참조 수 변경이 없다. `Name`은 [String 1.0](dumlet-string-1.0-results.md)의 문자열 저장소에 복사하므로 원래 객체를 해제한 뒤에도 사용할 수 있다.
+- `type`은 4바이트 값이다. 복사와 비교에 게스트 객체 할당이나 참조 수 변경이 없다. `Name`은 [String 1.0](dumlet-string-1.0-results.md)의 문자열 저장소에 복사하므로 원래 객체를 해제한 뒤에도 사용할 수 있다.
 - 클래스와 배열의 할당 시점에 기존 객체 헤더의 `-8` 위치에 ID를 쓴다. 부모 생성자 안에서도 실제 자식 타입을 읽는다. 인터페이스 참조는 `live_block`이 검증한 원래 객체를 기준으로 조회한다. 참조 수와 가상 함수 테이블 위치는 유지했다.
 - 리플렉션을 사용하는 프로그램은 헤더가 필요한 객체를 보호하기 위해 ARC의 객체 스택 할당 최적화를 보수적으로 끈다. 이 때문에 일부 객체의 힙 할당이 늘 수 있다. 수동 관리에서는 `new`로 만든 임시 객체를 `is` 또는 `GetType()`으로 직접 검사하면 검사 직후 정리한다. 변수로 보관한 객체는 기존처럼 직접 해제한다.
 
@@ -45,6 +46,15 @@
 ID는 VM별로 1부터 시작하고 0은 미등록 값이다. 로더는 최대 65,535행을 허용한다. 프로그램 밖에 ID를 저장하거나 다른 VM의 ID와 비교하면 안 된다. 기존 타입 표 없는 `.vm`은 그대로 실행된다. 새 타입 표를 포함한 파일은 새 DVM과 함께 배포한다. `.obj.json`은 필요 없다.
 
 ## 검증 결과
+
+### `type` 키워드 전환
+
+- 소문자 `type`으로 변경한 [리플렉션 검사](../test/reflection/run.py) 2,520건이 36개 환경에서 모두 통과했다. 일반 식별자 `Type`을 클래스 이름으로 선언하고 같은 프로그램에서 `type` 값을 필드와 배열에 저장하는 사례도 포함한다.
+- x64와 Win32의 Debug·Release에서 각각 렉서 6건, 파서 21건과 문법 검사 189건이 통과했다. 어휘 규칙은 `TYPE`을 포함해 149개다. [파서 검사](../test/frontend/parser_test.py)에서 예약어를 이름으로 쓴 선언과 예전 `Type` 표기의 진단도 확인했다.
+- [엔진 예제](../test/Engine/engine/Object.dum)의 매개변수를 `objectType`으로 바꾼 뒤 `lib_engine_01.dum`을 36개 환경에서 다시 실행했다. 컴파일은 성공했고, 기대한 `hello`가 출력되지 않는 기존 차이는 그대로였다.
+- x64 Debug의 O0/stack에서 기존 159개 입력을 다시 실행했다. 151개가 통과했고, 이전 실행과 비교해 단계·종료 코드·표준 출력·오류가 달라진 입력은 없었다.
+
+### Reflection 1.0 최초 검증 (`abe7c1f`)
 
 x64와 Win32의 Debug·Release 각각에서 기본 모드와 O0·SSA 왕복·O1·O2의 stack·linear 조합을 실행했다. 빌드 4개와 모드 9개를 조합한 총 36개 환경이다.
 
@@ -109,7 +119,7 @@ foreach ($b in $builds) {
 }
 ```
 
-기존 회귀 비교에는 [String 1.0 검증](dumlet-string-1.0-results.md#재현-방법)에서 보관한 구성별 `dvm/0-stack` 결과와 [기존 구문 스냅샷](stdlib/results.md#재현-방법)을 썼다. 다른 경로에 보관했다면 `--baseline`과 `--snapshots`를 맞춰 준다. 새 컴파일러로 기준을 덮어쓰면 이전 동작과의 차이를 확인할 수 없다.
+최초 검증의 기존 회귀 비교에는 [String 1.0 검증](dumlet-string-1.0-results.md#재현-방법)에서 보관한 구성별 `dvm/0-stack` 결과와 [기존 구문 스냅샷](stdlib/results.md#재현-방법)을 썼다. 다른 경로에 보관했다면 `--baseline`과 `--snapshots`를 맞춰 준다. 키워드 전환 후에는 `Object.dum`의 해시가 달라졌다. 위 최초 검증의 전체 회귀 비교를 그대로 재현하려면 `abe7c1f`의 소스와 엔진 예제를 함께 사용한다.
 
 ```powershell
 python test/backend/suite.py --bin $builds --baseline test/tmp/str1/final --reference dvm/0-stack --snapshots test/tmp/std1/syntax --out test/tmp/r1/full --jobs 3

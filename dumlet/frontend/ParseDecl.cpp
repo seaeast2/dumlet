@@ -21,7 +21,6 @@ namespace dumlet
     void Parser::ParseClass(bool isInterface)
     {
         const Token& name = Consume(K::Identifier, "Expected a class or interface name.");
-        if (name.text == "Type") Error(name, "cannot redeclare built-in Type");
         auto* decl = Make<GenericClassDecl>();
         decl->SetName(name.text);
         decl->SetIsInterface(isInterface);
@@ -72,7 +71,6 @@ namespace dumlet
     void Parser::ParseEnum()
     {
         const Token& name = Consume(K::Identifier, "Expected an enum name.");
-        if (name.text == "Type") Error(name, "cannot redeclare built-in Type");
         auto* decl = Make<EnumDecl>(name.text);
         decl->SetToken(name.span);
         decl->set_source_file(GetSourceFile());

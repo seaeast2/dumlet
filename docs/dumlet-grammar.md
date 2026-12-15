@@ -139,7 +139,7 @@ enumConstantName ::= Identifier
 type ::= classOrInterfaceType ('[' ']')* | functionType ('[' ']')* | primitiveType ('[' ']')*
 classOrInterfaceType ::= Identifier typeArguments?
 functionType ::= '(' typeList? ')' '->' type
-primitiveType ::= 'bool' | 'int' | 'float' | 'void' | 'string' | 'object'
+primitiveType ::= 'bool' | 'int' | 'float' | 'void' | 'string' | 'object' | 'type'
 variableModifier ::= 'const' | 'local'
 typeArguments ::= '<' typeArgument (',' typeArgument)* '>'
 typeArgument ::= type
@@ -159,7 +159,7 @@ literal ::= IntegerLiteral | FloatingPointLiteral | CharacterLiteral | StringLit
 | `type` | `ParseType`, `ParseTypeValue` | `arr_06.dum`, `closure_05.dum` |
 | `classOrInterfaceType` | `ParseNamedType` | `generics_12.dum` |
 | `functionType` | `ParseTypeValue`, `ClosureBase` | `closure_05.dum` |
-| `primitiveType` | `ParseNamedType` | `object_01.dum`, `casting_01.dum` |
+| `primitiveType` | `ParseNamedType` | `object_01.dum`, `casting_01.dum`, `test_reflection` |
 | `variableModifier` | `ParseModifiers` | `local_01.dum`, `test_declarations` |
 | `typeArguments`, `typeArgument` | `ParseTypeArguments` | `generics_12.dum`, `test_rejections` |
 | `formalParameters` | `ParseParameters` | `function_03.dum` |
@@ -287,9 +287,9 @@ castExpression ::= '(' Identifier ')' unaryExpressionNotPlusMinus
 
 ### 실행 중 타입 확인
 
-`x is T`는 참조를 한 번 평가하고 실제 타입, 조상 클래스와 구현한 인터페이스를 확인한다. `null`이면 거짓이다. 기본 타입은 이 검사의 피연산자로 쓸 수 없다. 이전 표기 `instanceof`는 `is`로 바꾼다. `is`와 `typeof`는 예약어이며 `isReady`와 `typeofValue`는 식별자다.
+`x is T`는 참조를 한 번 평가하고 실제 타입, 조상 클래스와 구현한 인터페이스를 확인한다. `null`이면 거짓이다. 기본 타입은 이 검사의 피연산자로 쓸 수 없다. 이전 표기 `instanceof`는 `is`로 바꾼다. `is`, `type`, `typeof`는 예약어다. `isReady`, `typeName`, `typeofValue`와 대문자 `Type`은 식별자다.
 
-`typeof(T)`는 타입 이름을 받아 객체 생성 없이 `Type` 값을 돌려준다. `x.GetType()`은 실제 객체의 타입을 돌려주고, 빈 참조이면 실행 오류다. `Type`은 읽기 전용 `Name`과 `==`, `!=`를 제공한다. `Type` 재선언과 인자 없는 인스턴스 메서드 `GetType()` 정의는 허용하지 않는다. [사용 예제](../test/reflection/ok/player.dum)에서 두 검사 결과를 비교할 수 있다.
+`typeof(T)`는 타입 이름을 받아 객체 생성 없이 `type` 값을 돌려준다. `x.GetType()`은 실제 객체의 타입을 돌려주고, 빈 참조이면 실행 오류다. `type actual = x.GetType();`처럼 선언하고 `actual.Name`으로 이름을 읽는다. `type` 값은 `==`와 `!=`로 비교한다. `Name`에 대입하거나 인자 없는 인스턴스 메서드 `GetType()`을 정의할 수 없다. [사용 예제](../test/reflection/ok/player.dum)에서 두 검사 결과를 비교할 수 있다.
 
 ## 기본식, 호출, 생성과 해제
 
@@ -380,6 +380,7 @@ STATIC ::= 'static'
 STRING ::= 'string'
 SWITCH ::= 'switch'
 THIS ::= 'this'
+TYPE ::= 'type'
 VOID ::= 'void'
 VOLATILE ::= 'volatile'
 WHILE ::= 'while'

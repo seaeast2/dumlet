@@ -119,7 +119,7 @@ int main() {
 
 ### 변수와 배열
 
-`타입 이름` 순서로 선언합니다. 기본 타입에는 `bool`, `int`, `float`, `string`, 객체 참조를 다루는 `object`가 있습니다. 반환값이 없을 때는 `void`를 씁니다. 한 줄 주석은 `//`, 여러 줄 주석은 `/* ... */`로 표시합니다.
+`타입 이름` 순서로 선언합니다. 기본 타입에는 `bool`, `int`, `float`, `string`, 객체 참조를 다루는 `object`, 타입 정보를 담는 `type`이 있습니다. 반환값이 없을 때는 `void`를 씁니다. 한 줄 주석은 `//`, 여러 줄 주석은 `/* ... */`로 표시합니다.
 
 배열은 `타입[]`으로 선언하고 0부터 인덱싱합니다. 길이를 지정해 만들거나 초기값을 나열할 수 있습니다. 다음 예제는 `7`을 출력합니다.
 
@@ -234,14 +234,14 @@ int main() {
 
 ```dum
 if (actor is Player) {
-    Type actual = actor.GetType();
+    type actual = actor.GetType();
     if (actual == typeof(Player)) printf("%s", actual.Name);
 }
 ```
 
 `null is Player`는 거짓입니다. `GetType()`을 호출하기 전에 빈 참조를 확인하세요. `typeof`는 `int`, `float`, `bool`, `string`, `object`, 클래스, 인터페이스, 배열과 구체화된 제네릭 타입을 받습니다. `is`와 `GetType()`은 객체 참조에 사용합니다.
 
-이전 소스의 `instanceof`는 `is`로 바꾸세요. `is`와 `typeof`를 식별자로 쓰거나 `Type`을 타입으로 선언한 코드, 인자 없는 `GetType()`을 메서드로 정의한 코드는 이름을 바꿔야 합니다. 리플렉션을 사용하는 새 VM 파일은 새 DVM과 함께 배포하세요. [구현과 검증 결과](docs/dumlet-reflection-1.0-results.md)에서 호환 범위를 확인할 수 있습니다.
+이전 소스의 `instanceof`는 `is`로, 내장 타입 `Type`은 `type`으로 바꾸세요. `is`, `type`, `typeof`는 예약어입니다. 예를 들어 매개변수 `ObjectType type`은 `ObjectType objectType`으로 바꾸세요. `Type`은 이제 일반 식별자입니다. 인자 없는 `GetType()`을 인스턴스 메서드로 정의한 경우에도 이름을 바꿔야 합니다. 리플렉션을 사용하는 새 VM 파일은 새 DVM과 함께 배포하세요. [구현과 검증 결과](docs/dumlet-reflection-1.0-results.md)에서 호환 범위를 확인할 수 있습니다.
 
 ### 인터페이스와 제네릭
 
@@ -398,7 +398,7 @@ ARC를 켜고 생성한 VM 파일은 `!arc_v2`로 시작합니다. 컴파일러�
 | 클래스 멤버 접근 제한자 | 미구현 | `public`, `private`, `protected`는 예약어이지만 멤버 선언에 사용할 수 없습니다. |
 | `static` 한정자 | 미구현 | `static`은 예약어이지만 정적 변수와 정적 멤버를 선언할 수 없습니다. |
 | 향상된 `for` | 구문만 지원 | `for (T item : items)`를 구문 분석한 뒤 컴파일을 거부합니다. |
-| `is`, `typeof`, `GetType()` | 지원 | 클래스·인터페이스와 배열의 실제 타입 검사, `Type.Name`과 동등 비교를 지원합니다. |
+| `is`, `type`, `typeof`, `GetType()` | 지원 | 클래스·인터페이스와 배열의 실제 타입을 검사합니다. `type` 값은 읽기 전용 `Name`과 동등 비교를 지원합니다. |
 | 호출 없는 명시적 타입 인자 | 구문만 지원 | `identity<int>;` 같은 함수 참조는 지원하지 않습니다. |
 | 레이블을 지정한 `break`와 `continue` | 구문만 지원 | `break outer;`, `continue outer;`를 구문 분석한 뒤 컴파일을 거부합니다. |
 
@@ -471,7 +471,7 @@ python test\frontend\execution_test.py x64Debug\dumlet.exe
 python test\frontend\driver_test.py x64Debug\dumlet.exe
 ```
 
-[문법 검사](test/grammar/README.md)는 [공식 문법](docs/dumlet-grammar.md)의 구문 규칙 122개와 어휘 규칙 148개를 대조합니다. 정상 입력의 토큰·AST, 잘못된 입력의 진단, 실행 가능한 예제의 VM 출력을 검사합니다. 문법 문서에 추가된 규칙에 대응하는 사례가 없으면 실패합니다.
+[문법 검사](test/grammar/README.md)는 [공식 문법](docs/dumlet-grammar.md)의 구문 규칙 122개와 어휘 규칙 149개를 대조합니다. 정상 입력의 토큰·AST, 잘못된 입력의 진단, 실행 가능한 예제의 VM 출력을 검사합니다. 문법 문서에 추가된 규칙에 대응하는 사례가 없으면 실패합니다.
 
 전체 회귀 검사는 `test` 바로 아래의 `.dum` 파일을 실행합니다. 실패한 테스트가 있으면 종료 코드 1을 반환합니다. 기본 산출물 폴더는 `test/tmp`이고 실패 목록은 루트의 `test_log.txt`에 기록합니다. `--output-dir`을 지정하면 해당 폴더에 두 결과를 모두 저장합니다.
 

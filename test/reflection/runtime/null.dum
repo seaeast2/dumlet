@@ -2,6 +2,6 @@
 class Player {}
 int main() {
     Player actor = null;
-    Type t = actor.GetType();
+    type t = actor.GetType();
     return 0;
 }

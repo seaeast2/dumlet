@@ -29,7 +29,7 @@ class Object {
         printf("Object ANY type created\n");
     }
     
-    Object(ObjectType type) {
+    Object(ObjectType objectType) {
         transform_ = new Transform();
         transform_.object_ = this;
         
@@ -37,7 +37,7 @@ class Object {
         components_ = new List<ToolComponent>();
         
         // TODO : id_ 생성하기
-        if (type == ObjectType.GUI) {
+        if (objectType == ObjectType.GUI) {
             id_ = dumlet_Gui_Object();
             printf("Object GUI type created\n");
         }

@@ -2,6 +2,6 @@
 // EXPECT_REJECT: semantic; 일반 타입 Box의; 개수가 다릅니다
 class Box<T> { T value; }
 int main() {
-    Type t = typeof(Box); // EXPECT_ERROR_HERE
+    type t = typeof(Box); // EXPECT_ERROR_HERE
     return 0;
 }

@@ -4,7 +4,7 @@
 
 ## 1. 목표와 사용 예제
 
-**객체가 특정 타입에 속하는지 검사하고, 실제 타입의 이름과 일치 여부를 확인할 수 있게 한다.** 기존 `instanceof`를 `is`로 바꾸고 `typeof`를 추가한다. 두 표현식 모두 기존 타입 표기를 그대로 쓴다. 별도 `import`나 새 선언 문법은 필요 없다.
+**객체가 특정 타입에 속하는지 검사하고, 실제 타입의 이름과 일치 여부를 확인할 수 있게 한다.** 기존 `instanceof`를 `is`로 바꾸고 `typeof`를 추가한다. 타입 정보는 내장 타입 `type`에 담는다. 두 표현식 모두 기존 타입 표기를 그대로 쓴다. 별도 `import`나 새 선언 문법은 필요 없다.
 
 다음은 1.0에서 실행할 수 있는 [예제](../test/reflection/ok/player.dum)다. 기존 문법으로 작성한 클래스와 변수에 타입 검사를 추가한다.
 
@@ -20,7 +20,7 @@ int main() {
     if (actor is Character) printf("%s ", "Character");
     if (actor is Player) printf("%s ", "Player");
 
-    Type actual = actor.GetType();
+    type actual = actor.GetType();
     if (actual == typeof(Player)) printf("%s", actual.Name);
 
     delete actor;
@@ -37,7 +37,7 @@ int main() {
 | 실제로 생성한 타입이 무엇인가 | `actor.GetType().Name` | `"Player"` |
 | 실제 타입이 정확히 일치하는가 | `actor.GetType() == typeof(Player)` | `true` |
 
-**1.0의 공개 범위는 여기까지다.** `Type`에는 읽기 전용 `Name`과 `==`, `!=`만 제공한다. `as`, 패턴 변수 선언, 멤버 열거, 동적 생성·호출, 특성 문법은 포함하지 않는다. 이들을 위한 예약어나 미사용 API도 추가하지 않는다.
+**1.0의 공개 범위는 여기까지다.** `type`에는 읽기 전용 `Name`과 `==`, `!=`만 제공한다. `as`, 패턴 변수 선언, 멤버 열거, 동적 생성·호출, 특성 문법은 포함하지 않는다. 이들을 위한 예약어나 미사용 API도 추가하지 않는다.
 
 ## 2. 구현 전 기준과 변경 범위
 
@@ -62,8 +62,8 @@ typeOfExpression   ::= 'typeof' '(' type ')'
 
 - `x is Player == true`는 `(x is Player) == true`로 해석한다. `x is A is B`, `x is Player p`, `typeof(x + 1)`은 해당 위치에서 거부한다. `is`는 검사만 수행하며 변수의 선언 타입을 바꾸지 않는다.
 - `INSTANCEOF`, `ParseInstanceOf`, `InstanceOfNode`를 `IS`, `ParseIs`, `IsNode`로 교체한다. [AST 복제](../dumlet/Expr.cpp), 방문자, [AST 덤프](../dumlet/frontend/AstDump.cpp), [토큰 검사](../test/frontend/lexer_test.py)와 [파서 검사](../test/frontend/parser_test.py)도 함께 수정한다.
-- 옛 표기 `x instanceof Player`에는 `x is Player`로 바꾸라는 진단을 낸다. 두 표기를 동시에 지원하지 않는다. `is`와 `typeof`는 완전한 단어일 때만 예약어다. `isReady`, `island`, `typeofValue`는 식별자로 유지한다.
-- 구현 전 저장소의 `test`와 `stdlib`에 있는 Dumlet 소스에서는 새 이름과 충돌하는 선언을 찾지 못했다. 외부 프로젝트에는 `is`, `typeof` 식별자의 이름 변경을 안내한다. `Type`과 `GetType`은 키워드로 만들지 않는다. 내장 타입 `Type`의 재선언과 인자 없는 인스턴스 메서드 `GetType()`의 충돌은 선언 위치에서 진단한다. 다른 인자 목록의 메서드는 유지한다.
+- 옛 표기 `x instanceof Player`에는 `x is Player`로 바꾸라는 진단을 낸다. 두 표기를 동시에 지원하지 않는다. `is`, `type`, `typeof`는 완전한 단어일 때만 예약어다. `isReady`, `island`, `typeName`, `typeofValue`는 식별자로 유지한다.
+- `type`은 `int`, `string`과 같은 내장 타입 키워드다. 이전의 `Type` 표기는 `type`으로 바꾼다. [엔진 예제](../test/Engine/engine/Object.dum)의 매개변수 `type`은 `objectType`으로 변경한다. `GetType`은 키워드로 만들지 않는다. 인자 없는 인스턴스 메서드 `GetType()`과의 충돌은 선언 위치에서 진단한다. 다른 인자 목록의 메서드는 유지한다.
 
 ### 타입별 규칙
 
@@ -75,7 +75,7 @@ typeOfExpression   ::= 'typeof' '(' type ')'
 | `null` | `null is Player`와 값이 `null`인 참조의 `is` 결과는 거짓이다. 빈 참조의 `GetType()`은 소스 위치를 포함한 실행 오류로 처리한다. |
 | 기본 타입 | `typeof(int)`, `typeof(float)`, `typeof(bool)`, `typeof(string)`을 허용한다. 1.0의 `is`와 `GetType()`은 객체 참조에 한정한다. 기본 타입의 값은 자동으로 박싱하지 않는다. `string`과 박싱 클래스 `String`은 다른 타입이다. |
 | 배열과 제네릭 | 배열은 원소 타입과 차수가 같을 때 일치한다. 모든 배열과 클래스 인스턴스는 `object` 검사에 통과한다. `List<int>`와 `List<float>`은 서로 다르다. 특수화된 부모·인터페이스에도 같은 규칙을 적용한다. |
-| `Type` 값 | 같은 프로그램의 같은 타입이면 `==`가 참이다. 이름 문자열이나 객체 주소로 비교하지 않는다. `Name`은 `Player`, `int[]`, `List<int>`처럼 소스에 쓰는 이름을 반환한다. 사용자가 `new Type()`, `delete`, `Name` 대입으로 조작할 수 없다. |
+| `type` 값 | 같은 프로그램의 같은 타입이면 `==`가 참이다. 이름 문자열이나 객체 주소로 비교하지 않는다. `Name`은 `Player`, `int[]`, `List<int>`처럼 소스에 쓰는 이름을 반환한다. 사용자가 `new type()`, `delete`, `Name` 대입으로 조작할 수 없다. |
 
 지원 타입은 위 기본 타입, `object`, 클래스, 인터페이스, 배열과 타입 인자가 확정된 제네릭이다. `void`, 열거형, 클로저 타입, 타입 인자가 빠진 제네릭은 대상 타입으로 거부한다. 제네릭 본문의 `typeof(T)`와 `x is T`는 특수화 후 같은 규칙으로 검사한다. 기본 타입을 `is`의 대상으로 지정하면 컴파일 오류다.
 
@@ -94,7 +94,7 @@ typeOfExpression   ::= 'typeof' '(' type ')'
 - **타입 표** — 프로그램별로 0을 미등록 값으로 남기고 양의 ID를 부여한다. 이름, 종류, 부모 ID, 인터페이스 ID 목록과 배열·제네릭 구분 정보만 보관한다. 동일한 특수화는 한 번만 등록한다. 리플렉션에 쓰이는 타입은 인스턴스가 없어도 남긴다. ID는 프로그램 외부에 저장하는 영구 식별자로 보장하지 않는다.
 - **저장 형식** — [DVM 출력부](../dumlet/backend/dvm/Dvm.cpp)와 로더가 버전과 길이가 있는 타입 표 형식을 공유한다. 기존 `.type` 지시문의 사용처를 확인한 뒤 형식을 확정한다. 중복 ID, 없는 부모, 순환 상속, 범위 밖 참조는 실행 전에 거부한다. 타입 표가 없는 구형 `.vm`은 기존 경로로 실행한다. 새 파일은 대응하는 VM과 함께 배포한다.
 - **객체 주소** — 인터페이스 참조는 객체 시작점에서 이동한 주소일 수 있다. [live_block](../dvm/dvm_memory.c)이 검증한 원본 주소에서만 `-8`을 읽는다. 생성자 호출 전에 실제 할당 타입을 기록하고 부모 생성자가 덮어쓰지 않게 한다. 참조 수와 가상 함수 테이블, 기존 소멸 순서를 유지한다.
-- **수명과 최적화** — `Type`은 VM이 소유한 읽기 전용 타입 표를 가리키는 값으로 구현한다. 복사와 비교에 객체 할당이나 ARC 반납을 추가하지 않는다. `Name`은 기존 문자열 수명 규칙을 따른다. [스택 할당 최적화](../dumlet/backend/passes/StackObjects.cpp)에서 헤더가 없는 객체는 결과와 부수 효과를 증명할 수 있을 때만 타입 검사를 상수로 바꾼다. 그 외에는 해당 객체를 힙에 유지한다.
+- **수명과 최적화** — `type`은 VM이 소유한 읽기 전용 타입 표를 가리키는 값으로 구현한다. 복사와 비교에 객체 할당이나 ARC 반납을 추가하지 않는다. `Name`은 기존 문자열 수명 규칙을 따른다. [스택 할당 최적화](../dumlet/backend/passes/StackObjects.cpp)에서 헤더가 없는 객체는 결과와 부수 효과를 증명할 수 있을 때만 타입 검사를 상수로 바꾼다. 그 외에는 해당 객체를 힙에 유지한다.
 
 ## 5. 검사와 출시 기준
 

@@ -2,6 +2,6 @@
 // EXPECT_REJECT: semantic; 타입 actor의 정의
 class A {}
 int main() {
-    A actor = null; Type t = typeof(actor); // EXPECT_ERROR_HERE
+    A actor = null; type t = typeof(actor); // EXPECT_ERROR_HERE
     return 0;
 }

@@ -41,7 +41,7 @@ void Parser::Synchronize(size_t start, bool inBlock) {
             case K::IF: case K::WHILE: case K::FOR: case K::DO: case K::SWITCH:
             case K::RETURN: case K::BREAK: case K::CONTINUE: case K::DELETE_KW:
             case K::CASE: case K::DEFAULT: case K::LOCAL: case K::CONST:
-            case K::BOOL: case K::INT: case K::FLOAT: case K::STRING: case K::VOID: case K::OBJECT:
+            case K::BOOL: case K::INT: case K::FLOAT: case K::STRING: case K::VOID: case K::OBJECT: case K::TYPE:
                 return;
             default: break;
             }
@@ -131,7 +131,7 @@ bool Parser::ScanType(size_t& offset) const {
     type_ends_[start] = start;
     size_t next = offset + 1;
     switch (Peek(offset).kind) {
-    case K::BOOL: case K::INT: case K::FLOAT: case K::VOID: case K::STRING: case K::OBJECT:
+    case K::BOOL: case K::INT: case K::FLOAT: case K::VOID: case K::STRING: case K::OBJECT: case K::TYPE:
         break;
     case K::Identifier:
         if (Check(K::LT, next) && !ScanTypeArguments(next)) return false;

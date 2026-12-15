@@ -63,14 +63,14 @@ namespace dumlet
         case K::VOID:   Advance(); return context_->GetVoidTy();
         case K::STRING: Advance(); return context_->GetStringTy();
         case K::OBJECT: Advance(); return context_->GetObjectTy();
+        case K::TYPE:
+            Advance();
+            context_->reflection = true;
+            return context_->GetReflectionTy();
         default: break;
         }
 
         const Token& name = Consume(K::Identifier, "Expected a type name.");
-        if (name.text == "Type") {
-            context_->reflection = true;
-            return context_->GetReflectionTy();
-        }
         auto* type = Make<GenericType>(name.text, nullptr);
         if (Match(K::LT))
         {
@@ -116,7 +116,6 @@ namespace dumlet
             do
             {
                 const Token& name = Consume(K::Identifier, "Expected a type parameter name.");
-                if (name.text == "Type") Error(name, "cannot redeclare built-in Type");
                 Type* bound = Match(K::EXTENDS) ? ParseTypeValue() : nullptr;
                 params.push_back(Make<GenericType>(name.text, bound));
             } while (Match(K::COMMA));

@@ -1,4 +1,4 @@
-// 테스트 목적: 함수 반환으로 정수를 Type 값으로 위장할 수 없다.
-// EXPECT_REJECT: semantic; invalid Type return
-Type fake() { return 1; } // EXPECT_ERROR_HERE
+// 테스트 목적: 함수 반환으로 정수를 type 값으로 위장할 수 없다.
+// EXPECT_REJECT: semantic; invalid return for 'type'
+type fake() { return 1; } // EXPECT_ERROR_HERE
 int main() { return 0; }

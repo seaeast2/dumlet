@@ -32,7 +32,7 @@ namespace dumlet
             FIXED(PRIVATE, "private"), FIXED(PROTECTED, "protected"), FIXED(PUBLIC, "public"),
             FIXED(RETURN, "return"), FIXED(SHORT, "short"), FIXED(STATIC, "static"),
             FIXED(STRING, "string"), FIXED(SWITCH, "switch"),
-            FIXED(THIS, "this"), FIXED(VOID, "void"), FIXED(VOLATILE, "volatile"),
+            FIXED(THIS, "this"), FIXED(TYPE, "type"), FIXED(VOID, "void"), FIXED(VOLATILE, "volatile"),
             FIXED(WHILE, "while"), FIXED(BooleanLiteral, "true"), FIXED(BooleanLiteral, "false"),
             FIXED(NullLiteral, "null")
         };

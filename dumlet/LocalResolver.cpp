@@ -493,7 +493,7 @@ std::any dumlet::LocalResolver::Visit(FuncCallNode* node)
             node->GetArgs()->GetExprs().size() == 1) {
             auto* operand = node->GetArgs()->GetExprs().front();
             if (TypeEvaluator(sema_->context_).Evaluate(operand) == sema_->context_->GetReflectionTy())
-                throw DumletSemaException(operand->GetToken(), "cannot delete Type");
+                throw DumletSemaException(operand->GetToken(), "cannot delete a 'type' value");
             if (isTextReceiver(sema_->context_, operand))
                 throw DumletSemaException(operand->GetToken(), "cannot delete a string");
         }
@@ -1107,7 +1107,7 @@ std::any dumlet::LocalResolver::Visit(NewOpNode* node)
 
 		TypeNode* tn = static_cast<TypeNode*>(node->GetTypeExpr());
 		if (tn->GetType()->IsReflectionTy())
-            throw DumletSemaException(tn->GetToken(), "cannot construct Type");
+            throw DumletSemaException(tn->GetToken(), "cannot construct a 'type' value");
         if (tn->GetType()->IsArrayTy())
 			NewArrayType(node);
 		else if (tn->GetType()->IsClassTy())
@@ -1136,7 +1136,7 @@ std::any dumlet::LocalResolver::Visit(DeleteOpNode* node)
 		LHSNode* ln = static_cast<LHSNode*>(node->GetExpr());
 		CheckAssignmentTarget(ln);
         if (TypeEvaluator(sema_->context_).Evaluate(ln) == sema_->context_->GetReflectionTy())
-            throw DumletSemaException(node->GetToken(), "cannot delete Type");
+            throw DumletSemaException(node->GetToken(), "cannot delete a 'type' value");
         if (isTextReceiver(sema_->context_, ln))
             throw DumletSemaException(node->GetToken(), "cannot delete a string");
 		VarDecl* vd = ln->GetVarDecl();

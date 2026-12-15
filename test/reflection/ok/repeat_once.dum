@@ -2,7 +2,7 @@
 void printf(string fmt, string value);
 class Marker {}
 int calls;
-Type t = typeof(Marker);
+type t = typeof(Marker);
 int main() {
     calls++;
     printf("%s", t.Name + calls);

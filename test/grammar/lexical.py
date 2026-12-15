@@ -10,7 +10,7 @@ WORDS = """
     assert bool break byte case catch char class const continue default do double
     else enum extends float for if goto implements import is typeof int interface
     long local new object operator package private protected public return short
-    static string switch this void volatile while
+    static string switch this type void volatile while
 """.split()
 SYMBOLS = {
     "(": "LPAREN", ")": "RPAREN", "{": "LBRACE", "}": "RBRACE",

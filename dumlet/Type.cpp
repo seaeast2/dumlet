@@ -89,7 +89,7 @@ bool dumlet::Type::IsStringTy() const
 
 bool dumlet::Type::IsReflectionTy() const
 {
-	return kind_ == ETypeKind::ePrimitiveType && name_ == "Type";
+	return kind_ == ETypeKind::ePrimitiveType && name_ == "type";
 }
 
 bool dumlet::Type::IsPrimitiveTy() const

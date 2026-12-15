@@ -315,6 +315,8 @@ Type* dumlet::GenericsInstantiator::InstantiateType(GenericType* gty)
 	GenericClassDecl* gcd = context_->FindGenericClassDecl(gty->GetName());
 	if (!gcd)
 	{
+		if (gty->GetName() == "Type" && gty->GetTypeVars().empty())
+			throw DumletGenericsException(cur_err_token_, "unknown type 'Type'; use 'type' for reflection");
 		std::string err = "Generics 오류 : 타입 " + gty->GetName() + "의 정의를 찾을 수 없습니다.";
 		throw DumletGenericsException(cur_err_token_, err);
 	}

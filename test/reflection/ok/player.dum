@@ -10,7 +10,7 @@ int main() {
     if (actor is Character) printf("%s ", "Character");
     if (actor is Player) printf("%s ", "Player");
 
-    Type actual = actor.GetType();
+    type actual = actor.GetType();
     if (actual == typeof(Player)) printf("%s", actual.Name);
 
     delete actor;

@@ -264,7 +264,7 @@ bool LocalResolver::ValidateOperators()
 void LocalResolver::CheckAssignmentTarget(ExprNode* target)
 {
 	if (target->builtinSymbol && std::string(target->builtinSymbol) == "dr_name")
-        throw DumletSemaException(target->GetToken(), "Type.Name is read-only");
+        throw DumletSemaException(target->GetToken(), "type.Name is read-only");
     if (target->builtinSymbol)
         throw DumletSemaException(target->GetToken(), "string element or property is read-only");
     if (target->GetOperatorCall() && target->GetNodeKind() == EAstNodeKind::eArrayRefNode)

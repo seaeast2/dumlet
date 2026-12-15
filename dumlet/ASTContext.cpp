@@ -13,7 +13,7 @@ dumlet::ASTContext::ASTContext()
 	intty_ = new PrimitiveType("int", 4);
 	floatty_ = new PrimitiveType("float", 4);
 	stringty_ = new PrimitiveType("string", 0);
-	reflectionty_ = new PrimitiveType("Type", 4);
+	reflectionty_ = new PrimitiveType("type", 4);
 	objectty_ = new ObjectType();
 
 	arc_enabled_ = false;

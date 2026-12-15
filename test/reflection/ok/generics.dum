@@ -5,7 +5,7 @@ class Base<T> { T value; }
 class Child<T> extends Base<T> implements Read<T> {
     T get() { return value; }
 }
-<T> Type kind() { return typeof(T); }
+<T> type kind() { return typeof(T); }
 <T> bool matches(object x) { return x is T; }
 int main() {
     Child<int> c = new Child<int>();

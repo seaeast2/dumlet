@@ -239,6 +239,14 @@ class ParserTest(unittest.TestCase):
 
     def test_reflection(self):
         self.check("void f(){ a instanceof Hero; }", error="replace 'instanceof' with 'is'")
+        self.check("int main(){ Type value = typeof(int); return 0; }",
+                   error="use 'type' for reflection", compile_ir=True)
+        for source in ("int type;", "void f(int type) {}", "class type {}", "enum type { A }",
+                       "class Box<type> {}", "class C { int type; }"):
+            with self.subTest(source=source):
+                self.check(source, error="found 'type'")
+        self.check("type copy(type value) { return value; } "
+                   "void f(){ type[] values = new type[1]; values[0] = copy(typeof(int)); }")
         for expr in ["x is Player p", "x is A is B", "typeof(x + 1)"]:
             self.check("void f(){ " + expr + "; }", error="syntax error:")
         tree = self.dump("void f(){ x is Player == true; typeof(List<int>).Name; }")
