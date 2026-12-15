@@ -1,0 +1,20 @@
+// 테스트 목적: 같은 VM의 반복 실행에서 -c가 전역 초기값을 덮어쓰지 않는지 확인한다.
+
+void printf(string fmt, int n);
+class Counter {
+    int tick;
+    Counter() {
+        tick = 40;
+        printf("I%d;", tick);
+    }
+}
+Counter counter = new Counter();
+int main() {
+    counter.tick += 1;
+    printf("T%d;", counter.tick);
+    return 0;
+}
+
+/* @>> -c @<<
+>>@ -t <<@
+>>>I40;T41;T42;<<< */

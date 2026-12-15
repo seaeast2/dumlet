@@ -1,0 +1,28 @@
+// 테스트 목적: 두 인터페이스가 같은 객체를 갱신하고, 조상 직접 호출과 메서드 내부의 가상 호출을 구분한다.
+
+void printf(string fmt, int n);
+interface Readable { int read(); }
+interface Writable { void write(int n); }
+class Base {
+    int value;
+    int read() { return value + 1; }
+    int dynamicRead() { return this.read(); }
+}
+class Child extends Base implements Readable, Writable {
+    int read() { return Base.read() + 10; }
+    void write(int n) { value = n; }
+    int snapshot() { return Base.dynamicRead() * 100 + Base.read(); }
+}
+int main() {
+    local Child c = new Child();
+    Readable r = c;
+    Writable w = c;
+    w.write(4);
+    printf("%d", r.read());
+    w.write(7);
+    printf(" %d", r.read());
+    printf(" %d", c.snapshot());
+    return 0;
+}
+
+/* >>>15 18 1808<<< */

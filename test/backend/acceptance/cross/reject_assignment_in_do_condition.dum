@@ -1,0 +1,12 @@
+// 테스트 목적: 지역 범위가 있는 do-while에서도 조건 안의 대입문은 식으로 허용하지 않는다.
+// EXPECT_REJECT: parse; expected '\)' after condition
+
+int main() {
+    bool flag = false;
+    int n = 0;
+    do {
+        int step = 1;
+        n += step;
+    } while (flag = n < 3); // EXPECT_ERROR_HERE
+    return 0;
+}

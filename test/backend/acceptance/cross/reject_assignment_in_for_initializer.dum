@@ -1,0 +1,9 @@
+// 테스트 목적: 배열 순회와 함께 쓰더라도 기존 변수 대입을 for 초기화 식으로 해석하지 않는다.
+// EXPECT_REJECT: parse; expected ';' after for initializer
+
+int main() {
+    int[] a = new int[] {1, 2};
+    int i = 0;
+    for (i = 0; i < 2; i++) a[i] += 1; // EXPECT_ERROR_HERE
+    return 0;
+}

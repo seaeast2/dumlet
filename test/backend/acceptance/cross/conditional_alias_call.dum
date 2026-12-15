@@ -1,0 +1,26 @@
+// 테스트 목적: 분기로 결정된 별칭을 함수에 넘긴 뒤 이전 필드 읽기를 잘못 재사용하지 않는다.
+
+void printf(string fmt, int n);
+class Cell { int value; }
+void change(Cell target) { target.value = 7; }
+int check(bool same) {
+    Cell first = new Cell();
+    Cell second = new Cell();
+    first.value = 4;
+    second.value = 2;
+    Cell selected = second;
+    if (same) selected = first;
+    int before = first.value;
+    change(selected);
+    int result = before * 100 + first.value * 10 + second.value;
+    delete second;
+    delete first;
+    return result;
+}
+int main() {
+    printf("%d ", check(true));
+    printf("%d", check(false));
+    return 0;
+}
+
+/* >>>472 447<<< */

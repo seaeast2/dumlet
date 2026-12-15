@@ -1,0 +1,18 @@
+// 테스트 목적: Child<int>를 먼저 만들어도 두 특수화의 상속된 필드와 메서드가 서로 섞이지 않는다.
+
+void printf(string fmt, int value);
+class Parent<T> {
+    T value;
+    T read() { return value; }
+}
+class Child<T> extends Parent<T> { }
+int main() {
+    local Child<int> i = new Child<int>();
+    local Child<bool> b = new Child<bool>();
+    i.value = 23;
+    b.value = true;
+    printf("%d", i.read());
+    printf(" %d", b.read() ? 1 : 0);
+    return 0;
+}
+/* >>>23 1<<< */

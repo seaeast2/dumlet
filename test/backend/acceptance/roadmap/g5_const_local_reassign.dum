@@ -1,0 +1,8 @@
+// 테스트 목적: 초기화는 허용하고 이후 const 변경만 정확한 위치에서 거부한다.
+// EXPECT_REJECT: semantic; const|read.only|immutable
+
+int main() {
+    const int limit = 6;
+    limit = 9; // EXPECT_ERROR_HERE
+    return 0;
+}

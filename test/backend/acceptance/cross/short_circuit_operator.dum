@@ -1,0 +1,18 @@
+// 테스트 목적: 내장 단락 평가에서는 오른쪽 호출을 건너뛰고, 재정의한 &&에서는 오른쪽을 한 번 평가한다.
+
+void printf(string fmt, int n);
+int trace = 0;
+int mark(int n) { trace = trace * 10 + n; return n; }
+class Gate { bool operator&&(int n) { return n == 0; } }
+int main() {
+    local Gate gate = new Gate();
+    bool a = false && (mark(1) != 0);
+    bool b = true || (mark(2) != 0);
+    printf("%d", trace);
+    bool c = gate && mark(3);
+    printf(" %d", trace);
+    printf(" %d", (a ? 4 : 0) + (b ? 2 : 0) + (c ? 1 : 0));
+    return 0;
+}
+
+/* >>>0 3 2<<< */

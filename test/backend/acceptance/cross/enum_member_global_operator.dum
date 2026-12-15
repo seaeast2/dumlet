@@ -1,0 +1,24 @@
+// 테스트 목적: enum 마스크, 멤버 복합 대입, 인덱스 한 번 평가, 피연산자 순서별 오버로드를 함께 검사한다.
+
+void printf(string fmt, int n);
+enum Bit { Read = 1, Write = 2, Execute = 4 }
+class Mask {
+    int bits;
+    void operator|=(int n) { bits |= n; }
+    int operator&(int n) { return bits & n; }
+    bool operator[](int i) { return (bits & (1 << i)) != 0; }
+}
+int operator&(int n, Mask m) { return 100 + (n & m.bits); }
+int main() {
+    local Mask m = new Mask();
+    m.bits = 0;
+    m |= (int)(Bit.Read | Bit.Execute);
+    int i = 2;
+    printf("%d", m[i++] ? 1 : 0);
+    printf(" %d", i);
+    printf(" %d", m & 7);
+    printf(" %d", 7 & m);
+    return 0;
+}
+
+/* >>>1 3 5 105<<< */

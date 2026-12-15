@@ -1,0 +1,15 @@
+// 테스트 목적: Box<int>를 먼저 생성해도 반대 순서와 같은 값을 출력한다.
+
+void printf(string fmt, int value);
+class Box<T> { T item; }
+class Reader<T> {
+    int read(Box<int> b) { return b.item; }
+}
+int main() {
+    local Box<int> b = new Box<int>();
+    local Reader<int> r = new Reader<int>();
+    b.item = 41;
+    printf("%d", r.read(b));
+    return 0;
+}
+/* >>>41<<< */

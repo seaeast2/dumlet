@@ -1,0 +1,14 @@
+// 테스트 목적: T extends Base 제약이 직접 자식을 허용하는지 확인한다.
+
+void printf(string fmt, int value);
+class Base { int value() { return 17; } }
+class Child extends Base { int value() { return 31; } }
+class Grandchild extends Child { int value() { return 47; } }
+class Other { int value() { return 59; } }
+class BoundBox<T extends Base> { int marker() { return 13; } }
+int main() {
+    local BoundBox<Child> b = new BoundBox<Child>();
+    printf("%d", b.marker());
+    return 0;
+}
+/* >>>13<<< */

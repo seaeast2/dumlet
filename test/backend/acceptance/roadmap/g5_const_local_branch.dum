@@ -1,0 +1,10 @@
+// 테스트 목적: 초기화한 지역 const를 분기와 계산에서 읽는다.
+
+void printf(string fmt, int value);
+int main() {
+    const int limit = 6;
+    int value = limit > 5 ? limit * 2 : 0;
+    printf("%d", value);
+    return 0;
+}
+/* >>>12<<< */

@@ -1,0 +1,20 @@
+// 테스트 목적: 중복 import한 함수를 클로저 내부에서 호출하고, 배열을 do-while로 순회한다.
+
+import hello;
+import hello;
+int main() {
+    (int)->int calc = (int n)->int { return sum(n, n > 2 ? 6 : 4); };
+    int[] values = new int[] {2, 3};
+    int total = 0;
+    int i = 0;
+    do {
+        total += calc(values[i]);
+        i++;
+    } while (i < 2);
+    printf("%d", total);
+    delete values;
+    return 0;
+}
+
+/* @>> -I test/test_import @<<
+>>>15<<< */

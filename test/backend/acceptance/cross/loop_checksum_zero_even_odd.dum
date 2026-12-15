@@ -1,0 +1,18 @@
+// 테스트 목적: 0회·짝수·홀수 반복의 체크섬을 비교한다. 이 입력은 성능 재측정에서 출력 고정용으로도 쓸 수 있다.
+
+void printf(string fmt, int n);
+int score(int n) {
+    int s = 0;
+    for (int i = 0; i < n; i++) {
+        if (i % 2 == 0) s += i; else s -= i;
+    }
+    return s;
+}
+int main() {
+    printf("%d;", score(0));
+    printf("%d;", score(20000));
+    printf("%d;", score(20001));
+    return 0;
+}
+
+/* >>>0;-10000;10000;<<< */

@@ -1,0 +1,22 @@
+// 테스트 목적: 클로저가 바꾼 객체 필드를 동일 객체의 인터페이스와 원래 참조가 관찰한다.
+
+void printf(string fmt, int n);
+interface Reader { int read(); }
+class Cell implements Reader {
+    int value;
+    int read() { return value; }
+}
+int main() {
+    Cell cell = new Cell();
+    cell.value = 7;
+    Reader reader = cell;
+    ()->void mutate = ()->void { cell.value += 5; };
+    printf("%d", reader.read());
+    mutate();
+    printf(" %d", reader.read());
+    mutate();
+    printf(" %d", cell.value);
+    return 0;
+}
+
+/* >>>7 12 17<<< */

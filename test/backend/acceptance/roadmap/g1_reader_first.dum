@@ -1,0 +1,15 @@
+// 테스트 목적: Reader<int>의 멤버가 아직 생성하지 않은 Box<int>를 참조해도 해석된다.
+
+void printf(string fmt, int value);
+class Box<T> { T item; }
+class Reader<T> {
+    int read(Box<int> b) { return b.item; }
+}
+int main() {
+    local Reader<int> r = new Reader<int>();
+    local Box<int> b = new Box<int>();
+    b.item = 41;
+    printf("%d", r.read(b));
+    return 0;
+}
+/* >>>41<<< */

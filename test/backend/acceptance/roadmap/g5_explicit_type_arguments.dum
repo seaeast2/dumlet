@@ -1,0 +1,10 @@
+// 테스트 목적: 제네릭 함수의 타입 인자를 명시할 때 추론형 호출과 결과가 같다.
+
+void printf(string fmt, int value);
+<T> T identity(T value) { return value; }
+int main() {
+    printf("%d", identity<int>(31));
+    printf(" %d", identity(31));
+    return 0;
+}
+/* >>>31 31<<< */

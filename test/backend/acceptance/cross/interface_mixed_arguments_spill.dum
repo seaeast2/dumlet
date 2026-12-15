@@ -1,0 +1,29 @@
+// 테스트 목적: 인터페이스 호출에서 숨은 수신 객체의 필드와 정수·실수 초과 인자가 모두 정확히 전달된다.
+
+void printf(string fmt, int n);
+interface Mixer {
+    int measure(int a, int b, int c, int d, int e, int f, int g,
+                float h, float i, float j, float k, float l, float m,
+                float n, float o, float p);
+}
+class Weighted implements Mixer {
+    int offset;
+    Weighted() { offset = 31; }
+    int measure(int a, int b, int c, int d, int e, int f, int g,
+                float h, float i, float j, float k, float l, float m,
+                float n, float o, float p) {
+        return offset + 2*a + 3*b + 4*c + 5*d + 6*e + 7*f + 8*g
+             + 9*(int)h + 10*(int)i + 11*(int)j + 12*(int)k + 13*(int)l
+             + 14*(int)m + 15*(int)n + 16*(int)o + 17*(int)p;
+    }
+}
+int main() {
+    local Weighted implementation = new Weighted();
+    Mixer view = implementation;
+    printf("%d", view.measure(1, 2, 3, 4, 5, 6, 7,
+                              8.0f, 9.0f, 10.0f, 11.0f, 12.0f, 13.0f,
+                              14.0f, 15.0f, 16.0f));
+    return 0;
+}
+
+/* >>>1663<<< */

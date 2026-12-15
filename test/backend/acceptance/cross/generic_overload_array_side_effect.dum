@@ -1,0 +1,17 @@
+// 테스트 목적: 배열 접근과 후위 증가에서 얻은 인자와 실수 인자에 맞는 추론·오버로드를 검사한다.
+
+void printf(string fmt, int n);
+int route(int n) { return n + 10; }
+int route(float n) { return n == 2.0f ? 80 : 81; }
+<T> int score(T value) { return route(value); }
+int main() {
+    int[] values = new int[] {3, 9};
+    int i = 0;
+    printf("%d", score(values[i++]));
+    printf(" %d", score(2.0f));
+    printf(" %d", i);
+    delete values;
+    return 0;
+}
+
+/* >>>13 80 1<<< */

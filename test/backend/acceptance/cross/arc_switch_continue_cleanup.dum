@@ -1,0 +1,34 @@
+// 테스트 목적: switch의 continue와 break에서 각각 ARC 소유권이 정리되며 객체가 한 번씩 소멸한다.
+
+import refcnt;
+void printf(string fmt, int n);
+class Cell {
+    int id;
+    Cell(int n) { id = n; }
+    ~Cell() { printf("D%d", id); }
+}
+int main() {
+    for (int i = 0; i < 3; i++) {
+        clearmem();
+        switch (i) {
+            case 0: {
+                Cell skipped = new Cell(i + 1);
+                printf("L%d", skipped.id);
+                continue;
+            }
+            default: {
+                Cell regular = new Cell(i + 1);
+                printf("L%d", regular.id);
+                break;
+            }
+        }
+        clearmem();
+    }
+    clearmem();
+    printf("E%d", 0);
+    return 0;
+}
+
+/* @>> -r -I test/lib @<<
+>>@ -r <<@
+>>>L1D1L2D2L3D3E0<<< */

@@ -1,0 +1,19 @@
+// 테스트 목적: -c 없는 대조군에서 매 실행마다 전역 초기값이 다시 적용되는지 확인한다.
+
+void printf(string fmt, int n);
+class Counter {
+    int tick;
+    Counter() {
+        tick = 40;
+        printf("I%d;", tick);
+    }
+}
+Counter counter = new Counter();
+int main() {
+    counter.tick += 1;
+    printf("T%d;", counter.tick);
+    return 0;
+}
+
+/* >>@ -t <<@
+>>>I40;T41;I40;T41;<<< */

@@ -1,0 +1,20 @@
+// 테스트 목적: Box<bool>를 먼저 만들어도 두 특수화의 인터페이스 호출가 서로 섞이지 않는다.
+
+void printf(string fmt, int value);
+interface Reader<T> { T read(); }
+class Box<T> implements Reader<T> {
+    T value;
+    T read() { return value; }
+}
+int main() {
+    local Box<bool> b = new Box<bool>();
+    local Box<int> i = new Box<int>();
+    i.value = 23;
+    b.value = true;
+    Reader<int> ri = i;
+    Reader<bool> rb = b;
+    printf("%d", ri.read());
+    printf(" %d", rb.read() ? 1 : 0);
+    return 0;
+}
+/* >>>23 1<<< */

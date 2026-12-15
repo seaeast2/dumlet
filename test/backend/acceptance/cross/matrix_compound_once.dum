@@ -1,0 +1,27 @@
+// 테스트 목적: 열 길이, 두 인덱스, 우변 함수가 각각 한 번 평가되고 다른 행은 바뀌지 않는다.
+
+void printf(string fmt, int n);
+int calls = 0;
+int increment() {
+    calls += 1;
+    return 7;
+}
+int main() {
+    int width = 3;
+    int[][] matrix = new int[2][width++];
+    matrix[0][1] = 5;
+    matrix[1][1] = 30;
+    int row = 0;
+    int col = 1;
+    matrix[row++][col++] += increment();
+    printf("A%d", matrix[0][1]);
+    printf("B%d", matrix[1][1]);
+    printf("R%d", row);
+    printf("C%d", col);
+    printf("W%d", width);
+    printf("N%d", calls);
+    delete matrix;
+    return 0;
+}
+
+/* >>>A12B30R1C2W4N1<<< */

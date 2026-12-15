@@ -1,0 +1,21 @@
+// 테스트 목적: local 객체가 continue, 정상 블록 종료, break에서 한 번씩만 소멸한다.
+
+void printf(string fmt, int n);
+class Trace {
+    int id;
+    Trace(int n) { id = n; }
+    ~Trace() { printf("D%d", id); }
+}
+int main() {
+    local Trace outer = new Trace(9);
+    for (int i = 0; i < 4; i++) {
+        local Trace inner = new Trace(i + 1);
+        if (i == 0) continue;
+        if (i == 2) break;
+        printf("B%d", i);
+    }
+    printf("E%d", 9);
+    return 0;
+}
+
+/* >>>D1B1D2D3E9D9<<< */

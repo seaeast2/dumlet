@@ -1,0 +1,24 @@
+// 테스트 목적: 반환한 클로저를 함수 인자로 넘겨도 두 캡처 상태가 서로 섞이지 않는다.
+
+import boxing;
+void printf(string fmt, int n);
+()->int counter(int start) {
+    int n = start;
+    return ()->int { return n++; };
+}
+int takeTwo(()->int f) {
+    int first = f();
+    return first * 10 + f();
+}
+int main() {
+    ()->int a = counter(2);
+    ()->int b = counter(7);
+    printf("%d", takeTwo(a));
+    printf(" %d", takeTwo(b));
+    printf(" %d", a());
+    printf(" %d", b());
+    return 0;
+}
+
+/* @>> -I test/lib @<<
+>>>23 78 4 9<<< */

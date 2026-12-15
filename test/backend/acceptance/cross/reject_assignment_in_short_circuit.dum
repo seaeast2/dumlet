@@ -1,0 +1,9 @@
+// 테스트 목적: 왼쪽이 false인 단락식에서도 오른쪽의 잘못된 대입식은 파싱 단계에서 거부한다.
+// EXPECT_REJECT: parse; Expected '\)' after grouped expression
+
+class Item { int value; }
+int main() {
+    Item x = null;
+    if (false && (x = new Item()) != null) return 1; // EXPECT_ERROR_HERE
+    return 0;
+}

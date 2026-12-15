@@ -1,0 +1,21 @@
+// 테스트 목적: 실제 호스트 콜백의 인자·반환값과 동일 VM에서의 전역 초기화 1회를 확인한다.
+// 일반 VM 회귀 검사가 아니라 실제 호스트에서 -c로 컴파일한 뒤 수행하는 검수 입력이다.
+void printf(string fmt, int value);
+int dumlet_image_create(string name);
+
+class Counter {
+    int tick;
+    Counter() {
+        tick = 40;
+        printf("I%d;", tick);
+    }
+}
+Counter counter = new Counter();
+
+int main() {
+    counter.tick += 1;
+    int id = dumlet_image_create("host-ffi-probe");
+    printf("T%d", counter.tick);
+    printf("R%d;", id);
+    return 0;
+}

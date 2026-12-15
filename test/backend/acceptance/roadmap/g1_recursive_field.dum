@@ -1,0 +1,14 @@
+// 테스트 목적: 자기 특수화를 가리키는 필드가 무한 인스턴스화 없이 해석되며 같은 타입의 객체를 연결한다.
+
+void printf(string fmt, int value);
+class Node<T> { T value; Node<T> next; }
+int main() {
+    local Node<int> a = new Node<int>();
+    local Node<int> b = new Node<int>();
+    b.value = 29;
+    a.next = b;
+    printf("%d", a.next.value);
+    a.next = null;
+    return 0;
+}
+/* >>>29<<< */

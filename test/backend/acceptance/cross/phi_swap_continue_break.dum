@@ -1,0 +1,27 @@
+// 테스트 목적: 루프에서 두 값을 교환할 때 이전 값이 보존되며 continue와 break의 갱신 결과가 구분된다.
+
+void printf(string fmt, int n);
+int twist(int count) {
+    int x = 1;
+    int y = 4;
+    int total = 0;
+    int i = 0;
+    while (i < count) {
+        i++;
+        if (i == 2) continue;
+        int saved = x;
+        x = y;
+        y = saved;
+        total += x;
+        if (i == 4) break;
+    }
+    return 100 * total + 10 * x + y;
+}
+int main() {
+    printf("%d ", twist(0));
+    printf("%d ", twist(1));
+    printf("%d", twist(5));
+    return 0;
+}
+
+/* >>>14 441 941<<< */

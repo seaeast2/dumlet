@@ -1,0 +1,23 @@
+// 테스트 목적: 열거형 비트 조합을 switch에서 사용하고, switch의 break와 바깥 for의 continue를 구분한다.
+
+void printf(string fmt, int n);
+enum Permission { None, Read = 1, Write = 2, Execute = 4 }
+int main() {
+    Permission rw = Permission.Read | Permission.Write;
+    int[] codes = new int[] {1, 2, (int)rw, 4, 0};
+    int total = 0;
+    for (int i = 0; i < 5; i++) {
+        switch (codes[i]) {
+            case 1: total += 3; break;
+            case 2: continue;
+            case 3: total += 7; break;
+            default: total += 2; break;
+        }
+        total += 1;
+    }
+    printf("%d", total);
+    delete codes;
+    return 0;
+}
+
+/* >>>18<<< */

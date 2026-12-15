@@ -1,0 +1,15 @@
+// 테스트 목적: if의 거짓 간선이 곧바로 합류할 때 기존 값이 유지되고, 참 간선만 새 값을 전달한다.
+
+void printf(string fmt, int n);
+int choose(bool replace, int n) {
+    int x = n + 1;
+    if (replace) x = n + 2;
+    return x + 3;
+}
+int main() {
+    printf("%d ", choose(false, 7));
+    printf("%d", choose(true, 7));
+    return 0;
+}
+
+/* >>>11 12<<< */
