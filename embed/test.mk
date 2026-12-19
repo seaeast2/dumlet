@@ -3,6 +3,8 @@ include vm.mk
 include embed/build.mk
 .PHONY: test
 test: out/test-embed
+	$(MAKE) out/dumletc
+	out/dumletc --verify-ir -d -o out/isolation.vm embed/isolation.dum
 	timeout 10 out/test-embed
 out/test-embed: $(EMBED_SRC) $(EMBED_HEADERS) embed/test.c embed/test.mk
 	mkdir -p out

@@ -1,0 +1,16 @@
+int frame(int x, int y, int tick);
+void printf(string message);
+int total = 1;
+int main() {
+    int[] data = new int[2];
+    string message = "value";
+    int key = frame(total, 0, 0);
+    while (key >= 0) {
+        data[0] = data[0] + key;
+        total = total + data[0];
+        message = message + key;
+        printf(message);
+        key = frame(total, 0, 1);
+    }
+    return 0;
+}

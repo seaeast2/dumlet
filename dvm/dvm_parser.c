@@ -491,7 +491,11 @@ static int dvm_parse_sections(dvm_ctx* vm) {
 	}
 	else if (strcmp(cur_tok->str, ".type") == 0) {
 		pctx.cur_section = 2;
-		return dvm_parse_type_section();
+#ifdef DVM_EMBEDDED
+        return dvm_ignore_line();
+#else
+        return dvm_parse_type_section();
+#endif
 	}
 	else if (strcmp(cur_tok->str, ".size") == 0) {
 		pctx.cur_section = 3;

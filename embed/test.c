@@ -34,12 +34,42 @@ static void fail(const char *text, dvm_result expected) {
     dvm_instance_destroy(i);
 }
 
+/* Exercise the real compiler's .file/.loc/.type directives, text arena,
+ * fixed heap pools and global initializers with two live activations. */
+static void compiled(void) {
+    FILE *source = fopen("out/isolation.vm", "rb");
+    assert(source);
+    char code[65536];
+    size_t size = fread(code, 1, sizeof code, source);
+    assert(size < sizeof code && feof(source));
+    fclose(source);
+    code[size] = 0;
+    dvm_program *p = load(code);
+    int x, y;
+    for (int cycle = 0; cycle < 100; ++cycle) {
+        dvm_instance *a = node(p, &x), *b = node(p, &y);
+        assert(dvm_resume(a,0,50000,50000) == DVM_FRAME && x == 1);
+        assert(dvm_resume(b,0,50000,50000) == DVM_FRAME && y == 1);
+        assert(dvm_resume(a,2,50000,50000) == DVM_FRAME && x == 3);
+        assert(!strcmp(dvm_output(a), "value2"));
+        assert(dvm_resume(b,7,50000,50000) == DVM_FRAME && y == 8);
+        assert(!strcmp(dvm_output(b), "value7"));
+        dvm_instance_destroy(a);
+        assert(dvm_resume(b,1,50000,50000) == DVM_FRAME && y == 16);
+        assert(!strcmp(dvm_output(b), "value71"));
+        assert(dvm_resume(b,-1,50000,50000) == DVM_DONE);
+        dvm_instance_destroy(b);
+    }
+    dvm_program_release(p);
+}
+
 int main(void) {
+    compiled();
     assert(!load("bad program"));
     assert(!load(MAIN "bogus %eax\n"));
     assert(!load(MAIN "movi %bad, %eax\n"));
     dvm_program *p = load(MAIN "movi $2, %edi\n" FRAME
-        "addi %eax, %edi\n" FRAME "ret\n");
+        "addi %eax, %edi\n" FRAME "ret\n.type main.i, @function\n");
     int x = 0, y = 0;
     dvm_instance *a = node(p,&x), *b = node(p,&y);
     dvm_program_release(p);
