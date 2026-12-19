@@ -395,10 +395,25 @@ dvm_mem *dvm_mem_create(size_t size)
 	m->mem_space = calloc(1, size + TEXT_BYTES);
     if (!m->mem_space) text_error("VM allocation failed");
     text_init(m);
+#ifndef DVM_EMBEDDED
     ++active_memories;
+#endif
 	m->arc_state = dvm_emalloc(sizeof(*m->arc_state));
 	return m;
 }
+
+#ifdef DVM_EMBEDDED
+/* Borrow immutable literal metadata and the sequential type lookup table.
+ * Dynamic text slots, heap pools, stack and data are instance-local. */
+void dvm_copy_data(dvm_mem *m, dvm_mem *image) {
+    m->heap_offset = image->heap_offset;
+    memcpy(m->mem_space, image->mem_space, m->heap_offset);
+    free(m->strings->literals);
+    m->strings->literals = image->strings->literals;
+    m->strings->version = image->strings->version;
+    m->types = image->types;
+}
+#endif
 
 void dvm_mem_destroy(dvm_mem *m) {
 	if (--active_memories == 0 && heap_initialized) {

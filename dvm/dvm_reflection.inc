@@ -17,7 +17,11 @@ struct dvm_types {
 static void reflection_error(const char* reason)
 {
     fprintf(stderr, "DVM reflection error: %s\n", reason);
+#ifdef DVM_EMBEDDED
+    dvm_trap(reason);
+#else
     exit(73);
+#endif
 }
 
 static void* type_storage(size_t count, size_t size)

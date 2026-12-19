@@ -10,6 +10,9 @@
 #include <stddef.h>
 #include <assert.h>
 #include <stdarg.h>
+#ifdef DVM_EMBEDDED
+#include "guard.h"
+#endif
 
 /* dvm_htab.h */
 #define KEY_LENGTH 64

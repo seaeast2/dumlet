@@ -795,7 +795,7 @@ std::string dumlet::ASTContext::FindImportFile(const std::string& filename) cons
 {
 	for (const auto& dir : import_paths_)
 	{
-		const auto path = dir + "\\" + filename;
+		const auto path = dir + "/" + filename;
 		if (std::ifstream(path).good())
 			return path;
 	}

@@ -24,10 +24,20 @@ static void err(char* s, ...)
 	vfprintf(stderr, s, ap);
 	fprintf(stderr, "\n");
 	va_end(ap);
-	exit(1);
+#ifdef DVM_EMBEDDED
+    dvm_trap(s);
+#else
+    exit(1);
+#endif
 }
 
+#ifdef DVM_EMBEDDED
+static int source_end;
+#endif
 static char ggetc() {
+#ifdef DVM_EMBEDDED
+    if (source_pos < 0 || source_pos > source_end) dvm_trap("truncated program");
+#endif
 	assert(source);
 	return source[source_pos++];
 }
@@ -226,6 +236,9 @@ void dvm_lex_init(char* src, char* path)
 	long h;
 
 	source = src;
+#ifdef DVM_EMBEDDED
+    source_end = strlen(src);
+#endif
 	inpath = path;
 	source_pos = 0;
 	thead = Txxx;

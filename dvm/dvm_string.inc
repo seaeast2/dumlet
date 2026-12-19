@@ -29,7 +29,11 @@ struct dvm_strings {
 static void text_error(const char* reason)
 {
     fprintf(stderr, "DVM string error: %s\n", reason);
+#ifdef DVM_EMBEDDED
+    dvm_trap(reason);
+#else
     exit(72);
+#endif
 }
 
 static char* text_ptr(dvm_mem* m, int offset)

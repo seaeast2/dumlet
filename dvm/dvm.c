@@ -128,6 +128,23 @@ typedef float vm_float;
 
 /* 실행 루프 
 	instr_idx : 명령어 인덱스*/
+#ifdef DVM_EMBEDDED
+#undef OPRMEM
+#undef OPRSSEMEM
+#undef VM_STACK_PUSH
+#undef VM_STACK_POP
+#define OPRMEM(x) (*(vm_int*)dvm_address(vm->mem->mem_space, OPRMEMREF(x)))
+#define OPRSSEMEM(x) (*(vm_float*)dvm_address(vm->mem->mem_space, OPRMEMREF(x)))
+#define VM_STACK_PUSH(x) do { --vm->mem->registers[ESP].i32; *dvm_stack_slot(vm->mem->mem_space, vm->mem->registers[ESP].i32) = (x); } while (0)
+#define VM_STACK_POP(x) do { (x) = *dvm_stack_slot(vm->mem->mem_space, vm->mem->registers[ESP].i32); ++vm->mem->registers[ESP].i32; } while (0)
+#define CHECK_DIV(a,b) dvm_divisor((a),(b))
+#define SHIFT_BITS(n) ((unsigned)(n) & 31)
+#define LEFT_SHIFT(dst,n) ((dst) = (int)((unsigned)(dst) << SHIFT_BITS(n)))
+#else
+#define CHECK_DIV(a,b) (b)
+#define SHIFT_BITS(n) (n)
+#define LEFT_SHIFT(dst,n) ((dst) <<= (n))
+#endif
 static void dvm_run_loop(dvm_ctx* vm) {
 	int* inst_idx = &vm->mem->registers[EIP].i32; // eip
 	//*inst_idx = vm->prog->start;
@@ -139,8 +156,12 @@ static void dvm_run_loop(dvm_ctx* vm) {
 	dvm_operand* opr;
 
 	// inst operand[0], operand[1]
-	for (; vm->prog->instr[*inst_idx] != -0x1; ++(*inst_idx))
-	{
+	for (;; ++(*inst_idx))
+    {
+#ifdef DVM_EMBEDDED
+        dvm_check_pc(*inst_idx, vm->prog->num_instr, vm->mem->registers[ESP].i32);
+#endif
+        if (vm->prog->instr[*inst_idx] == -1) break;
 #ifdef DVM_TEST_STEP
 		const int pc = *inst_idx;
 #endif
@@ -340,25 +361,25 @@ static void dvm_run_loop(dvm_ctx* vm) {
 #ifdef VM_DEBUG_PRINT
 			printf("divirr %d, %d\n", OPRREG(0), OPRREG(1));
 #endif
-			OPRREG(1) /= OPRREG(0);
+			OPRREG(1) /= CHECK_DIV(OPRREG(1), OPRREG(0));
 			break;
 		case 0x10C: // reg => mem
 #ifdef VM_DEBUG_PRINT
 			printf("divirm %d, %d\n", OPRREG(0), OPRMEM(1));
 #endif
-			OPRMEM(1) /= OPRREG(0);
+			OPRMEM(1) /= CHECK_DIV(OPRMEM(1), OPRREG(0));
 			break;
 		case 0x20C: // mem => reg
 #ifdef VM_DEBUG_PRINT
 			printf("divimr %d, %d\n", OPRMEM(0), OPRREG(1));
 #endif
-			OPRREG(1) /= OPRMEM(0);
+			OPRREG(1) /= CHECK_DIV(OPRREG(1), OPRMEM(0));
 			break;
 		case 0x40C: // mem => mem
 #ifdef VM_DEBUG_PRINT
 			printf("divimm %d, %d\n", OPRMEM(0), OPRMEM(1));
 #endif
-			OPRMEM(1) /= OPRMEM(0);
+			OPRMEM(1) /= CHECK_DIV(OPRMEM(1), OPRMEM(0));
 			break;
 
 			/* mod   */
@@ -366,25 +387,25 @@ static void dvm_run_loop(dvm_ctx* vm) {
 #ifdef VM_DEBUG_PRINT
 			printf("modirr %d, %d\n", OPRREG(0), OPRREG(1));
 #endif
-			vm->mem->remainder = OPRREG(1) % OPRREG(0);
+			vm->mem->remainder = OPRREG(1) % CHECK_DIV(OPRREG(1), OPRREG(0));
 			break;
 		case 0x10D: // reg => mem
 #ifdef VM_DEBUG_PRINT
 			printf("modirm %d, %d\n", OPRREG(0), OPRMEM(1));
 #endif
-			vm->mem->remainder = OPRMEM(1) % OPRREG(0);
+			vm->mem->remainder = OPRMEM(1) % CHECK_DIV(OPRMEM(1), OPRREG(0));
 			break;
 		case 0x20D: // mem => reg
 #ifdef VM_DEBUG_PRINT
 			printf("modimr %d, %d\n", OPRMEM(0), OPRREG(1));
 #endif
-			vm->mem->remainder = OPRREG(1) % OPRMEM(0);
+			vm->mem->remainder = OPRREG(1) % CHECK_DIV(OPRREG(1), OPRMEM(0));
 			break;
 		case 0x40D: // mem => mem
 #ifdef VM_DEBUG_PRINT
 			printf("modimm %d, %d\n", OPRMEM(0), OPRMEM(1));
 #endif
-			vm->mem->remainder = OPRMEM(1) % OPRMEM(0);
+			vm->mem->remainder = OPRMEM(1) % CHECK_DIV(OPRMEM(1), OPRMEM(0));
 			break;
 
 			/* rem   */
@@ -495,25 +516,25 @@ static void dvm_run_loop(dvm_ctx* vm) {
 
 			/* shl   */
 		case 0x13: // reg => reg
-			OPRREG(1) <<= OPRREG(0);
+			LEFT_SHIFT(OPRREG(1), OPRREG(0));
 #ifdef VM_DEBUG_PRINT
 			printf("shlrr %d, %d\n", OPRREG(0), OPRREG(1));
 #endif
 			break;
 		case 0x113: // reg => mem
-			OPRMEM(1) <<= OPRREG(0);
+			LEFT_SHIFT(OPRMEM(1), OPRREG(0));
 #ifdef VM_DEBUG_PRINT
 			printf("shlrm %d, %d\n", OPRREG(0), OPRMEM(1));
 #endif
 			break;
 		case 0x213: // mem => reg
-			OPRREG(1) <<= OPRMEM(0);
+			LEFT_SHIFT(OPRREG(1), OPRMEM(0));
 #ifdef VM_DEBUG_PRINT
 			printf("shlmr %d, %d\n", OPRMEM(0), OPRREG(1));
 #endif
 			break;
 		case 0x413: // mem => mem
-			OPRMEM(1) <<= OPRMEM(0);
+			LEFT_SHIFT(OPRMEM(1), OPRMEM(0));
 #ifdef VM_DEBUG_PRINT
 			printf("shlmm %d, %d\n", OPRMEM(0), OPRMEM(1));
 #endif
@@ -521,25 +542,25 @@ static void dvm_run_loop(dvm_ctx* vm) {
 
 			/* shr   */
 		case 0x14: // reg => reg
-			OPRREG(1) >>= OPRREG(0);
+			OPRREG(1) >>= SHIFT_BITS(OPRREG(0));
 #ifdef VM_DEBUG_PRINT
 			printf("shrrr %d, %d\n", OPRREG(0), OPRREG(1));
 #endif
 			break;
 		case 0x114: // reg => mem
-			OPRMEM(1) >>= OPRREG(0);
+			OPRMEM(1) >>= SHIFT_BITS(OPRREG(0));
 #ifdef VM_DEBUG_PRINT
 			printf("shrrm %d, %d\n", OPRREG(0), OPRMEM(1));
 #endif
 			break;
 		case 0x214: // mem => reg
-			OPRREG(1) >>= OPRMEM(0);
+			OPRREG(1) >>= SHIFT_BITS(OPRMEM(0));
 #ifdef VM_DEBUG_PRINT
 			printf("shrmr %d, %d\n", OPRMEM(0), OPRREG(1));
 #endif
 			break;
 		case 0x414: // mem => mem
-			OPRMEM(1) >>= OPRMEM(0);
+			OPRMEM(1) >>= SHIFT_BITS(OPRMEM(0));
 #ifdef VM_DEBUG_PRINT
 			printf("shrmm %d, %d\n", OPRMEM(0), OPRMEM(1));
 #endif
@@ -580,7 +601,11 @@ static void dvm_run_loop(dvm_ctx* vm) {
 #ifdef VM_DEBUG_PRINT
 			printf("call_ex eip %d\n", *instr_idx);
 #endif
-			call_external_func(vm, OPRREG(0));
+#ifdef DVM_EMBEDDED
+        if (dvm_external(OPRREG(0))) { ++*inst_idx; return; }
+#else
+        call_external_func(vm, OPRREG(0));
+#endif
 			break;
 		case 0x17: // internal function call
 			/*
@@ -781,7 +806,11 @@ static void dvm_run_loop(dvm_ctx* vm) {
 #ifdef VM_DEBUG_PRINT
 			printf("prn %d\n", OPRREG(0));
 #endif
-			putchar(OPRREG(0));
+#ifdef DVM_EMBEDDED
+            dvm_print("%c", OPRREG(0));
+#else
+            putchar(OPRREG(0));
+#endif
 			break;
 
 			/* movf */
@@ -1019,6 +1048,9 @@ static void dvm_run_loop(dvm_ctx* vm) {
 			break;
 
 		default:
+#ifdef DVM_EMBEDDED
+            dvm_trap("invalid opcode");
+#endif
 #ifdef VM_DEBUG_PRINT
 			assert(0 && "invalid opcode");
 			printf("inst : %s \n", dvm_opcode_map[vm->prog->instr[*instr_idx]]);
@@ -2017,6 +2049,10 @@ static void dvm_debug_run_loop(dvm_ctx* vm, dvm_debug_loc_info* loc_info, int de
 #endif
 	}
 }
+
+#ifdef DVM_EMBEDDED
+void dvm_run_embedded(dvm_ctx *vm) { dvm_run_loop(vm); }
+#endif
 
 void dvm_run(dvm_ctx* vm) {
 	dvm_reset_stack(vm);

@@ -284,6 +284,7 @@ static int dvm_parse_directive(dvm_ctx* vm, const char* label) {
 				assert(0 && "invalid data type");
 			str_len = strlen(cur_tok->str);
             check_data_room(m, (str_len + 3) & -4);
+			if (str_len >= sizeof strbuf) die("literal too long");
 			strcpy(strbuf, cur_tok->str);
 			dvm_trim_double_quote(strbuf);
 			//replace_char(strbuf, '"', ' ');
@@ -527,7 +528,7 @@ static int extract_original_func_name(char* out_orign_funcname, char* in_mangled
 		size_t length = dotPosition - in_mangled_funcname;
 
 		// 추출된 부분 문자열 생성
-		out_orign_funcname[length + 1];
+		if (length >= 256) die("function name too long");
 		strncpy(out_orign_funcname, in_mangled_funcname, length);
 		out_orign_funcname[length] = '\0'; // 문자열 끝을 나타내는 널 문자 추가
 		return 0;
@@ -643,7 +644,7 @@ static int dvm_parse_operand(dvm_ctx* vm) {
 			/* ',' 일 경우 mem ref 문장안일 경우와 operand 처리일 경우로 나눌 수
 			있는데, operand 처리일 경우에믄 oprcnt 를 증가 시켜 준다. */
 			if (!is_memref) {
-				oprcnt++;
+				if (++oprcnt >= MAX_ARGS) die("too many operands");
 			}
 			token = dvm_lex_next();
 			break;
@@ -877,6 +878,9 @@ int dvm_parse_program(dvm_ctx* vm)
 
 	/*initialize*/
 	p->num_instr = 0;
+#ifdef DVM_EMBEDDED
+    memset(&pctx, 0, sizeof pctx);
+#endif
 
 	token = dvm_lex_next();
 	while(token != Txxx && token != Teof)
@@ -947,7 +951,10 @@ int dvm_parse_program(dvm_ctx* vm)
 			break;
 		
 		case Tiden:
-			if (verbose)
+#ifdef DVM_EMBEDDED
+            dvm_trap("unknown instruction");
+#endif
+            if (verbose)
 				printf("id : %s \n", cur_tok->str);
 			token = dvm_lex_next();
 			break;

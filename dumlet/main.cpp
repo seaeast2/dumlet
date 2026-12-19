@@ -115,23 +115,24 @@ int main(int argc, char** argv) try {
     bool verbose = false, init_once = false;
     bool parse_only = false, dump_ast = false, dump_tokens = false;
     std::vector<std::string> inputs;
-    std::string output;
+    std::string output, depfile;
     for (int i = 1; i < argc; ++i) {
         const std::string arg(argv[i]);
         if (arg == "--help") {
             std::cout << "dumlet [-I dir] [-r] [-d] [-init_once] [-v] [--backend=dvm] "
-                         "[--opt=0|1|2] [--regalloc=stack|linear] [--verify-ir] "
+                         "[--opt=0|1|2] [--regalloc=stack|linear] [--verify-ir] [--depfile path] "
                          "[--dump-ir=dir] [--disable-pass=name] [--unroll-factor=2|4] -o out.vm file.dum ...\n";
             return 0;
         }
         if (arg == "-o" || arg == "-r" || arg == "-v" || arg == "-init_once" ||
             arg == "--dump-ast" || arg == "--dump-tokens" || arg == "--parse-only") options.unique(arg);
-        if (arg == "-o" || arg == "-I") {
+        if (arg == "-o" || arg == "-I" || arg == "--depfile") {
             if (++i == argc || !*argv[i]) {
                 std::cerr << "Error: missing argument for " << arg << '\n';
                 return 1;
             }
             if (arg == "-o") output = argv[i];
+            else if (arg == "--depfile") depfile = argv[i];
             else context.AddImportPath(argv[i]);
         } else if (arg == "-v") verbose = true;
         else if (arg == "-init_once") init_once = true;
@@ -176,6 +177,14 @@ int main(int argc, char** argv) try {
             printer.Print(&context);
         }
         compile(sema,options,output);
+        if (!depfile.empty()) {
+            std::string paths;
+            for (const auto& source : frontend.Sources().Files()) {
+                paths += source.name;
+                paths += char(0);
+            }
+            writeFile(depfile, paths);
+        }
         if (verbose) std::cout << "End !!!!\n";
         return 0;
     } catch (const dumlet::DumletException& error) {

@@ -1,0 +1,72 @@
+#include "dvm_embed.h"
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+static dvm_action frame(void *user, int slot, int a, int b, int c, int *out) {
+    assert(slot == 55);
+    *(int *)user = a;
+    return DVM_SUSPEND;
+}
+
+static dvm_program *load(const char *text) {
+    const dvm_binding binding = {"frame",55};
+    return dvm_program_load(text, strlen(text), &binding, 1);
+}
+
+static dvm_instance *node(dvm_program *p, int *state) {
+    if (!p) fprintf(stderr, "%s\n", dvm_last_error());
+    assert(p);
+    dvm_instance *i = dvm_instance_create(p, frame, state);
+    assert(i);
+    return i;
+}
+
+#define MAIN ".text\n.globl main.i\nmain.i:\n"
+#define FRAME "call frame.iiii\n"
+static void fail(const char *text, dvm_result expected) {
+    dvm_program *p = load(text);
+    int state;
+    dvm_instance *i = node(p, &state);
+    dvm_program_release(p);
+    assert(dvm_resume(i, 0, 500000, 50000) == expected);
+    assert(dvm_resume(i, 0, 10, 1000) == DVM_ERROR);
+    dvm_instance_destroy(i);
+}
+
+int main(void) {
+    assert(!load("bad program"));
+    assert(!load(MAIN "bogus %eax\n"));
+    assert(!load(MAIN "movi %bad, %eax\n"));
+    dvm_program *p = load(MAIN "movi $2, %edi\n" FRAME
+        "addi %eax, %edi\n" FRAME "ret\n");
+    int x = 0, y = 0;
+    dvm_instance *a = node(p,&x), *b = node(p,&y);
+    dvm_program_release(p);
+    assert(dvm_resume(a,0,1000,50000) == DVM_FRAME && x == 2);
+    assert(dvm_resume(b,0,1000,50000) == DVM_FRAME && y == 2);
+    assert(dvm_resume(a,3,1000,50000) == DVM_FRAME && x == 5 && y == 2);
+    assert(dvm_resume(a,-1,1000,50000) == DVM_DONE);
+    dvm_instance_destroy(a);
+    p = load(MAIN FRAME "cmpi $0, %eax\nje main.i\nloop:\njmp loop\n");
+    a = node(p,&x);
+    dvm_instance *healthy = node(p,&y);
+    dvm_program_release(p);
+    assert(dvm_resume(a,0,1000,50000) == DVM_FRAME);
+    assert(dvm_resume(healthy,0,1000,50000) == DVM_FRAME);
+    assert(dvm_resume(a,1,1000,50000) == DVM_LIMIT);
+    dvm_instance_destroy(a);
+    assert(dvm_resume(healthy,0,1000,50000) == DVM_FRAME);
+    dvm_instance_destroy(healthy);
+    fail(MAIN "jmp main.i\n", DVM_LIMIT);
+    fail(MAIN "call main.i\n", DVM_ERROR);
+    fail(MAIN "movi $-1, %edi\ncall ds_length.ii\n", DVM_ERROR);
+    fail(MAIN "movi $-1, %eax\nmovi (%eax), %edi\n", DVM_ERROR);
+    fail(MAIN "movi $0, %esp\npush %eax\n", DVM_ERROR);
+    fail(MAIN "divi $0, %eax\n", DVM_ERROR);
+    fail(MAIN "movi $200, %edi\ncall vmalloc.iii\n", DVM_ERROR);
+    assert(dvm_resume(b,7,1000,50000) == DVM_FRAME && y == 9);
+    assert(dvm_resume(b,-1,1000,50000) == DVM_DONE);
+    dvm_instance_destroy(b);
+    puts("DVM isolation, resume, limits, faults and teardown passed");
+}

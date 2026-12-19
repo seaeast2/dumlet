@@ -199,6 +199,11 @@ void call_external_func(dvm_ctx* vm, int idx)
 }
 
 
+#ifdef DVM_EMBEDDED
+#define DVM_PRINT dvm_print
+#else
+#define DVM_PRINT printf
+#endif
 static void gprintf(dvm_ctx* vm, const char* fmt)
 {
 	int icnt = 0, fcnt = 0;
@@ -208,45 +213,49 @@ static void gprintf(dvm_ctx* vm, const char* fmt)
 	const char* p = fmt; // format 문자열 포인터
 	while (*p) // format 문자열 끝까지 반복
 	{
-		if (*p == '%') // % 기호를 만나면
+#ifdef DVM_EMBEDDED
+        if (*p == '%' && (!p[1] || (p[1] == 'f' ? fcnt : icnt) >= 5))
+            dvm_trap("invalid printf arguments");
+#endif
+        if (*p == '%') // % 기호를 만나면
 		{
 			p++; // 다음 문자로 이동
 			switch (*p) // 다음 문자에 따라 분기
 			{
 			case 'd': // 정수 출력
 			{
-				printf("%d", ireg[icnt++]);
+				DVM_PRINT("%d", ireg[icnt++]);
 				break;
 			}
 			case 'f': // 실수 출력
 			{
-				printf("%f", freg[fcnt++]);
+				DVM_PRINT("%f", freg[fcnt++]);
 				break;
 			}
 			case 'c': // 문자 출력
 			{
 				char c = (char)ireg[icnt++];
-				putchar(c); // 표준 출력 함수로 출력
+				DVM_PRINT("%c", c); // 표준 출력 함수로 출력
 				break;
 			}
 			case 's': // 문자열 출력
 			{
 				char* s = get_string(ireg[icnt++]);
 				//puts(s); // 표준 출력 함수로 출력
-				fputs(s, stdout);
+				DVM_PRINT("%s", s);
 				break;
 			}
 			default: // 그 외의 경우
 			{
-				putchar('%'); // % 기호 그대로 출력
-				putchar(*p); // 다음 문자 그대로 출력
+				DVM_PRINT("%c", '%'); // % 기호 그대로 출력
+				DVM_PRINT("%c", *p); // 다음 문자 그대로 출력
 				break;
 			}
 			}
 		}
 		else // % 기호가 아니면
 		{
-			putchar(*p); // 그대로 출력
+			DVM_PRINT("%c", *p); // 그대로 출력
 		}
 		p++; // 다음 문자로 이동
 	}

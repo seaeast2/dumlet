@@ -26,6 +26,7 @@ namespace dumlet
         std::deque<SourceFile> files_;
 
     public:
+        const std::deque<SourceFile>& Files() const { return files_; }
         const SourceFile& Add(std::string filename, std::string contents);
     };
 

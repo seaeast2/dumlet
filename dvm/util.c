@@ -62,7 +62,11 @@ void dvm_die_(char* file, char* s, ...) {
 	vfprintf(stderr, s, ap);
 	va_end(ap);
 	fputc('\n', stderr);
-	abort();
+#ifdef DVM_EMBEDDED
+    dvm_trap(s);
+#else
+    abort();
+#endif
 }
 
 // size n 만큼의 메모리 블록 1개를 생성
@@ -310,7 +314,11 @@ void istack_pop(istack* is)
 int istack_top(istack* is) {
 	if (istack_is_empty(is)) {
 		printf("stack is empty.");
-		exit(1);
+#ifdef DVM_EMBEDDED
+        dvm_trap("empty stack");
+#else
+        exit(1);
+#endif
 	}
 	return is->items[is->top];
 }

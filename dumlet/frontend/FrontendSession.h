@@ -23,6 +23,7 @@ class FrontendSession {
 public:
     explicit FrontendSession(ASTContext& context, bool parse_only)
         : context_(context), parse_only_(parse_only) {}
+    const SourceManager& Sources() const { return sources_; }
     bool Parse(const std::vector<std::string>& inputs);
     bool DumpTokens(const std::string& filename);
 };
