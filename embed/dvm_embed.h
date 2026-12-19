@@ -23,7 +23,8 @@ dvm_program *dvm_program_load(const char *code, size_t size, const dvm_binding *
 void dvm_program_release(dvm_program *);
 dvm_instance *dvm_instance_create(dvm_program *, dvm_callback, void *user);
 void dvm_instance_destroy(dvm_instance *);
-/* input becomes the suspended call's return value. Both limits are per resume. */
+/* input becomes the suspended call's return value. Limits are per resume.
+ * Time is measured in microseconds of calling-thread CPU time. */
 dvm_result dvm_resume(dvm_instance *, int input, unsigned instructions, unsigned microseconds);
 const char *dvm_output(const dvm_instance *);
 unsigned dvm_steps(const dvm_instance *);

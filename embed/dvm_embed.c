@@ -128,7 +128,9 @@ static void release(storage *arena) {
 
 static uint64_t now_us(void) {
     struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
+    /* Charge only the monotonic CPU time of the executing thread. A scheduler
+     * preemption must never permanently disable a healthy script. */
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t);
     return (uint64_t)t.tv_sec * 1000000 + t.tv_nsec / 1000;
 }
 

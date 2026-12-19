@@ -81,7 +81,10 @@ int main(void) {
     p = load(MAIN FRAME "cmpi $0, %eax\nje main.i\nloop:\njmp loop\n");
     a = node(p,&x);
     dvm_instance *healthy = node(p,&y);
+    dvm_instance *expired = node(p,&x);
     dvm_program_release(p);
+    assert(dvm_resume(expired,0,1000,0) == DVM_LIMIT);
+    dvm_instance_destroy(expired);
     assert(dvm_resume(a,0,1000,50000) == DVM_FRAME);
     assert(dvm_resume(healthy,0,1000,50000) == DVM_FRAME);
     assert(dvm_resume(a,1,1000,50000) == DVM_LIMIT);
