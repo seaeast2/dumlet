@@ -138,7 +138,10 @@ void dvm_check_pc(int pc, int count, int stack) {
     if ((unsigned)pc >= (unsigned)count) dvm_trap("invalid instruction address");
     if (stack < running->stack_min || stack > MAX_MEMORY_SIZE / 4) dvm_trap("stack exhausted");
     unsigned n = running->steps++;
-    if (n >= running->limit || (n && !(n & 255) && now_ns() >= running->deadline)) {
+    /* Time checks are for sustained computation. Short frame handlers can
+     * finish within one quantum even when a VM host reports a clock jump. */
+    enum { quantum = 1024 };
+    if (n >= running->limit || (n && n % quantum == 0 && now_ns() >= running->deadline)) {
         snprintf(error, sizeof error, "execution limit at instruction %d", pc);
         longjmp(boundary, DVM_LIMIT);
     }
