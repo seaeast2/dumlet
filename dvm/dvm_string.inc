@@ -278,13 +278,31 @@ static int text_float(dvm_mem* m, float f)
     if (isinf(f)) return f < 0 ? text_from(m, "-Infinity", 9) : text_from(m, "Infinity", 8);
     if (f == 0) return signbit(f) ? text_from(m, "-0", 2) : text_from(m, "0", 1);
     char buf[48];
+#ifdef _WIN32
     _locale_t locale = _create_locale(LC_NUMERIC, "C");
+#else
+    locale_t locale = newlocale(LC_NUMERIC_MASK, "C", (locale_t)0);
+#endif
     if (!locale) text_error("numeric locale unavailable");
+#ifndef _WIN32
+    locale_t previous = uselocale(locale);
+    if (!previous) text_error("cannot switch numeric locale");
+#endif
     for (int digits = 1; digits <= 9; ++digits) {
+#ifdef _WIN32
         _snprintf_l(buf, sizeof(buf), "%.*g", locale, digits, (double)f);
         if (_strtof_l(buf, NULL, locale) == f) break;
+#else
+        snprintf(buf, sizeof(buf), "%.*g", digits, (double)f);
+        if (strtof(buf, NULL) == f) break;
+#endif
     }
+#ifdef _WIN32
     _free_locale(locale);
+#else
+    uselocale(previous);
+    freelocale(locale);
+#endif
     return text_from(m, buf, (int)strlen(buf));
 }
 
@@ -314,7 +332,7 @@ static int text_op(dvm_mem* m, enum dvm_text_op op, int a, int b, int c)
         return 0;
     }
     case ds_int:
-        sprintf_s(buf, sizeof(buf), "%d", a);
+        snprintf(buf, sizeof(buf), "%d", a);
         return text_from(m, buf, (int)strlen(buf));
     case ds_bool: return a ? text_from(m, "true", 4) : text_from(m, "false", 5);
     case ds_float: return text_float(m, m->registers[XMM0].f32);

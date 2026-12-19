@@ -728,9 +728,9 @@ static int dvm_parse_operand(dvm_ctx* vm) {
 	// dvm_run() 에서 null 참조를 피하기 위하여 빈 포인터에 null reg를 등록해 준다.
 	for (int i = 0; i < 2; i++)	{
 		if (!tmp_opr[i].base)
-			tmp_opr[i].base = &vm->mem->nullreg;
+			tmp_opr[i].base = &vm->mem->nullreg.i32;
 		if (!tmp_opr[i].index)
-			tmp_opr[i].index = &vm->mem->nullreg;
+			tmp_opr[i].index = &vm->mem->nullreg.i32;
 	}
 
 	// operand memory 할당
@@ -840,9 +840,9 @@ static int dvm_parse_debug(dvm_ctx* vm) {
 		/*dvm_run() 에서 null 참조를 피하기 위하여 빈 포인터에 null reg를 등록해 준다.*/
 		for (int i = 0; i < 2; i++) {
 			if (!tmp_opr[i].base)
-				tmp_opr[i].base = &vm->mem->nullreg;
+				tmp_opr[i].base = &vm->mem->nullreg.i32;
 			if (!tmp_opr[i].index)
-				tmp_opr[i].index = &vm->mem->nullreg;
+				tmp_opr[i].index = &vm->mem->nullreg.i32;
 		}
 
 		/*operand memory 할당*/

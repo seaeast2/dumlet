@@ -1,7 +1,9 @@
 #ifndef DVM_EXTERNAL_FFI_H_
 #define DVM_EXTERNAL_FFI_H_
 
-#ifdef DVMFFI_EXPORTS
+#if !defined(_WIN32)
+#define DVMFFI_API
+#elif defined(DVMFFI_EXPORTS)
 #define DVMFFI_API __declspec(dllexport)
 #else
 #define DVMFFI_API __declspec(dllimport)
@@ -26,7 +28,11 @@ union reg_u {
 };
 typedef union reg_u reg_u;
 
+#ifdef _WIN32
 typedef void(__cdecl* ffi_ptr)();
+#else
+typedef void(* ffi_ptr)();
+#endif
 
 extern DVMFFI_API const char* dvm_ext_func_map[MAX_FFI];
 extern DVMFFI_API ffi_ptr ffi_ptrs[MAX_FFI];

@@ -179,8 +179,6 @@ void dvm_debug_destroy(dvm_debug* gd) {
 	for (i = 0; i < gd->num_break_point; i++) {
 		free(gd->break_points[i]);
 	}
-	if (gd->num_break_point)
-		free(gd->break_points);
 
 	free(gd->call_stack); /* 호출 스택 해제*/
 

@@ -176,10 +176,10 @@ struct istack {
 /* 꽉찬 배열(dense array)  */
 /*  배열인데, 중간에 빈틈이 생기면 맨 뒤의 값을 빈틈으로 이동시켜서 채우는 배열.
 	배열 인덱스가 고정되지 않기 때문에, 배열 인덱스를 저장하여 참조하면 안됨. */
-typedef struct darray {
+struct darray {
 	int32_t items[DENSE_ARRAY];
 	int32_t size;
-} darray;
+};
 
 /* hash table node */ 
 struct dvm_htab_node {
@@ -461,7 +461,7 @@ typedef enum {
 } Pool;
 
 /* qbe 에서 가져온 유틸리티 함수들임 */
-uint32_t dvm_hash(char*);
+uint32_t dvm_hash(const char*);
 //void die_(char*, char*, ...) __attribute__((noreturn));
 void	dvm_die_(char*, char*, ...);
 void*	dvm_emalloc(size_t);

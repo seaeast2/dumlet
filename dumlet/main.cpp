@@ -8,7 +8,14 @@
 #include "backend/dvm/Dvm.h"
 #include <cstring>
 #include <filesystem>
+#ifdef _WIN32
 #include <process.h>
+#else
+#include <unistd.h>
+#include <strings.h>
+#define _getpid getpid
+#define _stricmp strcasecmp
+#endif
 #include "frontend/FrontendSession.h"
 #include "frontend/AstDump.h"
 

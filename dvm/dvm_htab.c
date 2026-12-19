@@ -48,7 +48,7 @@ static inline unsigned int htab_hash(const char *k, const unsigned int size)
 	char *c; 
 
 	for (c = (char *)k; *c; c++)
-		hash += (hash << *c) - *c;
+		hash += (hash << ((unsigned char)*c & 31)) - *c;
 
 	return hash % size;
 }

@@ -14,6 +14,23 @@ dumlet은 C++과 Java 문법을 바탕으로 만든 스크립트 언어입니다
 
 ## 빌드와 실행
 
+### Linux와 WSL2
+
+Ubuntu 24.04에서 다음 명령으로 C++17 컴파일러와 C 가상머신을 빌드합니다. `make test`는 `test/arr_01.dum`을 컴파일하고 실행 결과가 `100`인지 확인합니다.
+
+```bash
+sudo apt install build-essential rapidjson-dev
+make -j2 test
+out/dumletc --verify-ir -o out/arr.vm test/arr_01.dum
+out/dvm out/arr.vm
+```
+
+RapidJSON 헤더를 직접 준비했다면 `make -j2 test RAPIDJSON_INCLUDE=/path/to/rapidjson/include`를 사용합니다. [Dumlet Studio](https://github.com/seaeast2/DumletStudio)에서는 서브모듈 옆의 `../rapidjson/include`를 자동으로 찾습니다.
+
+Linux 빌드는 `dumletc`와 `dvm`을 제공합니다. 호스트에 DVM을 포함할 때는 `VM`에 이 저장소 경로를 지정하고 `vm.mk`의 `DVM_SRC`와 `DVM_FLAGS`를 사용합니다. Linux용 할당기는 단일 스레드 실행을 전제로 하며 외부 함수는 정적으로 링크합니다. Windows용 드라이버와 디버거는 아래 Visual Studio 빌드를 사용합니다.
+
+### Windows
+
 1. Visual Studio에서 C++ 데스크톱 개발 도구와 Windows 10 SDK를 준비합니다. 기본 도구 집합은 VS 2019의 v142입니다.
 2. `RapidJsonIncludeDir` 환경 변수에 RapidJSON의 `include` 경로를 지정합니다. 컴파일러가 이미 `rapidjson/document.h`를 찾을 수 있다면 이 단계를 생략합니다.
 3. [dumlet.sln](dumlet.sln)을 열어 Debug와 x64를 선택하고 솔루션을 빌드합니다.

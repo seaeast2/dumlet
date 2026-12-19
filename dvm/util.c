@@ -46,7 +46,7 @@ static void** pool = ptr;
 static int nptr = 1;
 
 uint32_t
-dvm_hash(char* s) {
+dvm_hash(const char* s) {
 	uint32_t h;
 
 	for (h = 0; *s; ++s)

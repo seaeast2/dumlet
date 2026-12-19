@@ -104,9 +104,17 @@ int dvm_interpret(dvm_ctx* vm, char* filename)
 #define OPRSSEREG(x) (*(float*)opr[(x)].base)
 
 // memory : mem 에 들어 있는 value 참조
-#define OPRMEM(x) (*(int*)((int8_t*)vm->mem->mem_space + *opr[(x)].base + *opr[(x)].index * opr[(x)].scale_or_dbgfid + opr[(x)].disp_or_dbgline))
+/* VM operands are byte-addressed and may be unaligned. */
+#ifdef __GNUC__
+typedef int vm_int __attribute__((aligned(1), may_alias));
+typedef float vm_float __attribute__((aligned(1), may_alias));
+#else
+typedef int vm_int;
+typedef float vm_float;
+#endif
+#define OPRMEM(x) (*(vm_int*)((int8_t*)vm->mem->mem_space + *opr[(x)].base + *opr[(x)].index * opr[(x)].scale_or_dbgfid + opr[(x)].disp_or_dbgline))
 // memory : mem 에 들어 있는 value 참조
-#define OPRSSEMEM(x) (*(float*)((int8_t*)vm->mem->mem_space + *opr[(x)].base + *opr[(x)].index * opr[(x)].scale_or_dbgfid + opr[(x)].disp_or_dbgline))
+#define OPRSSEMEM(x) (*(vm_float*)((int8_t*)vm->mem->mem_space + *opr[(x)].base + *opr[(x)].index * opr[(x)].scale_or_dbgfid + opr[(x)].disp_or_dbgline))
 
 
 // memory reference : 주소 참조

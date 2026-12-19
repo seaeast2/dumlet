@@ -3,13 +3,11 @@
 #include "Fault.h"
 #include <string.h>
 
-// Define USE_LOCK to use the default lock implementation
-#define USE_LOCKS
-#ifdef USE_LOCKS
+#ifdef _WIN32
     #include "LockGuard.h"
     static LOCK_HANDLE _hLock;
 #else
-    #pragma message("WARNING: Define software lock.")
+    /* The Linux host runs one VM on a single thread. */
     typedef int LOCK_HANDLE;
     static LOCK_HANDLE _hLock;
 

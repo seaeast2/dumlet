@@ -1,7 +1,8 @@
 #include "dvm.h"
+#include <limits.h>
 
 // keyword map
-static char* kwmap[Ntok];
+static const char* kwmap[Ntok];
 static unsigned char lexh[1 << (32 - M)]; // 512
 static FILE* inf;
 static char* inpath;
@@ -360,10 +361,10 @@ void dvm_lex_test()
 		case Tnl:
 			break;
 		case Tconst:
-			printf("type : %i, tokens : $%d \n", token, cur_tok->num);
+			printf("type : %i, tokens : $%lld \n", token, (long long)cur_tok->num);
 			break;
 		case Tnum: 
-			printf("type : %i, tokens : %d \n", token, cur_tok->num);
+			printf("type : %i, tokens : %lld \n", token, (long long)cur_tok->num);
 			break;
 		default:
 			printf("type : %i, tokens : %s \n", token, cur_tok->str);
