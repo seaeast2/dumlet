@@ -24,7 +24,7 @@ static dvm_instance *node(dvm_program *p, int *state) {
 
 #define MAIN ".text\n.globl main.i\nmain.i:\n"
 #define FRAME "call frame.iiii\n"
-static void fail(const char *text, dvm_result expected) {
+static void fail(dvm_instance *survivor, const char *text, dvm_result expected) {
     dvm_program *p = load(text);
     int state;
     dvm_instance *i = node(p, &state);
@@ -32,6 +32,7 @@ static void fail(const char *text, dvm_result expected) {
     assert(dvm_resume(i, 0, 500000, 50000) == expected);
     assert(dvm_resume(i, 0, 10, 1000) == DVM_ERROR);
     dvm_instance_destroy(i);
+    assert(dvm_resume(survivor,0,1000,50000) == DVM_FRAME);
 }
 
 /* Exercise the real compiler's .file/.loc/.type directives, text arena,
@@ -88,17 +89,16 @@ int main(void) {
     assert(dvm_resume(a,0,1000,50000) == DVM_FRAME);
     assert(dvm_resume(healthy,0,1000,50000) == DVM_FRAME);
     assert(dvm_resume(a,1,1000,50000) == DVM_LIMIT);
-    assert(dvm_elapsed_ns(a) > 0);
     dvm_instance_destroy(a);
     assert(dvm_resume(healthy,0,1000,50000) == DVM_FRAME);
+    fail(healthy, MAIN "jmp main.i\n", DVM_LIMIT);
+    fail(healthy, MAIN "call main.i\n", DVM_ERROR);
+    fail(healthy, MAIN "movi $-1, %edi\ncall ds_length.ii\n", DVM_ERROR);
+    fail(healthy, MAIN "movi $-1, %eax\nmovi (%eax), %edi\n", DVM_ERROR);
+    fail(healthy, MAIN "movi $0, %esp\npush %eax\n", DVM_ERROR);
+    fail(healthy, MAIN "divi $0, %eax\n", DVM_ERROR);
+    fail(healthy, MAIN "movi $200, %edi\ncall vmalloc.iii\n", DVM_ERROR);
     dvm_instance_destroy(healthy);
-    fail(MAIN "jmp main.i\n", DVM_LIMIT);
-    fail(MAIN "call main.i\n", DVM_ERROR);
-    fail(MAIN "movi $-1, %edi\ncall ds_length.ii\n", DVM_ERROR);
-    fail(MAIN "movi $-1, %eax\nmovi (%eax), %edi\n", DVM_ERROR);
-    fail(MAIN "movi $0, %esp\npush %eax\n", DVM_ERROR);
-    fail(MAIN "divi $0, %eax\n", DVM_ERROR);
-    fail(MAIN "movi $200, %edi\ncall vmalloc.iii\n", DVM_ERROR);
     assert(dvm_resume(b,7,1000,50000) == DVM_FRAME && y == 9);
     assert(dvm_resume(b,-1,1000,50000) == DVM_DONE);
     dvm_instance_destroy(b);

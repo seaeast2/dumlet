@@ -32,7 +32,7 @@ struct dvm_instance {
     dvm_callback callback;
     void *user;
     unsigned steps, limit;
-    uint64_t deadline, elapsed_ns;
+    uint64_t deadline;
     int stack_min, started, finished;
     char output[4096];
     size_t written;
@@ -47,7 +47,6 @@ void dvm_copy_data(dvm_mem *, dvm_mem *);
 
 const char *dvm_last_error(void) { return error; }
 unsigned dvm_steps(const dvm_instance *i) { return i->steps; }
-uint64_t dvm_elapsed_ns(const dvm_instance *i) { return i->elapsed_ns; }
 
 /* Never block in the interpreter on a full host output pipe. */
 const char *dvm_output(const dvm_instance *i) { return i->output; }
@@ -287,7 +286,6 @@ dvm_result dvm_resume(dvm_instance *i, int input, unsigned instructions, unsigne
         default: fault = DVM_ERROR; break;
     }
     memcpy(i->saved, bank, NReg * sizeof *bank);
-    i->elapsed_ns = now_ns() - start;
     i->vm.mem->registers = i->saved;
     leave();
     if (fault) {
