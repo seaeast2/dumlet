@@ -32,7 +32,7 @@ struct dvm_instance {
     dvm_callback callback;
     void *user;
     unsigned steps, limit;
-    uint64_t deadline;
+    uint64_t deadline, elapsed_ns;
     int stack_min, started, finished;
     char output[4096];
     size_t written;
@@ -47,6 +47,7 @@ void dvm_copy_data(dvm_mem *, dvm_mem *);
 
 const char *dvm_last_error(void) { return error; }
 unsigned dvm_steps(const dvm_instance *i) { return i->steps; }
+uint64_t dvm_elapsed_ns(const dvm_instance *i) { return i->elapsed_ns; }
 
 /* Never block in the interpreter on a full host output pipe. */
 const char *dvm_output(const dvm_instance *i) { return i->output; }
@@ -126,19 +127,19 @@ static void release(storage *arena) {
     }
 }
 
-static uint64_t now_us(void) {
+static uint64_t now_ns(void) {
     struct timespec t;
     /* Charge only the monotonic CPU time of the executing thread. A scheduler
      * preemption must never permanently disable a healthy script. */
     clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t);
-    return (uint64_t)t.tv_sec * 1000000 + t.tv_nsec / 1000;
+    return (uint64_t)t.tv_sec * 1000000000 + t.tv_nsec;
 }
 
 void dvm_check_pc(int pc, int count, int stack) {
     if ((unsigned)pc >= (unsigned)count) dvm_trap("invalid instruction address");
     if (stack < running->stack_min || stack > MAX_MEMORY_SIZE / 4) dvm_trap("stack exhausted");
     unsigned n = running->steps++;
-    if (n >= running->limit || (!(n & 255) && now_us() >= running->deadline)) {
+    if (n >= running->limit || (n && !(n & 255) && now_ns() >= running->deadline)) {
         snprintf(error, sizeof error, "execution limit at instruction %d", pc);
         longjmp(boundary, DVM_LIMIT);
     }
@@ -269,8 +270,9 @@ dvm_result dvm_resume(dvm_instance *i, int input, unsigned instructions, unsigne
     i->steps = 0;
     i->written = 0;
     i->output[0] = 0;
-    i->limit = instructions;
-    i->deadline = now_us() + microseconds;
+    i->limit = microseconds ? instructions : 0;
+    const uint64_t start = now_ns();
+    i->deadline = start + (uint64_t)microseconds * 1000;
     /* Parsed operands point to registers in the program image. Only this
      * activation can use the bank. Never borrow another instance's memory. */
     dvm_reg_u *bank = i->program->image->mem->registers;
@@ -285,6 +287,7 @@ dvm_result dvm_resume(dvm_instance *i, int input, unsigned instructions, unsigne
         default: fault = DVM_ERROR; break;
     }
     memcpy(i->saved, bank, NReg * sizeof *bank);
+    i->elapsed_ns = now_ns() - start;
     i->vm.mem->registers = i->saved;
     leave();
     if (fault) {

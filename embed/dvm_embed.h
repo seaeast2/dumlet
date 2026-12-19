@@ -28,6 +28,8 @@ void dvm_instance_destroy(dvm_instance *);
 dvm_result dvm_resume(dvm_instance *, int input, unsigned instructions, unsigned microseconds);
 const char *dvm_output(const dvm_instance *);
 unsigned dvm_steps(const dvm_instance *);
+/* Calling-thread CPU time of the last resume, for aggregate scene budgets. */
+uint64_t dvm_elapsed_ns(const dvm_instance *);
 const char *dvm_last_error(void);
 #ifdef __cplusplus
 }

@@ -88,6 +88,7 @@ int main(void) {
     assert(dvm_resume(a,0,1000,50000) == DVM_FRAME);
     assert(dvm_resume(healthy,0,1000,50000) == DVM_FRAME);
     assert(dvm_resume(a,1,1000,50000) == DVM_LIMIT);
+    assert(dvm_elapsed_ns(a) > 0);
     dvm_instance_destroy(a);
     assert(dvm_resume(healthy,0,1000,50000) == DVM_FRAME);
     dvm_instance_destroy(healthy);
