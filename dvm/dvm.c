@@ -104,18 +104,24 @@ int dvm_interpret(dvm_ctx* vm, char* filename)
 #define OPRSSEREG(x) (*(float*)opr[(x)].base)
 
 // memory : mem 에 들어 있는 value 참조
-/* VM operands are byte-addressed and may be unaligned. */
+/* VM offsets are byte-addressed. GCC 4.2 for ARM926 still emits LDR/STR
+ * for aligned(1) scalar typedefs. Packed fields force safe unaligned access
+ * for both integer and floating-point operands, including read-modify-write. */
 #ifdef __GNUC__
-typedef int vm_int __attribute__((aligned(1), may_alias));
-typedef float vm_float __attribute__((aligned(1), may_alias));
+typedef union __attribute__((packed, may_alias)) {
+    int i;
+    float f;
+} vm_word;
 #else
-typedef int vm_int;
-typedef float vm_float;
+typedef union { int i; float f; } vm_word;
 #endif
-#define OPRMEM(x) (*(vm_int*)((int8_t*)vm->mem->mem_space + *opr[(x)].base + *opr[(x)].index * opr[(x)].scale_or_dbgfid + opr[(x)].disp_or_dbgline))
-// memory : mem 에 들어 있는 value 참조
-#define OPRSSEMEM(x) (*(vm_float*)((int8_t*)vm->mem->mem_space + *opr[(x)].base + *opr[(x)].index * opr[(x)].scale_or_dbgfid + opr[(x)].disp_or_dbgline))
-
+#ifdef DVM_EMBEDDED
+#define VM_OPERAND_PTR(x) dvm_address(vm->mem->mem_space, OPRMEMREF(x))
+#else
+#define VM_OPERAND_PTR(x) ((int8_t*)vm->mem->mem_space + OPRMEMREF(x))
+#endif
+#define OPRMEM(x) (((vm_word*)VM_OPERAND_PTR(x))->i)
+#define OPRSSEMEM(x) (((vm_word*)VM_OPERAND_PTR(x))->f)
 
 // memory reference : 주소 참조
 #define OPRMEMREF(x) (*opr[(x)].base + *opr[(x)].index * opr[(x)].scale_or_dbgfid + opr[(x)].disp_or_dbgline)
@@ -129,12 +135,8 @@ typedef float vm_float;
 /* 실행 루프 
 	instr_idx : 명령어 인덱스*/
 #ifdef DVM_EMBEDDED
-#undef OPRMEM
-#undef OPRSSEMEM
 #undef VM_STACK_PUSH
 #undef VM_STACK_POP
-#define OPRMEM(x) (*(vm_int*)dvm_address(vm->mem->mem_space, OPRMEMREF(x)))
-#define OPRSSEMEM(x) (*(vm_float*)dvm_address(vm->mem->mem_space, OPRMEMREF(x)))
 #define VM_STACK_PUSH(x) do { --vm->mem->registers[ESP].i32; *dvm_stack_slot(vm->mem->mem_space, vm->mem->registers[ESP].i32) = (x); } while (0)
 #define VM_STACK_POP(x) do { (x) = *dvm_stack_slot(vm->mem->mem_space, vm->mem->registers[ESP].i32); ++vm->mem->registers[ESP].i32; } while (0)
 #define CHECK_DIV(a,b) dvm_divisor((a),(b))
@@ -166,6 +168,26 @@ static void dvm_run_loop(dvm_ctx* vm) {
 		const int pc = *inst_idx;
 #endif
 		opr = vm->prog->operands[*inst_idx];
+#if defined(DVM_FAST_MOV) && !defined(DVM_EMBEDDED) && !defined(DVM_TEST_STEP) && !defined(VM_DEBUG_PRINT)
+        /* Keep frequent moves out of the sparse opcode switch. On ARM9
+         * only aligned addresses may use native word loads and stores. */
+        switch (vm->prog->instr[*inst_idx]) {
+        case 0x2:
+            OPRREG(1) = OPRREG(0);
+            continue;
+        case 0x102: {
+            void *addr = VM_OPERAND_PTR(1);
+            if ((uintptr_t)addr & 3) ((vm_word*)addr)->i = OPRREG(0);
+            else *(int32_t*)addr = OPRREG(0);
+            continue;
+        }
+        case 0x202: {
+            void *addr = VM_OPERAND_PTR(0);
+            OPRREG(1) = ((uintptr_t)addr & 3) ? ((vm_word*)addr)->i : *(int32_t*)addr;
+            continue;
+        }
+        }
+#endif
 		switch (vm->prog->instr[*inst_idx]) {
 		case 0x0:/* nop */
 			break;

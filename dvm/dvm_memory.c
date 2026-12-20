@@ -9,7 +9,10 @@
 
 // Define size of each block including meta data overhead
 #define BLOCK_32_SIZE     32 + XALLOC_BLOCK_META_DATA_SIZE
-#define BLOCK_128_SIZE    128 + XALLOC_BLOCK_META_DATA_SIZE
+#ifndef DVM_LARGE_BLOCK_SIZE
+#define DVM_LARGE_BLOCK_SIZE 128
+#endif
+#define BLOCK_128_SIZE    DVM_LARGE_BLOCK_SIZE + XALLOC_BLOCK_META_DATA_SIZE
 
 // Define individual fb_allocators
 DVM_ALLOC_DEFINE(heap32, BLOCK_32_SIZE, MAX_32_BLOCKS)
@@ -325,7 +328,7 @@ extern "C" {
 		*/
 
 		if (size < 0 || vt_num < 0 || vt_num > UINT16_MAX ||
-			size > 128 - (2 + vt_num) * ADDR_SIZE)
+			size > DVM_LARGE_BLOCK_SIZE - (2 + vt_num) * ADDR_SIZE)
 			die("Invalid heap allocation (%d bytes, %d vtables)", size, vt_num);
 		size += (ADDR_SIZE*2 + vt_num * ADDR_SIZE); /* (refcnt/vtnum + type_info) + (vtable num * 4) */
 		/* Reused reference fields and array slots must start at null. */
