@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 from compare import capture, digest, mode_flags, run, save
-from test_core import get_dl_option, get_dvm_option, split_options
+from test_core import build_tools, compile_command, compiler, get_dl_option, get_dvm_option, split_options
 
 FIXTURES = Path(__file__).resolve().parent / "acceptance"
 GROUPS = ("cross", "roadmap")
@@ -68,7 +68,7 @@ def check_reject(build, folder, source, mode, expectation):
     # The parser and full compiler use the same front-end flags; -c and -d
     # are irrelevant for the parse-only probe (and -c belongs to the driver).
     parse_options = [flag for flag in dl_options if flag not in ("-c", "-d")]
-    parsed = run(folder, "parse", [build / "dumlet.exe", *parse_options, "--parse-only", source])
+    parsed = run(folder, "parse", [compiler(build), *parse_options, "--parse-only", source])
     if expectation[0] == "parse":
         reason = reject_reason(parsed, vm, source, expectation)
     else:
@@ -78,7 +78,7 @@ def check_reject(build, folder, source, mode, expectation):
     if not reason:
         flags = mode_flags("dvm", mode) if mode != "default" else []
         compiled = run(folder, "compile",
-                       [build / "dl.exe", *flags, *dl_options, source, "-o", vm.with_suffix("")])
+                       compile_command(build, [*flags, *dl_options], source, vm.with_suffix("")))
         reason = reject_reason(compiled, vm, source, expectation)
     result = {"stage": "passed" if reason is None else reason,
               "expectedDiagnostic": [p.pattern for p in expectation[3]],
@@ -104,7 +104,7 @@ def select_cases(groups, names):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--bin", type=Path, help="directory with dl.exe, dumlet.exe and dvm.exe")
+    ap.add_argument("--bin", type=Path, help="Linux out or Windows build directory")
     ap.add_argument("--out", type=Path, help="new report directory")
     ap.add_argument("--group", choices=(*GROUPS, "all"), default="cross")
     ap.add_argument("--case", action="append", default=[], help="fixture name without .dum; repeatable")
@@ -131,7 +131,7 @@ def main():
 
     build = args.bin.resolve()
     probe = args.arc_probe.resolve() if args.arc_probe else None
-    binaries = [build / name for name in ("dl.exe", "dumlet.exe", "dvm.exe")]
+    binaries = build_tools(build)
     if probe:
         binaries.append(probe)
     for binary in binaries:

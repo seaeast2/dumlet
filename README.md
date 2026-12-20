@@ -27,7 +27,7 @@ out/dvm out/arr.vm
 
 RapidJSON 헤더를 직접 준비했다면 `make -j2 test RAPIDJSON_INCLUDE=/path/to/rapidjson/include`를 사용합니다. [Dumlet Studio](https://github.com/seaeast2/DumletStudio)에서는 서브모듈 옆의 `../rapidjson/include`를 자동으로 찾습니다.
 
-Linux 빌드는 `dumletc`와 `dvm`을 제공합니다. 호스트에 DVM을 포함할 때는 `VM`에 이 저장소 경로를 지정하고 `vm.mk`의 `DVM_SRC`와 `DVM_FLAGS`를 사용합니다. Linux용 할당기는 단일 스레드 실행을 전제로 하며 외부 함수는 정적으로 링크합니다. Windows용 드라이버와 디버거는 아래 Visual Studio 빌드를 사용합니다.
+Linux 빌드는 `dumletc`, `dvm`, `ddb`를 제공합니다. 호스트에 DVM을 포함할 때는 `VM`에 이 저장소 경로를 지정하고 `vm.mk`의 `DVM_SRC`와 `DVM_FLAGS`를 사용합니다. Linux용 할당기는 단일 스레드 실행을 전제로 하며 외부 함수는 정적으로 링크합니다. Windows용 도구는 아래 Visual Studio 빌드를 사용합니다.
 
 ### Linux 내장 DVM과 의존성 기록
 
@@ -462,7 +462,14 @@ ARC를 켜고 생성한 VM 파일은 `!arc_v2`로 시작합니다. 컴파일러�
 
 ### 중단점 사용
 
-`dl.exe`에 소스 파일을 전달하고 `-o` 뒤에 확장자를 뺀 출력 이름을 지정합니다. 디버깅할 때는 `-d`를 추가합니다. 생성된 `.obj.json`과 `.vm` 파일을 같은 위치에 두고 `ddb.exe`로 실행합니다.
+Linux에서는 `make -j2`로 세 도구를 함께 빌드합니다. 디버거만 빌드할 때는 `make -j2 out/ddb`를 사용하세요. `-d`로 생성한 `.vm`과 `.obj.json`을 같은 폴더에 둡니다.
+
+```bash
+out/dumletc -d -o out/arr.vm test/arr_01.dum
+out/ddb out/arr.vm
+```
+
+Windows에서는 `dl.exe`에 소스 파일을 전달하고 `-o` 뒤에 확장자를 뺀 출력 이름을 지정합니다. 디버깅할 때는 `-d`를 추가합니다. 생성된 `.obj.json`과 `.vm` 파일을 같은 위치에 두고 `ddb.exe`로 실행합니다.
 
 ```powershell
 .\x64Debug\dl.exe -d test\arr_01.dum -o x64Debug\out
@@ -478,6 +485,41 @@ c
 exit
 ```
 
+같은 위치에 `b 파일명 줄번호`를 다시 입력하면 중단점이 해제됩니다. 멈춘 상태에서 `p`는 지역변수와 매개변수, `n`은 다음 줄 실행, `s`는 함수 안으로 진입하는 단계 실행입니다. `exit` 또는 입력 종료로 디버거를 닫습니다.
+
+### list로 소스 보기
+
+컴파일할 때 `-d`를 지정하고 디버거에 `--source-dir`로 원본 소스 폴더를 알려주세요. import한 파일이 다른 폴더에 있으면 옵션을 반복합니다.
+
+```bash
+out/dumletc -d -I test/test_import -o out/import.vm test/import_04.dum
+out/ddb --source-dir test --source-dir test/test_import out/import.vm
+```
+
+```powershell
+.\x64Debug\dl.exe -d -I test\test_import test\import_04.dum -o x64Debug\import
+.\x64Debug\ddb.exe --source-dir test --source-dir test\test_import x64Debug\import.vm
+```
+
+디버거에서 다음 순서로 실행하면 `hello.dum`의 5행에 `=>`가 표시됩니다. 호출한 파일의 7행을 살펴본 뒤에도 `c`는 멈춘 위치에서 실행을 재개해 `hello100`을 출력합니다.
+
+```text
+b hello.dum 5
+r
+l
+list import_04.dum:7
+c
+exit
+```
+
+| 명령 | 동작 |
+|---|---|
+| `list` 또는 `l` | 현재 행 주변 최대 10줄을 표시합니다. 반복하면 다음 페이지로 이동하고 새로 멈추면 현재 행으로 돌아옵니다. |
+| `list 20` | 현재 중단된 소스 파일의 20행 주변을 표시합니다. |
+| `list hello.dum:5` | 실행 전에도 디버그 정보에 등록된 파일을 조회할 수 있습니다. 공백이 있는 파일명은 `l "my file.dum:5"`처럼 입력하세요. |
+
+상대 경로는 ddb를 실행한 폴더 기준입니다. 지정한 폴더에서 찾지 못하면 VM 파일이 있는 폴더와 현재 작업 폴더를 검색합니다. 후보가 여러 개면 원하는 파일이 있는 폴더 하나만 `--source-dir`로 지정해 다시 실행하세요. 원본이 없어도 디버깅은 계속할 수 있습니다. 디스크의 현재 내용을 표시하므로 소스를 수정했다면 다시 컴파일해 줄 번호를 맞추세요.
+
 ### 외부 루프에서 반복 실행
 
 호스트가 같은 VM에서 `main()`을 여러 번 실행한다면 `dl.exe -c`를 사용해 전역 변수 초기화를 첫 실행에만 수행할 수 있습니다. 컴파일러를 직접 호출할 때는 `-init_once`를 사용합니다. 새 프로세스를 시작하면 VM 상태도 새로 만들어집니다.
@@ -490,6 +532,22 @@ exit
 ```
 
 ## 테스트
+
+### Linux 전체 검사
+
+GCC와 Python 3.9 이상이 있는 환경에서 저장소 루트에서 실행합니다. RapidJSON이 시스템 경로에 없으면 make 명령에 `RAPIDJSON_INCLUDE=/path/to/include`를 추가하세요.
+
+```bash
+make -j2 test-linux
+python3 run_single_test.py out class_04.dum
+python3 run_test.py out --output-dir out/regression --jobs 4
+```
+
+`test-linux`는 독립형 실행, ASan·UBSan 내장 검사, 중복·간접 import의 의존성 순서, 언어 예제, 문법과 프런트엔드, 백엔드·리플렉션·문자열·표준 라이브러리의 전체 모드를 검사합니다. `out/ddb`의 중단점 설정·해제, 호출 스택, 변수 출력, 단계 실행, 재개와 입력 종료도 검사합니다. dl 명령행과 ARC 힙 probe 검사는 Windows에서 실행하세요.
+
+전체 예제 중 [Linux 기준 목록](test/linux.py)에 등록된 9건은 오류 위치·종류 또는 출력 차이가 일치할 때만 `KNOWN`으로 표시합니다. 새로운 실패가 있으면 make가 실패합니다. 모든 실패를 종료 코드에 반영하려면 위의 `run_test.py`를 사용하세요. 실패 목록은 `out/regression/test_log.txt`에 저장됩니다.
+
+### Windows 전체 검사
 
 저장소 루트에서 Python 3.9 이상으로 실행합니다. 별도 패키지는 필요하지 않습니다.
 

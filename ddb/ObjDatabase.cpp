@@ -1,4 +1,4 @@
-
+ï»¿
 #include <iostream>
 #include <string>
 #include <cstdio>
@@ -45,14 +45,14 @@ bool ObjDatabase::Load(std::string obj_filename)
 
     FILE* fp = fopen(obj_filename_.c_str(), "rb");
 
-	// ÆÄÀÏ ³»¿ëÀ» ¹®ÀÚ¿­·Î ¿­±â
+	// íŒŒì¼ ë‚´ìš©ì„ ë¬¸ìì—´ë¡œ ì—´ê¸°
     if (!fp)
     {
-        std::cerr << "ÆÄÀÏÀ» ¿­ ¼ö ¾ø½À´Ï´Ù: " << obj_filename_ << std::endl;
+        std::cerr << "íŒŒì¼ì„ ì—´ ìˆ˜ ì—†ìŠµë‹ˆë‹¤: " << obj_filename_ << std::endl;
         return false;
     }
 
-    // ÆÄÀÏÀ» ÀĞÀ» ¹öÆÛ ÁØºñ (¿¹: 64KB)
+    // íŒŒì¼ì„ ì½ì„ ë²„í¼ ì¤€ë¹„ (ì˜ˆ: 64KB)
     char readBuffer[65536];
     FileReadStream is(fp, readBuffer, sizeof(readBuffer));
 
@@ -66,6 +66,10 @@ bool ObjDatabase::Load(std::string obj_filename)
 
     doc_->ParseStream(is);
     fclose(fp);
+    if (doc_->HasParseError() || !doc_->IsObject() || !doc_->HasMember("debug_infos")) {
+        std::cerr << "Invalid debug information: " << obj_filename_ << std::endl;
+        return false;
+    }
 
 	return true;
 }
@@ -75,7 +79,7 @@ void ObjDatabase::Print()
     if (!doc_)
         return;
 
-    // JSON µ¥ÀÌÅÍ ÃßÃâ ¿¹Á¦
+    // JSON ë°ì´í„° ì¶”ì¶œ ì˜ˆì œ
     if (doc_->HasMember("type_infos")) {
         const Value& type_infos = (*doc_)["type_infos"];
         for (Value::ConstMemberIterator itr = type_infos.MemberBegin(); itr != type_infos.MemberEnd(); ++itr) {
@@ -152,7 +156,7 @@ void ObjDatabase::Print()
 
 VarInfo ObjDatabase::GetLocalVar(std::string local_var)
 {
-    // TODO : Áö¿ª º¯¼ö Á¤º¸ ºÒ·¯¿À±â
+    // TODO : ì§€ì—­ ë³€ìˆ˜ ì •ë³´ ë¶ˆëŸ¬ì˜¤ê¸°
     return VarInfo();
 }
 
@@ -163,18 +167,18 @@ std::vector<VarInfo> ObjDatabase::GetLocalVars()
         return local_varinfos;
     
     if (!doc_->HasMember("debug_infos")) 
-        std::cerr << "µğ¹ö±× Á¤º¸ ÆÄÀÏ¿¡¼­ debug_infos Ç×¸ñÀ» Ã£À» ¼ö ¾ø½À´Ï´Ù." << std::endl;
+        std::cerr << "ë””ë²„ê·¸ ì •ë³´ íŒŒì¼ì—ì„œ debug_infos í•­ëª©ì„ ì°¾ì„ ìˆ˜ ì—†ìŠµë‹ˆë‹¤." << std::endl;
     const Value& debug_infos = (*doc_)["debug_infos"];
     if (!debug_infos.HasMember(cur_source_file_.c_str()))
-        std::cerr << "µğ¹ö±× Á¤º¸ ÆÄÀÏ¿¡¼­ ¼Ò½ºÆÄÀÏ " << cur_source_file_ << "ÀÇ Á¤º¸¸¦ Ã£À» ¼ö ¾ø½À´Ï´Ù." << std::endl;
+        std::cerr << "ë””ë²„ê·¸ ì •ë³´ íŒŒì¼ì—ì„œ ì†ŒìŠ¤íŒŒì¼ " << cur_source_file_ << "ì˜ ì •ë³´ë¥¼ ì°¾ì„ ìˆ˜ ì—†ìŠµë‹ˆë‹¤." << std::endl;
     const Value& source_file_info = debug_infos[cur_source_file_.c_str()];
     if (!source_file_info.HasMember(cur_func_.c_str()))
-        std::cerr << "µğ¹ö±× Á¤º¸ ÆÄÀÏ¿¡¼­ ¼Ò½ºÆÄÀÏ " << cur_source_file_ << "ÀÇ ³»ºÎ¿¡¼­ ÇÔ¼ö " << cur_func_ << "ÀÇ Á¤º¸¸¦ Ã£À» ¼ö ¾ø½À´Ï´Ù." << std::endl;
+        std::cerr << "ë””ë²„ê·¸ ì •ë³´ íŒŒì¼ì—ì„œ ì†ŒìŠ¤íŒŒì¼ " << cur_source_file_ << "ì˜ ë‚´ë¶€ì—ì„œ í•¨ìˆ˜ " << cur_func_ << "ì˜ ì •ë³´ë¥¼ ì°¾ì„ ìˆ˜ ì—†ìŠµë‹ˆë‹¤." << std::endl;
     const Value& func_info = source_file_info[cur_func_.c_str()];
 
-    // Áö¿ªº¯¼ö ¾ò±â
+    // ì§€ì—­ë³€ìˆ˜ ì–»ê¸°
     if (!func_info.HasMember("locals"))
-        std::cerr << "µğ¹ö±× Á¤º¸ ÆÄÀÏ¿¡¼­ ÇÔ¼ö " << cur_func_ << "ÀÇ Áö¿ª º¯¼ö Á¤º¸¸¦ Ã£À» ¼ö ¾ø½À´Ï´Ù." << std::endl;
+        std::cerr << "ë””ë²„ê·¸ ì •ë³´ íŒŒì¼ì—ì„œ í•¨ìˆ˜ " << cur_func_ << "ì˜ ì§€ì—­ ë³€ìˆ˜ ì •ë³´ë¥¼ ì°¾ì„ ìˆ˜ ì—†ìŠµë‹ˆë‹¤." << std::endl;
     const Value& locals = func_info["locals"];
     for (SizeType i = 0; i < locals.Size(); i++)
     {
@@ -198,18 +202,18 @@ std::vector<VarInfo> ObjDatabase::GetParamVars()
         return param_varinfos;
 
     if (!doc_->HasMember("debug_infos"))
-        std::cerr << "µğ¹ö±× Á¤º¸ ÆÄÀÏ¿¡¼­ debug_infos Ç×¸ñÀ» Ã£À» ¼ö ¾ø½À´Ï´Ù." << std::endl;
+        std::cerr << "ë””ë²„ê·¸ ì •ë³´ íŒŒì¼ì—ì„œ debug_infos í•­ëª©ì„ ì°¾ì„ ìˆ˜ ì—†ìŠµë‹ˆë‹¤." << std::endl;
     const Value& debug_infos = (*doc_)["debug_infos"];
     if (!debug_infos.HasMember(cur_source_file_.c_str()))
-        std::cerr << "µğ¹ö±× Á¤º¸ ÆÄÀÏ¿¡¼­ ¼Ò½ºÆÄÀÏ " << cur_source_file_ << "ÀÇ Á¤º¸¸¦ Ã£À» ¼ö ¾ø½À´Ï´Ù." << std::endl;
+        std::cerr << "ë””ë²„ê·¸ ì •ë³´ íŒŒì¼ì—ì„œ ì†ŒìŠ¤íŒŒì¼ " << cur_source_file_ << "ì˜ ì •ë³´ë¥¼ ì°¾ì„ ìˆ˜ ì—†ìŠµë‹ˆë‹¤." << std::endl;
     const Value& source_file_info = debug_infos[cur_source_file_.c_str()];
     if (!source_file_info.HasMember(cur_func_.c_str()))
-        std::cerr << "µğ¹ö±× Á¤º¸ ÆÄÀÏ¿¡¼­ ¼Ò½ºÆÄÀÏ " << cur_source_file_ << "ÀÇ ³»ºÎ¿¡¼­ ÇÔ¼ö " << cur_func_ << "ÀÇ Á¤º¸¸¦ Ã£À» ¼ö ¾ø½À´Ï´Ù." << std::endl;
+        std::cerr << "ë””ë²„ê·¸ ì •ë³´ íŒŒì¼ì—ì„œ ì†ŒìŠ¤íŒŒì¼ " << cur_source_file_ << "ì˜ ë‚´ë¶€ì—ì„œ í•¨ìˆ˜ " << cur_func_ << "ì˜ ì •ë³´ë¥¼ ì°¾ì„ ìˆ˜ ì—†ìŠµë‹ˆë‹¤." << std::endl;
     const Value& func_info = source_file_info[cur_func_.c_str()];
 
-    // ÆÄ¶ó¹ÌÅÍ º¯¼ö ¾ò±â
+    // íŒŒë¼ë¯¸í„° ë³€ìˆ˜ ì–»ê¸°
     if (!func_info.HasMember("params"))
-        std::cerr << "µğ¹ö±× Á¤º¸ ÆÄÀÏ¿¡¼­ ÇÔ¼ö " << cur_func_ << "ÀÇ ÇÔ¼ö ÀÎÀÚÀÇ º¯¼ö Á¤º¸¸¦ Ã£À» ¼ö ¾ø½À´Ï´Ù." << std::endl;
+        std::cerr << "ë””ë²„ê·¸ ì •ë³´ íŒŒì¼ì—ì„œ í•¨ìˆ˜ " << cur_func_ << "ì˜ í•¨ìˆ˜ ì¸ìì˜ ë³€ìˆ˜ ì •ë³´ë¥¼ ì°¾ì„ ìˆ˜ ì—†ìŠµë‹ˆë‹¤." << std::endl;
     const Value& params = func_info["params"];
     for (SizeType i = 0; i < params.Size(); i++)
     {
@@ -228,21 +232,21 @@ std::vector<int> ObjDatabase::GetLines()
         return vec_lines;
 
     if (!doc_->HasMember("debug_infos"))
-        std::cerr << "µğ¹ö±× Á¤º¸ ÆÄÀÏ¿¡¼­ debug_infos Ç×¸ñÀ» Ã£À» ¼ö ¾ø½À´Ï´Ù." << std::endl;
+        std::cerr << "ë””ë²„ê·¸ ì •ë³´ íŒŒì¼ì—ì„œ debug_infos í•­ëª©ì„ ì°¾ì„ ìˆ˜ ì—†ìŠµë‹ˆë‹¤." << std::endl;
     const Value& debug_infos = (*doc_)["debug_infos"];
     if (!debug_infos.HasMember(cur_source_file_.c_str()))
-        std::cerr << "µğ¹ö±× Á¤º¸ ÆÄÀÏ¿¡¼­ ¼Ò½ºÆÄÀÏ " << cur_source_file_ << "ÀÇ Á¤º¸¸¦ Ã£À» ¼ö ¾ø½À´Ï´Ù." << std::endl;
+        std::cerr << "ë””ë²„ê·¸ ì •ë³´ íŒŒì¼ì—ì„œ ì†ŒìŠ¤íŒŒì¼ " << cur_source_file_ << "ì˜ ì •ë³´ë¥¼ ì°¾ì„ ìˆ˜ ì—†ìŠµë‹ˆë‹¤." << std::endl;
     const Value& source_file_info = debug_infos[cur_source_file_.c_str()];
     if (!source_file_info.HasMember(cur_func_.c_str()))
-        std::cerr << "µğ¹ö±× Á¤º¸ ÆÄÀÏ¿¡¼­ ¼Ò½ºÆÄÀÏ " << cur_source_file_ << "ÀÇ ³»ºÎ¿¡¼­ ÇÔ¼ö " << cur_func_ << "ÀÇ Á¤º¸¸¦ Ã£À» ¼ö ¾ø½À´Ï´Ù." << std::endl;
+        std::cerr << "ë””ë²„ê·¸ ì •ë³´ íŒŒì¼ì—ì„œ ì†ŒìŠ¤íŒŒì¼ " << cur_source_file_ << "ì˜ ë‚´ë¶€ì—ì„œ í•¨ìˆ˜ " << cur_func_ << "ì˜ ì •ë³´ë¥¼ ì°¾ì„ ìˆ˜ ì—†ìŠµë‹ˆë‹¤." << std::endl;
     const Value& func_info = source_file_info[cur_func_.c_str()];
 
-    // ¶óÀÎ ¸ñ·Ï ¾ò±â
+    // ë¼ì¸ ëª©ë¡ ì–»ê¸°
     if (!func_info.HasMember("line_infos"))
-        std::cerr << "µğ¹ö±× Á¤º¸ ÆÄÀÏ¿¡¼­ ÇÔ¼ö " << cur_func_ << "ÀÇ ¶óÀÎ Á¤º¸¸¦ Ã£À» ¼ö ¾ø½À´Ï´Ù." << std::endl;
+        std::cerr << "ë””ë²„ê·¸ ì •ë³´ íŒŒì¼ì—ì„œ í•¨ìˆ˜ " << cur_func_ << "ì˜ ë¼ì¸ ì •ë³´ë¥¼ ì°¾ì„ ìˆ˜ ì—†ìŠµë‹ˆë‹¤." << std::endl;
     const Value& line_infos = func_info["line_infos"];
     if (!line_infos.HasMember("lines"))
-        std::cerr << "µğ¹ö±× Á¤º¸ ÆÄÀÏ¿¡¼­ ÇÔ¼ö " << cur_func_ << "ÀÇ ¶óÀÎ ¸ñ·Ï Á¤º¸¸¦ Ã£À» ¼ö ¾ø½À´Ï´Ù." << std::endl;
+        std::cerr << "ë””ë²„ê·¸ ì •ë³´ íŒŒì¼ì—ì„œ í•¨ìˆ˜ " << cur_func_ << "ì˜ ë¼ì¸ ëª©ë¡ ì •ë³´ë¥¼ ì°¾ì„ ìˆ˜ ì—†ìŠµë‹ˆë‹¤." << std::endl;
     const Value& lines = line_infos["lines"];
     for (SizeType i = 0; i < lines.Size(); i++)
     {

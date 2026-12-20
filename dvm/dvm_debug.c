@@ -138,13 +138,9 @@ int dvm_debug_remove_break_point(dvm_debug* gd, int file_id, int line) {
 		if (gd->break_points[i]->file_id == file_id &&
 			gd->break_points[i]->line == line) {
 			free(gd->break_points[i]);
-			if (i == gd->num_break_point-1)
-				gd->break_points[i] = 0;
-			else {
-				gd->break_points[i] = gd->break_points[gd->num_break_point - 1];
-				gd->break_points[gd->num_break_point - 1] = 0;
-				--gd->num_break_point;
-			}
+			--gd->num_break_point;
+			gd->break_points[i] = gd->break_points[gd->num_break_point];
+			gd->break_points[gd->num_break_point] = NULL;
 			return 1;
 		}
 	}

@@ -10,7 +10,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "backend"))
 from acceptance import MODES, check_reject, read_case
 from arc.run import audit
-from compare import ROOT, capture, digest, save
+from compare import ROOT, suite_tools, capture, digest, save
 
 GROUPS = ("collections", "math", "algorithms", "integration", "negative")
 IMPORTS = " ".join(f"-I stdlib/{name}" for name in ("core", "collections", "math", "algorithms"))
@@ -129,14 +129,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bin", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True, help="new output directory")
-    parser.add_argument("--probe", type=Path, required=True, help="matching arc/probe.exe")
+    parser.add_argument("--probe", type=Path, help="matching arc/probe.exe")
     parser.add_argument("--all-modes", action="store_true")
     parser.add_argument("--case", action="append", default=[], help="fixture stem, repeatable")
     parser.add_argument("--seed", type=int, default=704)
     parser.add_argument("--jobs", type=int, default=3)
     args = parser.parse_args()
-    build, probe, out = args.bin.resolve(), args.probe.resolve(), args.out.resolve()
-    tools = [build / name for name in ("dl.exe", "dumlet.exe", "dvm.exe")] + [probe]
+    build, out = args.bin.resolve(), args.out.resolve()
+    probe, tools = suite_tools(parser, build, args.probe)
     modules = sorted((ROOT / "stdlib").rglob("*.dum"))
     for name in ("boxing.dum", "refcnt.dum"):
         if digest(ROOT / "stdlib/core" / name) != digest(ROOT / "test/lib" / name):
@@ -162,7 +162,7 @@ def main():
         result = (check_reject(build, folder, src, mode, rejection) if rejection
                   else capture(build, folder, src, "dvm", mode))
         stage, heap = result["stage"], None
-        if not rejection and stage == "passed":
+        if probe and not rejection and stage == "passed":
             flags = result["execute"]["argv"][1:-1]
             heap, errors = audit(probe, folder, result, vm_flags=flags,
                                  require_alloc=rel.stem != "scalars")

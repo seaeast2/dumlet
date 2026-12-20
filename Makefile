@@ -7,9 +7,11 @@ SOURCES := $(shell find dumlet -name '*.cpp' | sort)
 OBJ := $(patsubst %.cpp,out/%.o,$(SOURCES))
 VM := .
 include vm.mk
+VM_OBJ := $(patsubst ./%.c,out/runtime/%.o,$(DVM_SRC))
+DDB_OBJ := $(patsubst ddb/%.cpp,out/debugger/%.o,$(wildcard ddb/*.cpp))
 
 .PHONY: all test clean
-all: out/dumletc out/dvm
+all: out/dumletc out/dvm out/ddb
 
 out/dumletc: $(OBJ)
 	$(CXX) $(LDFLAGS) $^ -o $@
@@ -17,11 +19,22 @@ out/dumletc: $(OBJ)
 out/%.o: %.cpp Makefile
 	@mkdir -p $(@D)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Idumlet -MMD -MP -c $< -o $@
--include $(OBJ:.o=.d)
 
-out/dvm: $(DVM_SRC) dvm/dvmi.c $(wildcard dvm/include/*.h dvm/*.inc dvm/*.h dvm_ffi/include/*.h dvm/allocator/*.h) vm.mk Makefile
-	@mkdir -p out
-	$(CC) $(CFLAGS) $(DVM_FLAGS) $(filter %.c,$^) $(LDFLAGS) -lm -o $@
+out/runtime/%.o: %.c vm.mk Makefile
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(DVM_FLAGS) -MMD -MP -c $< -o $@
+
+out/debugger/%.o: ddb/%.cpp vm.mk Makefile
+	@mkdir -p $(@D)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 $(filter -I%,$(DVM_FLAGS)) -MMD -MP -c $< -o $@
+
+-include $(OBJ:.o=.d) $(VM_OBJ:.o=.d) out/runtime/dvm/dvmi.d $(DDB_OBJ:.o=.d)
+
+out/dvm: out/runtime/dvm/dvmi.o $(VM_OBJ)
+	$(CC) $(CFLAGS) $(LDFLAGS) $^ -lm -o $@
+
+out/ddb: $(DDB_OBJ) $(VM_OBJ)
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) $^ -lm -o $@
 
 test: all
 	out/dumletc --verify-ir -o out/arr.vm test/arr_01.dum
@@ -30,3 +43,8 @@ test: all
 
 clean:
 	rm -rf out
+
+.PHONY: test-linux
+test-linux: test
+	$(MAKE) -f embed/test.mk test
+	python3 test/linux.py

@@ -29,10 +29,12 @@ class ExecutionTest(unittest.TestCase):
             )
             for name, flags in (("default", []), ("stack", ["--opt=0", "--regalloc=stack"])):
                 with self.subTest(mode=name):
-                    invoke("dl.exe", *flags, source, "-o", root / name)
                     bytecode = root / f"{name}.vm"
+                    linux = COMPILER.name == "dumletc"
+                    invoke("dumletc" if linux else "dl.exe", *flags, source, "-o",
+                           bytecode if linux else root / name)
                     self.assertGreater(bytecode.stat().st_size, 0)
-                    self.assertEqual(invoke("dvm.exe", bytecode), expected)
+                    self.assertEqual(invoke("dvm" if linux else "dvm.exe", bytecode), expected)
 
     def test_conditional(self):
         self.check_output("""

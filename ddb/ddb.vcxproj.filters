@@ -19,6 +19,7 @@
     <ClCompile Include="DebugCommander.cpp">
       <Filter>src</Filter>
     </ClCompile>
+    <ClCompile Include="SourceListing.cpp"><Filter>src</Filter></ClCompile>
     <ClCompile Include="Utils.cpp">
       <Filter>src</Filter>
     </ClCompile>
@@ -30,6 +31,7 @@
     <ClInclude Include="DebugCommander.h">
       <Filter>include</Filter>
     </ClInclude>
+    <ClInclude Include="SourceListing.h"><Filter>include</Filter></ClInclude>
     <ClInclude Include="Utils.h">
       <Filter>include</Filter>
     </ClInclude>

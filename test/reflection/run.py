@@ -8,7 +8,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "backend"))
 from acceptance import MODES, check_reject, read_case
 from arc.heaps import audit
-from compare import ROOT, capture, digest, save
+from compare import ROOT, suite_tools, capture, digest, save
 
 
 def inputs(out, selection):
@@ -50,17 +50,17 @@ def inputs(out, selection):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--bin", type=Path, required=True)
-    ap.add_argument("--probe", type=Path, required=True)
+    ap.add_argument("--probe", type=Path)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--jobs", type=int, default=2)
     ap.add_argument("--case", action="append", default=[])
     ap.add_argument("--all-modes", action="store_true")
     args = ap.parse_args()
-    build, probe, out = args.bin.resolve(), args.probe.resolve(), args.out.resolve()
+    build, out = args.bin.resolve(), args.out.resolve()
     out.mkdir(parents=True, exist_ok=False)
     modes = MODES if args.all_modes else ("0-stack", "2-linear")
     cases = list(inputs(out, args.case))
-    tools = [build / name for name in ("dl.exe", "dumlet.exe", "dvm.exe", "dvm_ffi.dll")] + [probe]
+    probe, tools = suite_tools(ap, build, args.probe, dll=True)
     save(out / "manifest.json", dict(modes=modes, tools={str(p): digest(p) for p in tools},
          modules={str(p.relative_to(ROOT)): digest(p) for p in (ROOT / "stdlib").rglob("*.dum")},
          inputs={str(p.relative_to(out)): digest(p) for _, _, p, _, _ in cases}))
@@ -78,7 +78,7 @@ def main():
                     and not proc["stdout"] and proc["stderr"].replace("\r\n", "\n").endswith(runtime)):
                 stage = "passed"
             save(folder / "runtime.json", dict(expected=runtime, stage=stage))
-        elif not negative and stage == "passed":
+        elif probe and not negative and stage == "passed":
             strings, heap, errors = audit(probe, folder, result)
             if rel.stem == "primitives" and heap and heap["alloc"]:
                 errors.append("typeof-constructed-an-object")

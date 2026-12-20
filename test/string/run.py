@@ -9,7 +9,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "backend"))
 from acceptance import MODES, check_reject, read_case
-from compare import ROOT, capture, digest, save
+from compare import ROOT, suite_tools, capture, digest, save
 from arc.heaps import audit
 
 GROUPS = ("core", "integration", "text", "negative", "runtime")
@@ -72,14 +72,14 @@ def inputs(out, seed):
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--bin", required=True, type=Path)
-    ap.add_argument("--probe", required=True, type=Path)
+    ap.add_argument("--probe", type=Path)
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--seed", type=int, default=704)
     ap.add_argument("--case", action="append", default=[])
     ap.add_argument("--all-modes", action="store_true")
     ap.add_argument("--jobs", type=int, default=3)
     args = ap.parse_args()
-    build, probe, out = args.bin.resolve(), args.probe.resolve(), args.out.resolve()
+    build, out = args.bin.resolve(), args.out.resolve()
     modes = MODES if args.all_modes else ("0-stack", "2-linear")
     out.mkdir(parents=True, exist_ok=False)
     cases = list(inputs(out, args.seed))
@@ -88,7 +88,7 @@ def main():
         if missing:
             ap.error(f"unknown cases: {sorted(missing)}")
         cases = [case for case in cases if case[0].stem in args.case]
-    tools = [build / f for f in ("dumlet.exe", "dl.exe", "dvm.exe", "dvm_ffi.dll")] + [probe]
+    probe, tools = suite_tools(ap, build, args.probe, dll=True)
     save(out / "manifest.json", dict(seed=args.seed, modes=modes,
          tools={str(p): digest(p) for p in tools},
          modules={str(p.relative_to(ROOT)): digest(p) for p in (ROOT / "stdlib").rglob("*.dum")},
@@ -108,7 +108,7 @@ def main():
                     and not proc["stdout"] and proc["stderr"].replace("\r\n", "\n") == expected):
                 stage = "passed"
             save(folder / "runtime.json", dict(expected=expected, stage=stage))
-        elif not reject and stage == "passed":
+        elif probe and not reject and stage == "passed":
             text, heap, errors = audit(probe, folder, result)
             if errors:
                 stage = ",".join(errors)

@@ -9,6 +9,29 @@ ROOT = Path(__file__).resolve().parent
 TESTS = ROOT / "test"
 
 
+def compiler(build):
+    return build / ("dumletc" if (build / "dumletc").is_file() else "dumlet.exe")
+
+
+def player(build):
+    return build / ("dvm" if compiler(build).name == "dumletc" else "dvm.exe")
+
+
+def build_tools(build):
+    if compiler(build).name == "dumletc":
+        return [compiler(build), player(build)]
+    return [build / "dl.exe", compiler(build), player(build)]
+
+
+def compile_command(build, flags, source, base):
+    if compiler(build).name != "dumletc":
+        return [build / "dl.exe", *flags, source, "-o", base]
+    # Fixtures contain Windows import paths and dl's shorthand for -init_once.
+    options = ["-init_once" if flag == "-c" else flag.replace("\\", "/")
+               for flag in flags]
+    return [compiler(build), *options, source, "-o", Path(str(base) + ".vm")]
+
+
 def get_dl_option(contents):
     match = re.search(r"@>>\s*(.*?)\s*@<<", contents, re.DOTALL)
     return match.group(1) if match else ""
@@ -78,11 +101,11 @@ def run_test(build, source, output):
         for path in (vm, obj):
             path.unlink(missing_ok=True)
         flags = split_options(get_dl_option(contents))
-        invoke([build / "dl.exe", *flags, source, "-o", base])
+        invoke(compile_command(build, flags, source, base))
         for path in ([vm, obj] if "-d" in flags else [vm]):
             if not path.is_file() or not path.stat().st_size:
                 return f"missing or empty output {path.name}"
-        actual = invoke([build / "dvm.exe", *split_options(get_dvm_option(contents)), vm])
+        actual = invoke([player(build), *split_options(get_dvm_option(contents)), vm])
         if actual != expected.group(1):
             return f"expected {expected.group(1)!r}, got {actual!r}"
     except (OSError, RuntimeError, subprocess.TimeoutExpired, ValueError) as error:
@@ -92,7 +115,7 @@ def run_test(build, source, output):
 
 def main(single=False):
     parser = argparse.ArgumentParser()
-    parser.add_argument("build", type=Path, help="directory containing dl.exe and dvm.exe")
+    parser.add_argument("build", type=Path, help="Linux out or Windows build directory")
     if single:
         parser.add_argument("filename", help="one file in test/")
     else:
@@ -100,9 +123,12 @@ def main(single=False):
     parser.add_argument("--output-dir", type=Path, help="directory for VM, debug files and test_log.txt")
     args = parser.parse_args()
     build = args.build.resolve()
-    for name in ("dl.exe", "dumlet.exe", "dvm.exe", "dvm_ffi.dll"):
-        if not (build / name).is_file():
-            parser.error(f"cannot find {build / name}")
+    tools = build_tools(build)
+    if compiler(build).suffix == ".exe":
+        tools.append(build / "dvm_ffi.dll")
+    for tool in tools:
+        if not tool.is_file():
+            parser.error(f"cannot find {tool}")
     output = (args.output_dir or TESTS / "tmp").resolve()
     output.mkdir(parents=True, exist_ok=True)
     if single:

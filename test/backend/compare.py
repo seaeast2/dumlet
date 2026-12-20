@@ -11,7 +11,22 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from test_core import TESTS, get_dl_option, get_dvm_option, split_options
+from test_core import TESTS, build_tools, compile_command, compiler, get_dl_option, get_dvm_option, player, split_options
+
+
+def suite_tools(parser, build, probe, *, dll=False):
+    tools = build_tools(build)
+    if compiler(build).suffix == ".exe":
+        if not probe:
+            parser.error("--probe is required for Windows builds")
+        if dll:
+            tools.append(build / "dvm_ffi.dll")
+    if probe:
+        probe = probe.resolve()
+        tools.append(probe)
+    else:
+        print("Linux functional tests only. ARC heap probe skipped.", flush=True)
+    return probe, tools
 
 
 def digest(file):
@@ -91,7 +106,7 @@ def capture(build, folder, source, backend, mode, dump=False):
 
     if not match:
         return finish("expectation")
-    comp = run(folder, "compile", [build / "dl.exe", *flags, *fixture, source, "-o", base])
+    comp = run(folder, "compile", compile_command(build, [*flags, *fixture], source, base))
     result["compile"] = comp
     required = [".vm"]
     if backend != "dvm":
@@ -113,7 +128,7 @@ def capture(build, folder, source, backend, mode, dump=False):
         return finish("artifacts", comp)
     if backend == "dvm" and result["artifacts"][".ssa"] is not None:
         return finish("unexpected-artifact", comp)
-    proc = run(folder, "execute", [build / "dvm.exe", *split_options(get_dvm_option(code)), base.with_suffix(".vm")])
+    proc = run(folder, "execute", [player(build), *split_options(get_dvm_option(code)), base.with_suffix(".vm")])
     result["execute"] = proc
     if proc["error"] or proc["exitCode"]:
         return finish(proc["error"] or "execute", proc)
@@ -210,7 +225,7 @@ def collect(build, out, sources, backend, mode, jobs, dump=False):
     if not sources or jobs <= 0:
         raise ValueError("expected input files and a positive job count")
     out.mkdir(parents=True, exist_ok=False)
-    tools = {p.name: digest(p) for p in build.iterdir() if p.suffix in (".dll", ".exe")}
+    tools = {p.name: digest(p) for p in build.iterdir() if p.name in ("dumletc", "dvm") or p.suffix in (".dll", ".exe")}
     manifest = dict(build=str(build), tools=tools, cwd=str(ROOT), command=sys.argv,
                     sources={p.name: digest(p) for p in sources})
     manifest["libraries"] = {

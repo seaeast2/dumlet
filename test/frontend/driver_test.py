@@ -1,5 +1,6 @@
-"""Integration checks for dl, dumlet, dvm and ddb on a Windows build."""
+"""Compiler and VM integration, including dl and ddb on Windows."""
 import json
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -9,14 +10,23 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 BUILD = ROOT / "x64Debug"
+LINUX = False
 
 
-def tool(name, *args, stdin=None, success=True):
-    result = subprocess.run([BUILD / f"{name}.exe", *args], cwd=ROOT, input=stdin,
+def tool(name, *args, stdin=None, success=True, cwd=ROOT):
+    program = BUILD / f"{name}.exe"
+    if LINUX:
+        program = BUILD / ("dumletc" if name == "dl" else name)
+        if name == "dl":
+            args = ["-init_once" if arg == "-c" else arg for arg in args]
+            if "-o" in args:
+                index = args.index("-o") + 1
+                args[index] = str(args[index]) + ".vm"
+    result = subprocess.run([program, *args], cwd=cwd, input=stdin,
                             capture_output=True, timeout=30)
     if (result.returncode == 0) != success:
         raise AssertionError((name, result.returncode, result.stdout, result.stderr))
-    return result.stdout + result.stderr
+    return (result.stdout + result.stderr).replace(b"\r\n", b"\n")
 
 
 class DriverTests(unittest.TestCase):
@@ -26,6 +36,83 @@ class DriverTests(unittest.TestCase):
         self.folder = Path(directory.name)
         self.output = self.folder / "sample output"
         self.vm = self.output.with_suffix(".vm")
+
+    def test_list_execution_position(self):
+        tool("dl", "-d", "test/arr_01.dum", "-o", self.output)
+        session = tool("ddb", "--source-dir", "test", self.vm,
+                       stdin=b"l\nb arr_01.dum 10\nr\nl\np\nlist 1\nn\nl\nc\nl\nexit\n")
+        self.assertEqual(session.count(b"No current source"), 2)
+        self.assertIn(b"arr_01.dum:6-15", session)
+        self.assertIn(b"int[3] a offset", session)
+        self.assertEqual(re.findall(rb"(?m)^=> +([0-9]+)  (.*)", session), [
+            (b"10", b"    a[2] = 1;"),
+            (b"10", b"    a[2] = 1;"),
+            (b"11", b'    printf("%d", a[1] + a[2]); // 100 ' + "출력".encode())])
+        self.assertRegex(session, rb"(?m)^100")
+
+    def test_list_import(self):
+        tool("dl", "-d", "-I", "test/test_import", "test/import_04.dum", "-o", self.output)
+        session = tool("ddb", "--source-dir", "test", "--source-dir", "test/test_import",
+                       self.vm, stdin=b"b hello.dum 5\nr\nl\nlist import_04.dum:7\nlist 5\nc\n")
+        self.assertIn(b"import_04.dum:3-12", session)
+        self.assertIn(b'printf("hello%d", sum(99, 1));', session)
+        self.assertEqual(re.findall(rb"(?m)^=> +([0-9]+)  (.*)", session),
+                         [(b"5", b"    return a + b;")] * 2)
+        self.assertIn(b"hello100", session)
+
+    def test_list_pages(self):
+        src = self.folder / "my file.dum"
+        rows = ["// 한글", "", "int main() { return 0; }"] + [
+            f"  // row {n}" for n in range(4, 26)]
+        src.write_bytes(("\ufeff" + "\r\n".join(rows)).encode())
+        tool("dl", "-d", src, "-o", self.output)
+        session = tool("ddb", self.vm, stdin=(
+            b'list "my file.dum:1"\nlistx\nl 0\nl -1\nl 1x\nl 2147483648\nl 1 2\n'
+            b'l "my file.dum:2\nl "my file.dum:26"\nlist unknown.dum:1\n'
+            b'l\nlist\nl\nlist "my file.dum:25"\nexit\n'))
+        self.assertEqual(re.findall(rb"my file.dum:(\d+-\d+)", session),
+                         [b"1-10", b"11-20", b"21-25", b"16-25"])
+        displayed = re.findall(rb"(?m)^ +[0-9]+  (.*)", session)
+        self.assertEqual(displayed, [s.encode() for s in rows + rows[-10:]])
+        self.assertIn(b"End of source", session)
+        self.assertIn(b"Line out of range", session)
+        self.assertIn(b"Unknown debug source", session)
+
+    def test_list_search_paths(self):
+        src = self.folder / "unique.dum"
+        src.write_text("int main(){return 0;}\n", encoding="utf-8")
+        tool("dl", "-d", src, "-o", self.output)
+        dirs = [self.folder / name for name in ("first dir", "second dir")]
+        for directory in dirs:
+            directory.mkdir()
+            (directory / src.name).write_text("// " + directory.name, encoding="utf-8")
+        cmd = b"list unique.dum:1\n"
+        self.assertIn(b"Ambiguous source", tool("ddb", self.vm, stdin=cmd, cwd=dirs[1]))
+        session = tool("ddb", "--source-dir", "../first dir", self.vm, stdin=cmd, cwd=dirs[1])
+        self.assertIn(b"// first dir", session)
+        session = tool("ddb", self.vm, "--source-dir", dirs[0], "--source-dir", dirs[0], stdin=cmd)
+        self.assertIn(b"// first dir", session)
+        self.assertNotIn(b"int main", session)
+        session = tool("ddb", self.vm, "--source-dir", dirs[0], "--source-dir", dirs[1], stdin=cmd)
+        self.assertIn(b"Ambiguous source", session)
+        self.assertNotIn(b"// first dir", session)
+        src.write_bytes(b"")
+        self.assertIn(b"Line out of range", tool("ddb", self.vm, stdin=cmd))
+        src.unlink()
+        self.assertIn(b"// second dir", tool("ddb", self.vm, stdin=cmd, cwd=dirs[1]))
+        session = tool("ddb", self.vm, stdin=b"b unique.dum 1\nr\nl\nc\nexit\n")
+        self.assertIn(b"Source unavailable", session)
+        self.assertIn(b"unique.dum line : 1", session)
+
+    def test_list_repeat_stop(self):
+        src = self.folder / "repeat.dum"
+        src.write_text("int main(){\n int i = 0;\n while(i < 2){\n  i = i + 1;\n }\n return i;\n}\n",
+                       encoding="utf-8")
+        tool("dl", "-d", src, "-o", self.output)
+        session = tool("ddb", self.vm, stdin=b"b repeat.dum 4\nr\nl\nc\nl\nc\n")
+        self.assertEqual(session.count(b"repeat.dum:1-7"), 2)
+        self.assertEqual(len(re.findall(rb"(?m)^=> +4  ", session)), 2)
+
 
     def test_breakpoint(self):
         dump = self.folder / "IR dump"
@@ -39,7 +126,27 @@ class DriverTests(unittest.TestCase):
         self.assertEqual(tool("dvm", self.vm), b"100")
         session = tool("ddb", self.vm, stdin=b"b arr_01.dum 10\nr\nc\nexit\n")
         self.assertIn(b"arr_01.dum line : 10", session)
+        self.assertIn(b"call stack : main.i", session)
         self.assertIn(b"100", session.split(b"arr_01.dum line : 10", 1)[1])
+
+    def test_debug_steps_and_eof(self):
+        tool("dl", "-d", "test/arr_01.dum", "-o", self.output)
+        session = tool("ddb", self.vm, stdin=(
+            b"b missing.dum 10\nb arr_01.dum invalid\n"
+            b"b arr_01.dum 9\nb arr_01.dum 9\nb arr_01.dum 10\n"
+            b"r\np\ns\nn\nn\nc\n"))
+        self.assertNotIn(b"arr_01.dum line : 9", session)
+        for line in (10, 11, 12):
+            self.assertEqual(session.count(f"arr_01.dum line : {line}".encode()), 1)
+        self.assertIn(b"int[3] a offset", session)
+        self.assertIn(b"100", session)
+        if LINUX:
+            self.assertIn("프로그램을 종료합니다.", session.decode("utf-8"))
+
+    def test_missing_debug_info(self):
+        tool("dl", "test/arr_01.dum", "-o", self.output)
+        log = tool("ddb", self.vm, stdin=b"exit\n", success=False)
+        self.assertIn(b".obj.json", log)
 
     def test_multiple_inputs_and_arc(self):
         fn = self.folder / "helper.dum"
@@ -47,12 +154,14 @@ class DriverTests(unittest.TestCase):
         entry = self.folder / "entry.dum"
         entry.write_text('import refcnt; void printf(string s, int v); int main() { printf("%d", answer()); return 0; }')
         log = tool("dl", "-v", "-r", "-I", "test/lib", fn, entry, "-o", self.output)
-        self.assertIn(b" -r ", log)
+        if not LINUX:
+            self.assertIn(b" -r ", log)
         self.assertEqual(tool("dvm", "-r", self.vm), b"42")
 
     def test_init_once(self):
         output = tool("dl", "-v", "-c", "test/global_var_03.dum", "-o", self.output)
-        self.assertIn(b"-init_once", output)
+        if not LINUX:
+            self.assertIn(b"-init_once", output)
         self.assertEqual(tool("dvm", "-t", self.vm), b"hello99")
 
     def test_driver_failure(self):
@@ -86,7 +195,8 @@ class DriverTests(unittest.TestCase):
         # A directory cannot be replaced by a VM or by the debug sidecar.
         self.vm.mkdir()
         log = tool("dl", "-v", "test/arr_01.dum", "-o", self.output, success=False)
-        self.assertIn(b"dumlet.exe", log)
+        if not LINUX:
+            self.assertIn(b"dumlet.exe", log)
         self.assertTrue(self.vm.is_dir())
         self.vm.rmdir()
         self.vm.write_bytes(b"previous")
@@ -99,5 +209,7 @@ class DriverTests(unittest.TestCase):
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and not sys.argv[1].startswith("-"):
-        BUILD = Path(sys.argv.pop(1)).resolve().parent
+        executable = Path(sys.argv.pop(1)).resolve()
+        BUILD = executable.parent
+        LINUX = executable.name == "dumletc"
     unittest.main()

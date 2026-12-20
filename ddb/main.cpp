@@ -1,13 +1,13 @@
-
+ï»¿
 #include <iostream>
 #include <vector>
 #include <string>
 
-_EXTERN_C
+extern "C" {
 #include "dvm.h"
 #include "dvm_ffi.h"
 #include "dvm_external_ffi.h"
-_END_EXTERN_C
+}
 
 #include "Utils.h"
 #include "ObjDatabase.h"
@@ -16,77 +16,69 @@ _END_EXTERN_C
 
 int main(int argc, char** argv)
 {
-    int i;
-    int input = 1;
-    int run_twice = 0;
+    int input = 0;
     int arc = 0;
-    dvm_ctx* vm;
-
-    if (argc == 1) {
-        printf("Usage : ddb [-v|-t|-r] <input file>");
-        return 0;
+    std::vector<std::string> sourceDirs;
+    for (int i = 1; i < argc; ++i) {
+        if (strcmp(argv[i], "-v") == 0) verbose = 1;
+        else if (strcmp(argv[i], "-r") == 0) arc = 1;
+        else if (strcmp(argv[i], "-t") == 0) continue; // Legacy no-op.
+        else if (strcmp(argv[i], "--source-dir") == 0 && i + 1 < argc && *argv[i + 1])
+            sourceDirs.emplace_back(argv[++i]);
+        else if (!input && argv[i][0] != '-') input = i;
+        else { input = 0; break; }
+    }
+    if (!input) {
+        std::cerr << "Usage: ddb [-v] [-r] [--source-dir DIR]... file.vm" << std::endl;
+        return 2;
     }
 
-    for (i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "-v") == 0) {
-            verbose = 1;
-        }
-        if (strcmp(argv[i], "-t") == 0) {
-            run_twice = 1;
-        }
-        if (strcmp(argv[i], "-r") == 0) {
-            arc = 1; // arc ¼³Á¤
-        }
-        else
-            input = i;
-    }
-
-    // obj.json ·Îµå
     ObjDatabase obj_db;
     std::string vm_filename = std::string(argv[input]);
     std::string obj_filename = ExtractFilename(vm_filename) + ".obj.json";
-    obj_db.Load(obj_filename);
-    //obj.Print();
+    if (!obj_db.Load(obj_filename))
+        return 1;
 
-    // °¡»ó¸Ó½Å »ý¼º
-    vm = dvm_vm_create(arc, 1);
+    // ê°€ìƒë¨¸ì‹  ìƒì„±
+    auto* vm = dvm_vm_create(arc, 1);
     if (!vm) {
-        std::cerr << "virtual machine »ý¼º¿¡ ½ÇÆÐÇÏ¿´½À´Ï´Ù." << std::endl;
-        return 0;
+        std::cerr << "virtual machine ìƒì„±ì— ì‹¤íŒ¨í•˜ì˜€ìŠµë‹ˆë‹¤." << std::endl;
+        return 1;
     }
 
-    // ffi ¼³Á¤
+    // ffi ì„¤ì •
     init_internal_ffi(vm);
     init_external_ffi((reg_u*)vm->mem->registers, vm->mem->mem_space);
 
     if (dvm_interpret(vm, argv[input]) != 0) {
-        std::cerr << "virtual machine ½ÇÇà ÄÚµåÀÇ ÇØ¼®¿¡ ½ÇÆÐÇÏ¿´½À´Ï´Ù." << std::endl;
-        return 0;
+        std::cerr << "virtual machine ì‹¤í–‰ ì½”ë“œì˜ í•´ì„ì— ì‹¤íŒ¨í•˜ì˜€ìŠµë‹ˆë‹¤." << std::endl;
+        dvm_vm_destroy(vm);
+        return 1;
     }
 
     std::string command;
-    std::cout << "¸í·ÉÀ» ÀÔ·ÂÇÏ¼¼¿ä ('exit' ÀÔ·Â ½Ã ÇÁ·Î±×·¥ Á¾·á):" << std::endl;
-    DebugCommander* commander = new DebugCommander(vm, &obj_db);
+    std::cout << "ëª…ë ¹ì„ ìž…ë ¥í•˜ì„¸ìš” ('exit' ìž…ë ¥ ì‹œ í”„ë¡œê·¸ëž¨ ì¢…ë£Œ):" << std::endl;
+    DebugCommander commander(vm, &obj_db, SourceListing(sourceDirs, vm_filename));
 
     while (true) {
         std::cout << "> ";
-        std::getline(std::cin, command);
+        if (!std::getline(std::cin, command))
+            break;
 
         if (command.empty())
             continue;
 
-        // "exit" ¸í·É¾î°¡ ÀÔ·ÂµÇ¸é ÇÁ·Î±×·¥ Á¾·á
+        // "exit" ëª…ë ¹ì–´ê°€ ìž…ë ¥ë˜ë©´ í”„ë¡œê·¸ëž¨ ì¢…ë£Œ
         if (command == "exit")
             break;
 
-        commander->Execute(command);
+        commander.Execute(command);
 
-        // ÀÔ·ÂµÈ ¸í·É¾î¸¦ ±×´ë·Î Ãâ·Â
-        std::cout << "ÀÔ·ÂµÈ ¸í·É: " << command << std::endl;
+        // ìž…ë ¥ëœ ëª…ë ¹ì–´ë¥¼ ê·¸ëŒ€ë¡œ ì¶œë ¥
+        std::cout << "ìž…ë ¥ëœ ëª…ë ¹: " << command << std::endl;
     }
 
-    std::cout << "ÇÁ·Î±×·¥À» Á¾·áÇÕ´Ï´Ù." << std::endl;
-
-	
-	return 0;
+    dvm_vm_destroy(vm);
+    std::cout << "í”„ë¡œê·¸ëž¨ì„ ì¢…ë£Œí•©ë‹ˆë‹¤." << std::endl;
+    return 0;
 }

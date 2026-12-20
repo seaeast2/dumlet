@@ -1,4 +1,7 @@
-
+Ôªø
+#include <sstream>
+#include <charconv>
+#include <utility>
 #include "Utils.h"
 #include "ObjDatabase.h"
 #include "DebugCommander.h"
@@ -6,10 +9,9 @@
 
 // DebugCommander =======================================
 
-DebugCommander::DebugCommander(dvm_ctx* vm, ObjDatabase* obj_db)
+DebugCommander::DebugCommander(dvm_ctx* vm, ObjDatabase* obj_db, SourceListing listing)
+    : vm_(vm), obj_db_(obj_db), listing_(std::move(listing))
 {
-    vm_ = vm;
-    obj_db_ = obj_db;
 }
 
 void DebugCommander::set_obj_db(ObjDatabase* obj_db)
@@ -28,16 +30,30 @@ void DebugCommander::Execute(std::string command)
         return;
 
     DebugCommand dc = Parse(command);
+    if (!last_hit_loc_info_.file_id && (dc.kind == EDebugCommand::CONTINUE ||
+        dc.kind == EDebugCommand::STEP_INTO || dc.kind == EDebugCommand::STEP_OVER)) {
+        std::cout << "Ï§ëÎã®Îêú Ïã§ÌñâÏù¥ ÏóÜÏäµÎãàÎã§." << std::endl;
+        return;
+    }
     
     switch (dc.kind)
     {
+    case EDebugCommand::LIST:
+    {
+        if (!dc.filename.empty() && dvm_debug_get_file_id(vm_->debug, dc.filename.c_str()) < 0) {
+            std::cerr << "Unknown debug source: " << dc.filename << std::endl;
+            return;
+        }
+        const auto& loc = last_hit_loc_info_;
+        const char* current = loc.file_id ? dvm_debug_get_file(vm_->debug, loc.file_id) : "";
+        listing_.Show(dc.filename, dc.line, current, loc.line);
+        break;
+    }
     case EDebugCommand::RUN:
-        cur_break_point_ = nullptr;
         Run();
         break;
 
     case EDebugCommand::CONTINUE:
-        cur_break_point_ = nullptr;
         Continue();
         break;
 
@@ -58,7 +74,7 @@ void DebugCommander::Execute(std::string command)
         break;
 
     default:
-        std::cout << "∏Ì∑…æÓ∞° ø√πŸ∏£¡ˆ æ Ω¿¥œ¥Ÿ." << std::endl;
+        std::cout << "Î™ÖÎ†πÏñ¥Í∞Ä Ïò¨Î∞îÎ•¥ÏßÄ ÏïäÏäµÎãàÎã§." << std::endl;
         break;
     }
 }
@@ -72,7 +88,31 @@ DebugCommand DebugCommander::Parse(std::string command)
     if (command.empty())
         return dc;
 
-    if (command.front() == 'r') 
+    auto end = command.find_first_of(" \t");
+    auto verb = command.substr(0, end);
+    if (verb == "list" || verb == "l") {
+        if (end != std::string::npos) {
+            auto arg = Trim(command.substr(end));
+            if (arg.size() >= 2 && arg.front() == '"' && arg.back() == '"')
+                arg = arg.substr(1, arg.size() - 2);
+            else if (arg.find_first_of(" \t") != std::string::npos)
+                return dc;
+            if (arg.find('"') != std::string::npos)
+                return dc;
+            auto colon = arg.rfind(':');
+            if (colon != std::string::npos) {
+                if (!colon) return dc;
+                dc.filename = arg.substr(0, colon);
+                arg.erase(0, colon + 1);
+            }
+            const auto* last = arg.data() + arg.size();
+            auto result = std::from_chars(arg.data(), last, dc.line);
+            if (result.ec != std::errc{} || result.ptr != last || dc.line <= 0)
+                return dc;
+        }
+        dc.kind = EDebugCommand::LIST;
+    }
+    else if (command.front() == 'r')
     { // run
         dc.kind = EDebugCommand::RUN;
     }
@@ -87,9 +127,11 @@ DebugCommand DebugCommander::Parse(std::string command)
         if (tokens.size() != 3)
             return dc;
 
+        std::istringstream line(tokens[2]);
+        if (!(line >> dc.line) || !line.eof() || dc.line <= 0)
+            return dc;
         dc.kind = EDebugCommand::BREAKPOINT;
         dc.filename = tokens[1];
-        dc.line = std::stoi(tokens[2]);
     }
     else if (command.front() == 'p')
     { // print
@@ -113,11 +155,11 @@ DebugCommand DebugCommander::Parse(std::string command)
 
 void DebugCommander::Run()
 {
-    std::cout << "Ω««‡" << std::endl;
+    std::cout << "Ïã§Ìñâ" << std::endl;
     
     dvm_reset_stack(vm_);
-    dvm_mem_set_inst_ptr(vm_->mem, vm_->prog->start); // Run ¿∫ «◊ªÛ √≥¿Ω∫Œ≈Õ Ω√¿€«—¥Ÿ.
-    if (vm_->debug) /* µπˆ±◊ ∏µÂ ¿œ ∂ß¥¬ main «‘ºˆ∏¶ call stack ¿« √ππ¯¬∞∑Œ ≥÷¿Ω */
+    dvm_mem_set_inst_ptr(vm_->mem, vm_->prog->start); // Run ÏùÄ Ìï≠ÏÉÅ Ï≤òÏùåÎ∂ÄÌÑ∞ ÏãúÏûëÌïúÎã§.
+    if (vm_->debug) /* ÎîîÎ≤ÑÍ∑∏ Î™®Îìú Ïùº ÎïåÎäî main Ìï®ÏàòÎ•º call stack Ïùò Ï≤´Î≤àÏß∏Î°ú ÎÑ£Ïùå */
         istack_push(vm_->debug->call_stack, vm_->prog->start);
 
     dvm_debug_loc_info  hit_loc_info{0, 0, 0, 0};
@@ -128,7 +170,7 @@ void DebugCommander::Run()
 
 void DebugCommander::Continue()
 {
-    std::cout << "∞Ëº” Ω««‡" << std::endl;
+    std::cout << "Í≥ÑÏÜç Ïã§Ìñâ" << std::endl;
 
     vm_->mem->registers[EIP].i32++;
     dvm_debug_loc_info  hit_loc_info{ 0, 0, 0, 0 };
@@ -144,7 +186,7 @@ void DebugCommander::StepOver()
     dvm_debug_loc_info  hit_loc_info{ 0, 0, 0, 0 };
     hit_loc_info = last_hit_loc_info_;
     
-    last_inst_ptr = dvm_debug_run(vm_, &hit_loc_info, DEBUG_RUN_STEP_OVER, vm_->debug->call_stack->top); // TODO : StepOver ¿« call_depth ¡¶¥Î∑Œ ≥÷±‚
+    last_inst_ptr = dvm_debug_run(vm_, &hit_loc_info, DEBUG_RUN_STEP_OVER, vm_->debug->call_stack->top); // TODO : StepOver Ïùò call_depth Ï†úÎåÄÎ°ú ÎÑ£Í∏∞
     PrintBreakPoints(hit_loc_info);
 }
 
@@ -152,7 +194,7 @@ void DebugCommander::StepInto()
 {
     std::cout << "Step Into" << std::endl;
     /*
-    step into ¥¬ ∏∂¡÷ƒ°¥¬ ¥Ÿ¿Ω loc ø°º≠ π´¡∂∞« ¡§¡ˆ«‘
+    step into Îäî ÎßàÏ£ºÏπòÎäî Îã§Ïùå loc ÏóêÏÑú Î¨¥Ï°∞Í±¥ Ï†ïÏßÄÌï®
     */
 
     vm_->mem->registers[EIP].i32++;
@@ -163,155 +205,77 @@ void DebugCommander::StepInto()
 
 void DebugCommander::Print()
 {
-    std::string filename, func_name;
-    dvm_debug_func_info* func_info = nullptr;
-    bool do_print = false;
+    if (!last_hit_loc_info_.file_id)
+        return;
+    auto* info = dvm_debug_get_func_info(vm_->debug, last_hit_loc_info_.func_id);
+    obj_db_->set_cur_source_file(dvm_debug_get_file(vm_->debug, last_hit_loc_info_.file_id));
+    obj_db_->set_cur_func(info->func_name);
 
-    if (cur_break_point_)
-    { // break point ø° ∞…∑»¿ª ∂ß
-        filename = cur_break_point_->filename;
-        func_info = dvm_debug_get_func_info(vm_->debug, cur_break_point_->func_id);
-        func_name = func_info->func_name;
-        do_print = true;
-    }
-    else
-    { // Ω««‡ ¡ﬂ¿œ ∂ß
-        if (last_hit_loc_info_.file_id)
-        {
-            filename = dvm_debug_get_file(vm_->debug, last_hit_loc_info_.file_id);
-            func_info = dvm_debug_get_func_info(vm_->debug, last_hit_loc_info_.func_id);
-            func_name = func_info->func_name;
-            do_print = true;
-        }
-    }
-
-    if (do_print)
+    // ÏßÄÏó≠Î≥ÄÏàò Ï†ïÎ≥¥ ÏñªÍ∏∞
+    auto local_vars = obj_db_->GetLocalVars();
+    for (auto local_var : local_vars)
     {
-        // ∫Øºˆ¿« ¡§∫∏∏¶ æÚ±‚ ¿ß«œø© º“Ω∫∆ƒ¿œ, «‘ºˆ º≥¡§
-        obj_db_->set_cur_source_file(filename);
-        obj_db_->set_cur_func(func_name);
-
-        // ¡ˆø™∫Øºˆ ¡§∫∏ æÚ±‚
-        auto local_vars = obj_db_->GetLocalVars();
-        for (auto local_var : local_vars)
-        {
-            int offset_addr = vm_->mem->registers[EBP].i32 - local_var.offset_;
-            int value = *(int*)((uint8_t*)vm_->mem->mem_space + offset_addr);
-            std::cout << "¡ˆø™∫Øºˆ " << local_var.type_ << " " << local_var.name_ << " offset : " << local_var.offset_ << " value : " << value << std::endl;
-        }
-
-        // ∆ƒ∂ÛπÃ≈Õ ¡§∫∏ æÚ±‚
-        auto param_vars = obj_db_->GetParamVars();
-        for (auto param_var : param_vars)
-        {
-            int offset_addr = vm_->mem->registers[EBP].i32 - param_var.offset_;
-            int value = *(int*)((uint8_t*)vm_->mem->mem_space + offset_addr);
-            std::cout << "∆ƒ∂ÛπÃ≈Õ ∫Øºˆ " << param_var.type_ << " " << param_var.name_ << " offset : " << param_var.offset_ << " value : " << value << std::endl;
-        }
+        int offset_addr = vm_->mem->registers[EBP].i32 - local_var.offset_;
+        int value = *(int*)((uint8_t*)vm_->mem->mem_space + offset_addr);
+        std::cout << "ÏßÄÏó≠Î≥ÄÏàò " << local_var.type_ << " " << local_var.name_ << " offset : " << local_var.offset_ << " value : " << value << std::endl;
     }
+
+    // ÌååÎùºÎØ∏ÌÑ∞ Ï†ïÎ≥¥ ÏñªÍ∏∞
+    auto param_vars = obj_db_->GetParamVars();
+    for (auto param_var : param_vars)
+    {
+        int offset_addr = vm_->mem->registers[EBP].i32 - param_var.offset_;
+        int value = *(int*)((uint8_t*)vm_->mem->mem_space + offset_addr);
+        std::cout << "ÌååÎùºÎØ∏ÌÑ∞ Î≥ÄÏàò " << param_var.type_ << " " << param_var.name_ << " offset : " << param_var.offset_ << " value : " << value << std::endl;
+    }
+
 }
 
 void DebugCommander::SetBreakPoint(DebugCommand& dc)
 {
-    BreakPoint* bp = new BreakPoint();
-    bp->filename = dc.filename;
-    bp->line = dc.line;
-    bp->col = dc.col;
-    bp->adjusted_line = -1;
-    bp->file_id = -1;
-    bp->func_id = -1;
-
-    // TODO : break point line ¡∂¡§. º“Ω∫ªÛø° ∞°¿Â ∞°±ÓøÓ ¿«πÃ ¿÷¥¬ æ∆∑° adjusted_line ¿∏∑Œ ∏≈ƒ™
-
-    // ¡ﬂ∫π¿Ã ¿÷¥¬¡ˆ ∞ÀªÁ
-    auto it = std::find_if(break_points_.begin(), break_points_.end(), [bp](BreakPoint* input) {
-        return input->file_id == bp->file_id && input->line == bp->line;
-        });
-
-    if (it != break_points_.end())
-    {
-        int file_id = dvm_debug_get_file_id(vm_->debug, bp->filename.c_str());
-        if (file_id < 0)
-        {
-            assert(0 && "can't find file id with filename.");
+    auto* debug = vm_->debug;
+    int id = dvm_debug_get_file_id(debug, dc.filename.c_str());
+    if (id < 0) {
+        std::cerr << "ÏÜåÏä§ ÌååÏùºÏùÑ Ï∞æÏùÑ Ïàò ÏóÜÏäµÎãàÎã§: " << dc.filename << std::endl;
+        return;
+    }
+    if (!dvm_debug_remove_break_point(debug, id, dc.line)) {
+        if (debug->num_break_point >= MAX_BREAK_POINT) {
+            std::cerr << "Ï§ëÎã®Ï†ê Í∞úÏàò ÌïúÎèÑÎ•º Ï¥àÍ≥ºÌñàÏäµÎãàÎã§." << std::endl;
             return;
         }
-        dvm_debug_remove_break_point(vm_->debug, file_id, bp->line);
-        //break_points_.remove(bp);// ¡ﬂ∫π¿Ã ¿÷¿∏∏È ªË¡¶
-        if (break_points_.size() == 1)
-        {
-            delete *it;
-            break_points_.clear();
-        }
-        else
-        {
-            delete *it;
-            *it = break_points_.back();
-            break_points_.pop_back();
-        }
-    }
-    else
-    {
-        int file_id = dvm_debug_get_file_id(vm_->debug, bp->filename.c_str());
-        if (file_id < 0)
-        {
-            assert(0 && "can't find file id with filename.");
-            return;
-        }
-        bp->file_id = file_id;
-
-        dvm_debug_add_break_point(vm_->debug, bp->file_id, bp->line);
-        break_points_.push_back(bp); // ¡ﬂ∫π¿Ã æ¯¿∏∏È √ﬂ∞°
+        dvm_debug_add_break_point(debug, id, dc.line);
     }
 
-    for (auto br : break_points_) 
-    {
-        std::cout << "break point : " << br->filename << " : " << std::to_string(br->line) << std::endl;
+    for (int i = 0; i < debug->num_break_point; ++i) {
+        auto* bp = debug->break_points[i];
+        std::cout << "break point : " << dvm_debug_get_file(debug, bp->file_id)
+                  << " : " << bp->line << std::endl;
     }
 }
-
-BreakPoint* DebugCommander::FindBreakPoint(int file_id, int line, int col)
-{
-    for (auto itr = break_points_.begin(); itr != break_points_.end(); itr++)
-    {
-        if ((*itr)->file_id == file_id && (*itr)->line == line)
-        {
-            return (*itr);
-        }
-    }
-    return nullptr;
-}
-
-
 
 void DebugCommander::PrintBreakPoints(dvm_debug_loc_info& loc_info)
 {
-    if (loc_info.file_id)
-    { // break point ∞° ∞…∑»¿ª ∂ß.
-        last_hit_loc_info_ = loc_info;
-
-        std::string filename = dvm_debug_get_file(vm_->debug, loc_info.file_id);
-
-        // file_id, line, col ¡§∫∏∑Œ «ˆ¿Á BreakPoint ¡§∫∏ º¬∆√
-        cur_break_point_ = FindBreakPoint(loc_info.file_id, loc_info.line, loc_info.col);
-        if (cur_break_point_)
-        {
-            cur_break_point_->func_id = loc_info.func_id;
-            std::cout << "Break Point ø° ∞…∏≤ : " << filename << " line : " << loc_info.line << std::endl;
-        }
-        else
-        {
-            std::cout << "Ω««‡ ¿ßƒ° : " << filename << " line : " << loc_info.line << std::endl;
-        }
-
-        // »£√‚ Ω∫≈√ √‚∑¬
-        PrintCallStack();
+    listing_.Reset();
+    // Step-over uses the previous location as input, even on program exit.
+    if (vm_->debug->call_stack->top < 0) {
+        last_hit_loc_info_ = {};
+        return;
     }
+    last_hit_loc_info_ = loc_info;
+    if (!loc_info.file_id)
+        return;
+
+    bool hit = dvm_debug_is_break_point(vm_->debug, loc_info.file_id, loc_info.line);
+    std::cout << (hit ? "Break Point Ïóê Í±∏Î¶º : " : "Ïã§Ìñâ ÏúÑÏπò : ")
+              << dvm_debug_get_file(vm_->debug, loc_info.file_id)
+              << " line : " << loc_info.line << std::endl;
+    PrintCallStack();
 }
 
 void DebugCommander::PrintCallStack()
 {
-    // »£√‚ Ω∫≈√ √‚∑¬
+    // Ìò∏Ï∂ú Ïä§ÌÉù Ï∂úÎ†•
     for (int i = 0; i < vm_->debug->call_stack->top + 1; i++)
     {
         int func_id = dvm_debug_get_func_id(vm_->debug, vm_->debug->call_stack->items[i]);

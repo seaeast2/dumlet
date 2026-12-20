@@ -72,7 +72,7 @@ def check_case(compiler, work, case):
         else:
             if not vm.is_file() or not vm.stat().st_size:
                 raise AssertionError("missing VM")
-            output = invoke(work, [compiler.with_name("dvm.exe"), vm])
+            output = invoke(work, [compiler.with_name("dvm" if compiler.name == "dumletc" else "dvm.exe"), vm])
             if output != case["output"].encode("utf-8"):
                 raise AssertionError(f"expected {case['output']!r}, got {output!r}")
 
