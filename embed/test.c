@@ -66,6 +66,17 @@ static void compiled(void) {
 
 int main(void) {
     compiled();
+    /* A literal %% after five conversions consumes no register. */
+    dvm_program *format = load(MAIN
+        "lea ds1lit_0, %edi\nmovi $1, %esi\nmovi $2, %edx\n"
+        "movi $3, %ecx\nmovi $4, %r8\nmovi $5, %r9\ncall printf.vsiiiii\nret\n"
+        ".data\n.balign 1\nds1lit_0:\n.ascii \"%d%d%d%d%d%%\"\n.byte 0\n.section .end\n");
+    int state;
+    dvm_instance *printer = node(format, &state);
+    assert(dvm_resume(printer, 0, 1000, 50000) == DVM_DONE);
+    assert(!strcmp(dvm_output(printer), "12345%%"));
+    dvm_instance_destroy(printer);
+    dvm_program_release(format);
     assert(!load("bad program"));
     assert(!load(MAIN "bogus %eax\n"));
     assert(!load(MAIN "movi %bad, %eax\n"));

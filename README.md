@@ -29,6 +29,21 @@ RapidJSON 헤더를 직접 준비했다면 `make -j2 test RAPIDJSON_INCLUDE=/pat
 
 Linux 빌드는 `dumletc`와 `dvm`을 제공합니다. 호스트에 DVM을 포함할 때는 `VM`에 이 저장소 경로를 지정하고 `vm.mk`의 `DVM_SRC`와 `DVM_FLAGS`를 사용합니다. Linux용 할당기는 단일 스레드 실행을 전제로 하며 외부 함수는 정적으로 링크합니다. Windows용 드라이버와 디버거는 아래 Visual Studio 빌드를 사용합니다.
 
+### Linux 내장 DVM과 의존성 기록
+
+호스트 Makefile에서 `VM`을 Dumlet 저장소 경로로 설정하고 `$(VM)/vm.mk`, `$(VM)/embed/build.mk` 순서로 포함합니다. `$(EMBED_SRC)`를 `$(EMBED_FLAGS)`로 별도 디렉터리에 C 오브젝트로 컴파일하고 호스트에 `-lm`과 함께 링크합니다. 독립형과 같은 명령어 실행 루프를 사용합니다.
+
+```bash
+make -f embed/test.mk test
+out/dumletc --verify-ir -d -I test/test_import --depfile out/import.deps -o out/import.vm test/import_04.dum
+out/dvm out/import.vm
+tr '\000' '\n' < out/import.deps
+```
+
+첫 명령은 ASan과 UBSan으로 내장 API를 검사합니다. 필요하면 위와 같은 `RAPIDJSON_INCLUDE`를 지정하세요. 선택 옵션 `--depfile`은 입력 파일과 직접·간접 import 파일의 경로를 파싱 순서대로 기록합니다. 마지막 경로까지 각각 NUL 바이트로 끝납니다. `-d`는 디버그 정보를 추가합니다.
+
+[내장 C API 사용법](embed/README.md)에 따라 신뢰하는 컴파일러 출력만 로드하세요. 단일 스레드에서 호출하고 콜백을 포함해 실행 중에 VM에 재진입하지 마세요. `dvm_resume`은 명령어 수와 호출 스레드의 CPU 시간을 제한합니다. 호스트 콜백은 VM이 중간에 멈출 수 없으므로 실행 시간을 자체적으로 제한해야 합니다.
+
 ### Windows
 
 1. Visual Studio에서 C++ 데스크톱 개발 도구와 Windows 10 SDK를 준비합니다. 기본 도구 집합은 VS 2019의 v142입니다.

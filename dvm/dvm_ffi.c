@@ -214,7 +214,8 @@ static void gprintf(dvm_ctx* vm, const char* fmt)
 	while (*p) // format 문자열 끝까지 반복
 	{
 #ifdef DVM_EMBEDDED
-        if (*p == '%' && (!p[1] || (p[1] == 'f' ? fcnt : icnt) >= 5))
+        if (*p == '%' && (!p[1] || (p[1] == 'f' && fcnt >= 5) ||
+                          (strchr("dcs", p[1]) && icnt >= 5)))
             dvm_trap("invalid printf arguments");
 #endif
         if (*p == '%') // % 기호를 만나면
