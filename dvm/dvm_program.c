@@ -27,6 +27,15 @@ void dvm_prog_destroy(dvm_prog *p)
 		free(p->const_tab);
 	}
 
+	/* The parser allocates one operand array per instruction, except
+	   for the synthetic halt it appends at the end of the program.
+	   Register and constant pointers inside each array are borrowed. */
+	if (p->operands) {
+		for (int i = 0; i + 1 < p->num_instr; ++i)
+			free(p->operands[i]);
+		free(p->operands);
+	}
+
 	if (p->instr)
 		free(p->instr);
 	free(p);
