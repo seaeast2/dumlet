@@ -6,6 +6,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from compare import ROOT, run, save
+from test_core import compiler as build_compiler, player
 
 # The marker is removed before compilation and identifies the exact token at
 # which the current compiler should stop. The values describe successful runs.
@@ -70,7 +71,7 @@ def check(build, out, case, arc, candidate):
     marked = PROGRAM.replace("BODY", body).replace("CLEAR", "clearmem();" if arc else "")
     source = folder / (name + ".dum")
     source.write_text(marked.replace("@", ""), encoding="utf-8")
-    compiler = candidate or build / "dumlet.exe"
+    compiler = candidate or build_compiler(build)
     options = ["-I", ROOT / "test/lib", *(["-r"] if arc else []), source]
     vm = folder / "out.vm"
     parsed = run(folder, "parse", [compiler, "--parse-only", *options])
@@ -95,7 +96,7 @@ def check(build, out, case, arc, candidate):
         return "type-rejection"
     if compiled["error"] or compiled["exitCode"] or not vm.is_file():
         raise AssertionError((folder, compiled))
-    result = run(folder, "execute", [build / "dvm.exe", *(["-r"] if arc else []), vm])
+    result = run(folder, "execute", [player(build), *(["-r"] if arc else []), vm])
     expected = f"V{value}D{destroyed if arc else 0}"
     save(folder / "result.json", dict(record, execute=result, expected=expected))
     if result["error"] or result["exitCode"] or result["stdout"] != expected:

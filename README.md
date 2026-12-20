@@ -21,13 +21,13 @@ Ubuntu 24.04에서 다음 명령으로 C++17 컴파일러와 C 가상머신을 �
 ```bash
 sudo apt install build-essential rapidjson-dev
 make -j2 test
-out/dumletc --verify-ir -o out/arr.vm test/arr_01.dum
+out/dl --verify-ir -o out/arr test/arr_01.dum
 out/dvm out/arr.vm
 ```
 
 RapidJSON 헤더를 직접 준비했다면 `make -j2 test RAPIDJSON_INCLUDE=/path/to/rapidjson/include`를 사용합니다. [Dumlet Studio](https://github.com/seaeast2/DumletStudio)에서는 서브모듈 옆의 `../rapidjson/include`를 자동으로 찾습니다.
 
-Linux 빌드는 `dumletc`, `dvm`, `ddb`를 제공합니다. 호스트에 DVM을 포함할 때는 `VM`에 이 저장소 경로를 지정하고 `vm.mk`의 `DVM_SRC`와 `DVM_FLAGS`를 사용합니다. Linux용 할당기는 단일 스레드 실행을 전제로 하며 외부 함수는 정적으로 링크합니다. Windows용 도구는 아래 Visual Studio 빌드를 사용합니다.
+Linux 빌드는 [드라이버](ddriver/README.md) `dl`과 `dumletc`, `dvm`, `ddb`를 제공합니다. `out/dl`은 같은 폴더의 `dumletc`를 호출하고 출력 이름에 `.vm`을 붙입니다. 호스트에 DVM을 포함할 때는 `VM`에 이 저장소 경로를 지정하고 `vm.mk`의 `DVM_SRC`와 `DVM_FLAGS`를 사용합니다. Linux용 할당기는 단일 스레드 실행을 전제로 하며 외부 함수는 정적으로 링크합니다. Windows용 도구는 아래 Visual Studio 빌드를 사용합니다.
 
 ### Linux 내장 DVM과 의존성 기록
 
@@ -462,7 +462,7 @@ ARC를 켜고 생성한 VM 파일은 `!arc_v2`로 시작합니다. 컴파일러�
 
 ### 중단점 사용
 
-Linux에서는 `make -j2`로 세 도구를 함께 빌드합니다. 디버거만 빌드할 때는 `make -j2 out/ddb`를 사용하세요. `-d`로 생성한 `.vm`과 `.obj.json`을 같은 폴더에 둡니다.
+Linux에서는 `make -j2`로 네 도구를 함께 빌드합니다. 디버거만 빌드할 때는 `make -j2 out/ddb`를 사용하세요. `-d`로 생성한 `.vm`과 `.obj.json`을 같은 폴더에 둡니다.
 
 ```bash
 out/dumletc -d -o out/arr.vm test/arr_01.dum
@@ -543,9 +543,9 @@ python3 run_single_test.py out class_04.dum
 python3 run_test.py out --output-dir out/regression --jobs 4
 ```
 
-`test-linux`는 독립형 실행, ASan·UBSan 내장 검사, 중복·간접 import의 의존성 순서, 언어 예제, 문법과 프런트엔드, 백엔드·리플렉션·문자열·표준 라이브러리의 전체 모드를 검사합니다. `out/ddb`의 중단점 설정·해제, 호출 스택, 변수 출력, 단계 실행, 재개와 입력 종료도 검사합니다. dl 명령행과 ARC 힙 probe 검사는 Windows에서 실행하세요.
+`test-linux`는 독립형 실행, ASan·UBSan 내장 검사, 중복·간접 import의 의존성 순서, 언어 예제, 문법과 프런트엔드, 백엔드·리플렉션·문자열·표준 라이브러리의 전체 모드를 검사합니다. `out/ddb`의 중단점 설정·해제, 호출 스택, 변수 출력, 단계 실행, 재개와 입력 종료도 검사합니다. 실제 `out/dl`로 옵션 전달과 결과 파일을 검증하고 [ARC 힙 검사](test/backend/arc/README.md)에서 72개 예제를 9가지 모드로 실행합니다. `out/arc-probe`로 게스트 객체의 미해제와 잘못된 할당·해제를 검사합니다.
 
-전체 예제 중 [Linux 기준 목록](test/linux.py)에 등록된 9건은 오류 위치·종류 또는 출력 차이가 일치할 때만 `KNOWN`으로 표시합니다. 새로운 실패가 있으면 make가 실패합니다. 모든 실패를 종료 코드에 반영하려면 위의 `run_test.py`를 사용하세요. 실패 목록은 `out/regression/test_log.txt`에 저장됩니다.
+언어 예제는 실패 예외 목록 없이 판정합니다. `make test-linux`와 `run_test.py`는 같은 판정 기준을 사용합니다. 위 명령으로 실행하면 실패 목록은 `out/regression/test_log.txt`에 저장됩니다.
 
 ### Windows 전체 검사
 
@@ -565,7 +565,9 @@ python test\frontend\driver_test.py x64Debug\dumlet.exe
 
 전체 회귀 검사는 `test` 바로 아래의 `.dum` 파일을 실행합니다. 실패한 테스트가 있으면 종료 코드 1을 반환합니다. 기본 산출물 폴더는 `test/tmp`이고 실패 목록은 루트의 `test_log.txt`에 기록합니다. `--output-dir`을 지정하면 해당 폴더에 두 결과를 모두 저장합니다.
 
-[ARC·SSA 회귀 검사 기록](docs/dumlet-arc-ssa-optimization-plan.md#회귀-검사-내역)의 기존 프로그램 159개 중 151개가 통과하고 8개가 실패합니다. 실패 목록을 비교할 때는 컴파일 오류, 출력 차이, 기대값 누락을 구분하세요. [백엔드 검사](test/backend/README.md)와 [ARC 검사](test/backend/arc/README.md)는 별도로 실행합니다.
+159개 예제 중 157개는 실행 출력과 기대값을 대조합니다. [error_03](test/error_03.dum)과 [return_01](test/return_01.dum)은 구문 분석 성공 후 `// EXPECT_ERROR_HERE` 행에서 `// EXPECT_REJECT: semantic; ...`에 명시한 진단이 발생해야 합니다. 정상적인 컴파일 거부(종료 코드 1)와 결과 파일 미생성도 확인합니다. 기대값 누락은 [테스트 도구 자체 검사](test/backend/runner_test.py)에서 따로 검증합니다.
+
+[ARC·SSA 회귀 검사 기록](docs/dumlet-arc-ssa-optimization-plan.md#회귀-검사-내역)은 정비 전 결과입니다. [백엔드 검사](test/backend/README.md)와 [ARC 검사](test/backend/arc/README.md)는 Windows에서 별도로 실행합니다.
 
 서로 다른 빌드의 토큰과 AST를 비교할 때는 두 실행 파일 모두 덤프 옵션을 지원해야 합니다. 첫 번째 빌드로 `python test/frontend/snapshots.py x64Debug/dumlet.exe test/tmp/before`를 실행하고, 다음 빌드로 출력 경로를 바꾸고 `--reference test/tmp/before`를 추가합니다. 차이가 있는 파일은 종료 코드와 함께 보고합니다.
 

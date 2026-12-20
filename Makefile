@@ -9,9 +9,20 @@ VM := .
 include vm.mk
 VM_OBJ := $(patsubst ./%.c,out/runtime/%.o,$(DVM_SRC))
 DDB_OBJ := $(patsubst ddb/%.cpp,out/debugger/%.o,$(wildcard ddb/*.cpp))
+DL_OBJ := $(patsubst %.cpp,out/%.o,$(wildcard ddriver/ddriver_cpp/*.cpp))
+# probe.c includes these implementations to instrument allocations and execution.
+PROBE_OBJ := $(filter-out out/runtime/dvm/dvm.o out/runtime/dvm/dvm_memory.o out/runtime/dvm/allocator/fb_allocator.o,$(VM_OBJ))
 
 .PHONY: all test clean
-all: out/dumletc out/dvm out/ddb
+all: out/dumletc out/dl out/dvm out/ddb
+
+out/dl: $(DL_OBJ) | out/dumletc
+	$(CXX) $(CXXFLAGS) $(LDFLAGS) $^ -o $@
+
+out/arc-probe: test/backend/arc/probe.c $(PROBE_OBJ) vm.mk Makefile
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(DVM_FLAGS) -MMD -MP -MF $@.d -MT $@ $< $(PROBE_OBJ) $(LDFLAGS) -lm -o $@
+
+-include $(DL_OBJ:.o=.d) out/arc-probe.d
 
 out/dumletc: $(OBJ)
 	$(CXX) $(LDFLAGS) $^ -o $@
@@ -45,6 +56,6 @@ clean:
 	rm -rf out
 
 .PHONY: test-linux
-test-linux: test
+test-linux: test out/arc-probe
 	$(MAKE) -f embed/test.mk test
 	python3 test/linux.py

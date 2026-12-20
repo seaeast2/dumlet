@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 from compare import TESTS, capture, run, save
+from test_core import compiler, driver, player
 
 MODES = ("default", "0-stack", "0-linear", "ssa-stack", "ssa-linear",
          "1-stack", "1-linear", "2-stack", "2-linear")
@@ -111,13 +112,13 @@ def debug(build, folder, backend="dvm"):
         ("interface_03", [], indirect, "hi99hi1hello99hello1world99"),
     ]:
         base = folder / name
-        proc = run(folder, name, [build / "dl.exe", *options, "-d", *options_extra,
+        proc = run(folder, name, [driver(build), *options, "-d", *options_extra,
                                    TESTS / f"{name}.dum", "-o", base])
         save(folder / f"{name}.compile.json", proc)
         check(proc["exitCode"] == 0, f"{name}: compile failed")
         vm = base.with_suffix(".vm")
-        plain = run(folder, f"{name}.run", [build / "dvm.exe", vm])
-        session = run(folder, f"{name}.ddb", [build / "ddb.exe", vm], stdin=commands)
+        plain = run(folder, f"{name}.run", [player(build), vm])
+        session = run(folder, f"{name}.ddb", [build / ("ddb" if driver(build).name == "dl" else "ddb.exe"), vm], stdin=commands)
         save(folder / f"{name}.json", dict(execute=plain, debug=session))
         check(plain["exitCode"] == 0 and plain["stdout"] == expected, name)
         log = session["stdout"]
@@ -151,13 +152,13 @@ def options(build, folder):
     vm = base.with_suffix(".vm")
     old = base.with_suffix(".ssa")
     old.write_bytes(b"untouched")
-    ok = run(folder, "verbose", [build / "dl.exe", "-v", source, "-o", base])
+    ok = run(folder, "verbose", [driver(build), "-v", source, "-o", base])
     log = ok["stdout"] + ok["stderr"]
-    check(ok["exitCode"] == 0 and log.count("dumlet.exe") == 1 and "qbe.exe" not in log, log)
+    check(ok["exitCode"] == 0 and log.count(compiler(build).name) == 1 and "qbe.exe" not in log, log)
     check(vm.stat().st_size and old.read_bytes() == b"untouched", "output collision")
     previous = vm.read_bytes()
-    for name in ["dl.exe", "dumlet.exe"]:
-        out = base if name == "dl.exe" else vm
+    for name in [driver(build).name, compiler(build).name]:
+        out = base if name == driver(build).name else vm
         for n, args in enumerate([["--opt=3"], ["--regalloc=unknown"], ["-d", "--opt=2"],
                                   ["-d", "--regalloc=linear"], ["--opt=0", "--opt=1"],
                                   ["--backend=missing"], ["--unrecognized"],
@@ -167,7 +168,7 @@ def options(build, folder):
             result = run(folder, f"{name}-{n}", [build / name, *args, source, "-o", out])
             check(result["exitCode"] in range(1, 256) and (result["stdout"] or result["stderr"])
                   and vm.read_bytes() == previous, str(result))
-    result = run(folder, "obsolete", [build / "dumlet.exe", source, "-o", old])
+    result = run(folder, "obsolete", [compiler(build), source, "-o", old])
     check(result["exitCode"] in range(1, 256) and old.read_bytes() == b"untouched", str(result))
     for t, value, fmt in [("int", "1", "%d"), ("float", "1.0f", "%f")]:
         params = ", ".join(f"{t} x{i}" for i in range(6))
@@ -175,7 +176,7 @@ def options(build, folder):
         bad = folder / f"bad-{t}.dum"
         bad.write_text(f'void printf(string fmt, {params});\n'
                        f'int main() {{ printf("{fmt * 6}", {args}); return 0; }}')
-        proc = run(folder, t, [build / "dl.exe", bad, "-o", base])
+        proc = run(folder, t, [driver(build), bad, "-o", base])
         check(proc["exitCode"] in range(1, 256) and "printf" in proc["stderr"] + proc["stdout"]
               and vm.read_bytes() == previous, str(proc))
 

@@ -12,7 +12,7 @@ from bench import distribution, metadata, report_table
 from arc.run import HERE as ARC, verify_reports
 from compare import capture, compare, run, save
 from generate import minimize, program, render
-from test_core import split_options
+from test_core import run_test, split_options
 
 
 class RunnerTests(unittest.TestCase):
@@ -29,6 +29,12 @@ class RunnerTests(unittest.TestCase):
                  target="test", expected="14", stage="passed", exitCode=0,
                  stdout="14", stderr="", argv=["dvm.exe", "sample.vm"],
                  compile=dict(cwd=str(self.root), argv=["build/dl.exe", "-o", "sample"])))
+
+    def test_missing_expectation_is_rejected_before_compile(self):
+        source = self.root / "no_expectation.dum"
+        source.write_text("int main() { return 0; }")
+        self.assertEqual(run_test(self.root, source, self.root),
+                         "missing >>> ... <<< expectation")
 
     def test_windows_options(self):
         self.assertEqual(split_options(r'-I "test/A B" -I test\lib'),

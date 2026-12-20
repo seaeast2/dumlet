@@ -6,58 +6,13 @@ from pathlib import Path
 
 from compare import capture, digest, mode_flags, run, save
 from test_core import build_tools, compile_command, compiler, get_dl_option, get_dvm_option, split_options
+from test_core import read_case, reject_reason
 
 FIXTURES = Path(__file__).resolve().parent / "acceptance"
 GROUPS = ("cross", "roadmap")
 MODES = ("default", "0-stack", "0-linear", "ssa-stack", "ssa-linear",
          "1-stack", "1-linear", "2-stack", "2-linear")
 QUICK_MODES = ("0-stack", "ssa-stack", "1-stack", "2-linear")
-OUTPUT = re.compile(r">>>\s*(.*?)\s*<<<", re.S)
-REJECT = re.compile(r"^// EXPECT_REJECT: (.+)$", re.M)
-INTENT = "// 테스트 목적: "
-MARKER = "// EXPECT_ERROR_HERE"
-
-
-def read_case(path):
-    """Require one human-readable purpose and exactly one behavioral oracle."""
-    code = path.read_text(encoding="utf-8-sig")
-    lines = code.splitlines()
-    if len([s for s in lines if s.startswith(INTENT) and s[len(INTENT):].strip()]) != 1:
-        raise ValueError(f"{path.name}: add exactly one purpose comment")
-    outputs, rejects = OUTPUT.findall(code), REJECT.findall(code)
-    marks = [i for i, row in enumerate(lines, 1) if row.endswith(MARKER)]
-    dl = split_options(get_dl_option(code))
-    vm = split_options(get_dvm_option(code))
-    if ("-r" in dl) != ("-r" in vm):
-        raise ValueError(f"{path.name}: enable ARC in both the driver and VM")
-    if len(outputs) == 1 and outputs[0] and not rejects and not marks:
-        return None
-    if outputs or len(rejects) != 1 or len(marks) != 1:
-        raise ValueError(f"{path.name}: give either expected stdout or one located diagnostic")
-    kind, *needles = (s.strip() for s in rejects[0].split("; "))
-    if kind not in ("parse", "semantic") or not needles or not all(needles):
-        raise ValueError(f"{path.name}: invalid diagnostic contract")
-    patterns = []
-    for needle in needles:
-        if re.fullmatch(r"[A-Za-z0-9_]+", needle):
-            needle = rf"\b{needle}\b"
-        patterns.append(re.compile(needle, re.I))
-    return kind, marks[0], len(lines[marks[0] - 1].split(MARKER)[0].rstrip()), patterns
-
-
-def reject_reason(proc, vm, source, expectation):
-    """Reject crashes, missing locations or unrelated diagnostics."""
-    _, line, end_column, patterns = expectation
-    if proc["error"] or proc["exitCode"] != 1:
-        return "compiler-did-not-report-a-normal-rejection"
-    if vm.exists():
-        return "unexpected-vm-file"
-    location = re.compile(rf"{re.escape(source.name)}\s*:\s*{line}:(\d+)\s+(.*)")
-    log = proc["stderr"] + "\n" + proc["stdout"]
-    for hit in location.finditer(log):
-        if int(hit[1]) < end_column and all(p.search(hit[2]) for p in patterns):
-            return None
-    return "wrong-diagnostic-or-location"
 
 
 def check_reject(build, folder, source, mode, expectation):

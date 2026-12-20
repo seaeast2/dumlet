@@ -1,5 +1,5 @@
-// external functions
-void printf(string s); 
+// 테스트 목적: float 함수에서 void 식을 반환할 수 없다.
+void printf(string s);
 
 
 void poo() {
@@ -7,19 +7,14 @@ void poo() {
 }
 
 float foo() {
-    return poo();
+    return poo(); // EXPECT_ERROR_HERE
 }
 
 
 int main() {
-    
-    foo();
-    
-    return 0; 
-}
 
-/*
->>>
-45
-<<<
-*/
+    foo();
+
+    return 0;
+}
+// EXPECT_REJECT: semantic; lowering: invalid return type in foo\.f: expected F32, got Void

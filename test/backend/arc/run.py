@@ -10,7 +10,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 from compare import ROOT, mode_flags, run, save
 from integration import MODES
-from test_core import get_dl_option, get_dvm_option, split_options
+from test_core import compiler as build_compiler, player, fixture_flags, get_dl_option, get_dvm_option, split_options
 
 GROUPS = ("basics", "flow", "owners", "calls")
 
@@ -67,7 +67,7 @@ def check(build, out, mode, source, probe, compiler):
     rel = source.relative_to(HERE)
     folder = out / build.name / mode / rel.with_suffix("")
     text = source.read_text(encoding="utf-8-sig")
-    options = split_options(get_dl_option(text))
+    options = fixture_flags(build, split_options(get_dl_option(text)))
     expected = re.search(r">>>\s*(.*?)\s*<<<", text, re.S)
     if ("-r" not in options or split_options(get_dvm_option(text)) != ["-r"]
             or not expected or not expected.group(1)):
@@ -85,7 +85,7 @@ def check(build, out, mode, source, probe, compiler):
     elif not vm.is_file() or not vm.stat().st_size:
         stage = "missing-vm"
     else:
-        result = run(folder, "execute", [build / "dvm.exe", "-r", vm])
+        result = run(folder, "execute", [player(build), "-r", vm])
         if result["error"] or result["exitCode"]:
             stage = "execute-" + (result["error"] or "failed")
         else:
@@ -105,10 +105,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--bin", type=Path, nargs="+", required=True)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--modes", choices=MODES, nargs="+", default=["default"])
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--modes", choices=MODES, nargs="+", default=["default"])
+    modes.add_argument("--all-modes", action="store_const", const=MODES, dest="modes")
     parser.add_argument("--groups", choices=GROUPS, nargs="+", default=GROUPS)
     parser.add_argument("--jobs", type=int, default=3)
-    parser.add_argument("--probe", action="store_true", help="also run the VM built by build_probe.cmd")
+    parser.add_argument("--probe", action="store_true", help="audit allocations with the matching instrumented VM")
     parser.add_argument("--candidate", type=Path, help="use an experimental compiler with the selected VM")
     args = parser.parse_args()
     sources = []
@@ -124,10 +126,13 @@ def main():
     with ThreadPoolExecutor(args.jobs) as pool:
         for binary in args.bin:
             build = binary.resolve(strict=True)
-            compiler = (args.candidate or build / "dumlet.exe").resolve(strict=True)
-            probe = ROOT / "test/tmp/arc-probe" / build.name / "probe.exe" if args.probe else None
+            compiler = (args.candidate or build_compiler(build)).resolve(strict=True)
+            probe = None
+            if args.probe:
+                probe = (build / "arc-probe" if build_compiler(build).name == "dumletc" else
+                         ROOT / "test/tmp/arc-probe" / build.name / "probe.exe")
             if probe and not probe.is_file():
-                parser.error(f"run test/backend/arc/build_probe.cmd {build.name} first")
+                parser.error(f"missing probe: {probe}")
             for mode in args.modes:
                 tasks = [pool.submit(check, build, out, mode, src, probe, compiler) for src in sources]
                 results = dict(task.result() for task in tasks)

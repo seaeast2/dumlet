@@ -12,6 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from test_core import TESTS, build_tools, compile_command, compiler, get_dl_option, get_dvm_option, player, split_options
+from test_core import OUTPUT, REJECT, fixture_flags, read_case, reject_reason
 
 
 def suite_tools(parser, build, probe, *, dll=False):
@@ -83,7 +84,8 @@ def capture(build, folder, source, backend, mode, dump=False):
     base = folder / "out"
     flags = mode_flags(backend, mode) if mode != "default" else []
     code = source.read_text(encoding="utf-8-sig")
-    match = re.search(r">>>\s*(.*?)\s*<<<", code, re.DOTALL)
+    match = OUTPUT.search(code)
+    reject = read_case(source) if REJECT.search(code) else None
     fixture = split_options(get_dl_option(code))
     # -d only supports the unoptimized stack path. Exercise the same program
     # without debug metadata on optimized paths, and record that distinction.
@@ -104,7 +106,17 @@ def capture(build, folder, source, backend, mode, dump=False):
         save(folder / "result.json", result)
         return result
 
-    if not match:
+    if reject:
+        options = [f for f in fixture_flags(build, fixture) if f not in ("-c", "-d")]
+        parsed = run(folder, "parse", [compiler(build), *options, "--parse-only", source])
+        result["parse"] = parsed
+        if reject[0] == "parse":
+            reason = reject_reason(parsed, base.with_suffix(".vm"), source, reject)
+            if reason:
+                return finish(reason)
+        elif parsed["error"] or parsed["exitCode"]:
+            return finish("parse-only-did-not-succeed")
+    elif not match:
         return finish("expectation")
     comp = run(folder, "compile", compile_command(build, [*flags, *fixture], source, base))
     result["compile"] = comp
@@ -118,6 +130,11 @@ def capture(build, folder, source, backend, mode, dump=False):
         result["artifacts"][suffix] = path.stat().st_size if path.is_file() else None
     if comp["error"]:
         return finish(comp["error"], comp)
+    if reject:
+        reason = reject_reason(comp, base.with_suffix(".vm"), source, reject)
+        if result["artifacts"][".obj.json"] is not None:
+            return finish("unexpected-artifact", comp)
+        return finish(reason or "passed", comp)
     if comp["exitCode"]:
         if result["artifacts"][".vm"] is not None:
             return finish("partial-vm", comp)
@@ -132,7 +149,7 @@ def capture(build, folder, source, backend, mode, dump=False):
     result["execute"] = proc
     if proc["error"] or proc["exitCode"]:
         return finish(proc["error"] or "execute", proc)
-    return finish("passed" if proc["stdout"] == result["expected"] else "output", proc)
+    return finish("passed" if proc["stdout"].replace("\r\n", "\n") == result["expected"] else "output", proc)
 
 
 def normalized(result, key):
@@ -225,7 +242,7 @@ def collect(build, out, sources, backend, mode, jobs, dump=False):
     if not sources or jobs <= 0:
         raise ValueError("expected input files and a positive job count")
     out.mkdir(parents=True, exist_ok=False)
-    tools = {p.name: digest(p) for p in build.iterdir() if p.name in ("dumletc", "dvm") or p.suffix in (".dll", ".exe")}
+    tools = {p.name: digest(p) for p in build.iterdir() if p.name in ("dumletc", "dvm", "dl") or p.suffix in (".dll", ".exe")}
     manifest = dict(build=str(build), tools=tools, cwd=str(ROOT), command=sys.argv,
                     sources={p.name: digest(p) for p in sources})
     manifest["libraries"] = {

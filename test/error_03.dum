@@ -1,5 +1,5 @@
-// external functions
-void printf(string s, int a); 
+// 테스트 목적: 객체 변수에 정수를 대입하면 타입 검사가 거부한다.
+void printf(string s, int a);
 
 int sum(int a, int b) {
     return a + b;
@@ -10,28 +10,20 @@ class AA {
 }
 
 int main() {
-    
-    
+
+
     int a;
-    
+
     AA bb;
-    
+
     if (a == 9) {}
-    
-    for (int j = 1; j < 9;) 
-        bb = 9;
-    
+
+    for (int j = 1; j < 9; j++)
+        bb = 9; // EXPECT_ERROR_HERE
+
     // 에러 복구 테스트
-    printf("hello %d", a );
-    
+    printf("hello %d", a);
     return 0;
 }
 
-
-// -v $(SolutionDir)\test\error_03.cs -o $(SolutionDir)\test\tmp\error_03.cs.ssa
-
-/*
->>>
-hello 55
-<<<
-*/
+// EXPECT_REJECT: semantic; 타입 오류; 대입

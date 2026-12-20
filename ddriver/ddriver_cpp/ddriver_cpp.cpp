@@ -4,8 +4,17 @@
 #include <iostream>
 
 #include <vector>
+#ifdef _WIN32
 #include <direct.h>
 #include <process.h>
+#else
+#include <cerrno>
+#include <filesystem>
+#include <spawn.h>
+#include <system_error>
+#include <sys/wait.h>
+#include <unistd.h>
+#endif
 #include <cstdio>
 #include <fstream>
 #include <utility>
@@ -15,7 +24,13 @@
 #include "../../dumlet/backend/CompileOptions.h"
 #include "Utils.h"
 
-#define MAX_PATH 512
+#ifdef _WIN32
+constexpr auto compilerName = "dumlet.exe";
+constexpr auto separator = "\\";
+#else
+constexpr auto compilerName = "dumletc";
+constexpr auto separator = "/";
+#endif
 
 /*
 
@@ -53,11 +68,11 @@ void MakeImportPaths(Context& context) {
         }
         else
         {// 상대경로면 컴파일러 위치, 작업 디렉토리 기준으로 경로의 존재 유무 검사
-            std::string comp_base_path = context.compiler_path() + "\\" + RemovePrefix(raw_import_path);
+            std::string comp_base_path = context.compiler_path() + separator + RemovePrefix(raw_import_path);
             if (IsPathExist(comp_base_path))
                 context.AddFinalImportPath(comp_base_path);
 
-            std::string cwd_base_path = context.cwd() + "\\" + RemovePrefix(raw_import_path);
+            std::string cwd_base_path = context.cwd() + separator + RemovePrefix(raw_import_path);
             if (IsPathExist(cwd_base_path))
                 context.AddFinalImportPath(cwd_base_path);
         }
@@ -106,6 +121,7 @@ void MakeOutputFilePath(Context& context)
     }
 }
 
+#ifdef _WIN32
 // The Windows CRT joins spawn arguments into a command line. Quote path
 // arguments with spaces, including any backslashes before the closing quote.
 static std::string QuoteArgument(const std::string& value)
@@ -117,14 +133,14 @@ static std::string QuoteArgument(const std::string& value)
     return "\"" + value + std::string(trailing, '\\') + "\"";
 }
 
-static bool RunTool(std::vector<std::string> args, const std::string& output, bool verbose)
+static int SpawnCompiler(std::vector<std::string>& args, bool verbose)
 {
     const auto program = args.front();
     std::vector<const char*> argv;
     for (auto& arg : args) {
         if (arg.find('"') != std::string::npos) {
             std::cerr << "Invalid quote in path\n";
-            return false;
+            return 1;
         }
         arg = QuoteArgument(arg);
         argv.push_back(arg.c_str());
@@ -132,7 +148,33 @@ static bool RunTool(std::vector<std::string> args, const std::string& output, bo
     }
     if (verbose) std::cout << std::endl;
     argv.push_back(nullptr);
-    const auto status = _spawnv(_P_WAIT, program.c_str(), argv.data());
+    return static_cast<int>(_spawnv(_P_WAIT, program.c_str(), argv.data()));
+}
+#else
+static int SpawnCompiler(std::vector<std::string>& args, bool verbose)
+{
+    std::vector<char*> argv;
+    for (auto& arg : args) {
+        argv.push_back(arg.data());
+        if (verbose) std::cout << arg << ' ';
+    }
+    if (verbose) std::cout << std::endl;
+    argv.push_back(nullptr);
+    pid_t child;
+    int error = posix_spawn(&child, argv.front(), nullptr, nullptr, argv.data(), environ);
+    if (error) throw std::system_error(error, std::generic_category(), args.front());
+    int status;
+    while (waitpid(child, &status, 0) == -1) {
+        if (errno != EINTR) throw std::system_error(errno, std::generic_category(), "waitpid");
+    }
+    return WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
+}
+#endif
+
+static bool RunTool(std::vector<std::string> args, const std::string& output, bool verbose)
+{
+    const auto program = args.front();
+    const auto status = SpawnCompiler(args, verbose);
     if (status != 0) {
         std::cerr << program << " failed (" << status << ")\n";
         return false;
@@ -147,7 +189,7 @@ static bool RunTool(std::vector<std::string> args, const std::string& output, bo
 
 bool RunDumlet(Context& context, const dumlet::CompileOptions& options)
 {
-    std::vector<std::string> args{context.compiler_path() + "\\dumlet.exe"};
+    std::vector<std::string> args{context.compiler_path() + separator + compilerName};
     if (context.verbos()) args.push_back("-v");
     if (context.init_once()) args.push_back("-init_once");
     if (context.arc()) args.push_back("-r");
@@ -168,7 +210,8 @@ int main(int argc, char* argv[]) try
 {
     dumlet::CompileOptions options;
     Context context;
-    char buf[MAX_PATH];
+#ifdef _WIN32
+    char buf[512];
 
     std::string dl_fullpath = argv[0];
     std::string dl_path, dl_filename;
@@ -186,16 +229,21 @@ int main(int argc, char* argv[]) try
     // 이때 현재 작업디렉토리와 같은 위치로 맞추어 준다.
     if (context.compiler_path().empty())
         context.set_compiler_path(context.cwd());
+#else
+    context.set_compiler_path(std::filesystem::read_symlink("/proc/self/exe").parent_path().string());
+    context.set_cwd(std::filesystem::current_path().string());
+#endif
 
     if (argc == 1 || (argc == 2 && std::string(argv[1]) == "--help"))
     {
         std::cout << "Usage : " << std::endl;
-        std::cout << "      dl.exe [-v] [-c] [-r] [-d] [-I import_path] [--backend=dvm] [--opt=0|1|2] [--regalloc=stack|linear] [--verify-ir] [--dump-ir=dir] [--disable-pass=name] [--unroll-factor=2|4] input.dum ... -o base" << std::endl;
+        std::cout << "      " << argv[0] << " [-v] [-c] [-r] [-d] [-I import_path] [--backend=dvm] [--opt=0|1|2] [--regalloc=stack|linear] [--verify-ir] [--dump-ir=dir] [--disable-pass=name] [--unroll-factor=2|4] input.dum ... -o base" << std::endl;
         std::cout << "          -v : verbose" << std::endl;
         std::cout << "          -c : init once" << std::endl;
         std::cout << "          -I : import path" << std::endl;
         std::cout << "          -r : automatic reference counting" << std::endl;
         std::cout << "          -d : emit debug information for ddb" << std::endl;
+        std::cout << "          --depfile path : write NUL-separated source paths" << std::endl;
         return 0;
     }
 
@@ -204,11 +252,16 @@ int main(int argc, char* argv[]) try
     for (int i = 1; i < argc; i++) {
         std::string arg = argv[i];
         if (arg == "-v" || arg == "-r" || arg == "-c" || arg == "-o") options.unique(arg);
-        if ((arg == "-o" || arg == "-I") && (i + 1 == argc || !*argv[i+1])) {
+        if ((arg == "-o" || arg == "-I" || arg == "--depfile") && (i + 1 == argc || !*argv[i+1])) {
             std::cerr << "Missing argument for " << arg << '\n';
             return 1;
         }
-        if (arg == "-v") { // 장황하게 출력
+        if (arg == "--depfile") {
+            options.unique(arg);
+            options.forwarded.push_back(arg);
+            options.forwarded.push_back(argv[++i]);
+        }
+        else if (arg == "-v") { // 장황하게 출력
             context.set_verbos(true);
         }
         else if (arg == "-c") { // 한번만 초기화
@@ -247,7 +300,7 @@ int main(int argc, char* argv[]) try
 
     // Input file들의 절대 경로 생성
     if (context.raw_output_file().empty() || !MakeInputFilePaths(context)) {
-        std::cerr << "dl.exe requires input files and -o output\n";
+        std::cerr << "dl requires input files and -o output\n";
         return 1;
     }
 

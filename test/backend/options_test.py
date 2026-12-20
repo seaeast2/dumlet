@@ -7,6 +7,9 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+from test_core import compiler, driver as driver_path
+
 BIN = ROOT / "x64Debug"
 
 
@@ -21,7 +24,7 @@ class BackendOptions(unittest.TestCase):
         self.debug = Path(str(self.base) + ".obj.json")
 
     def invoke(self, *args, driver=True, success=True, output=None):
-        exe = BIN / ("dl.exe" if driver else "dumlet.exe")
+        exe = driver_path(BIN) if driver else compiler(BIN)
         path = output or (self.base if driver else self.output)
         result = subprocess.run([exe, *args, self.source, "-o", path], cwd=ROOT,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
@@ -65,7 +68,7 @@ class BackendOptions(unittest.TestCase):
         legacy = Path(str(self.base) + ".ssa")
         legacy.write_bytes(b"sentinel")
         result = self.invoke("-v", "-d", "--opt=0", "--regalloc=stack")
-        self.assertEqual(result.stdout.lower().count(b"dumlet.exe"), 1)
+        self.assertEqual(result.stdout.lower().count(compiler(BIN).name.encode()), 1)
         self.assertNotIn(b"qbe.exe", result.stdout.lower())
         self.assertEqual(legacy.read_bytes(), b"sentinel")
         self.assertIn(b".loc", self.output.read_bytes())

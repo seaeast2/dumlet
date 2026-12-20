@@ -37,7 +37,7 @@ python test/backend/compare.py --bin x64Debug --out test/tmp/candidate --opt 1 -
 python test/backend/cutover.py --root test/tmp/clean --report test/tmp/tools.json
 ```
 
-기준 없이 실행한 `compare.py`는 각 입력의 `>>> ... <<<` 기대값으로 판정한다. 알려진 실패가 있으면 종료 코드가 1이다. 기준을 지정하면 같은 파일의 해시·실패 단계·종료 코드·출력·오류를 비교한다. 이전부터 실패한 사례는 `failed`에 남고, 차이가 있거나 결과가 빠지면 `changed`에 들어간다. `return_01.dum`의 잘못된 반환을 새 컴파일러가 10행에서 먼저 거부하는 경우와 `refcnt_08.dum`의 빈 출력이 배열 원소 소멸 순서 `01234`와 정확히 일치하게 된 경우는 `intentional`로 분리한다. 이때도 입력 해시와 대상을 검사한다.
+기준 없이 실행한 `compare.py`는 각 입력의 `>>> ... <<<` 출력 또는 `EXPECT_REJECT` 진단으로 판정한다. 실패가 있으면 종료 코드가 1이다. 기준을 지정하면 같은 파일의 해시·실패 단계·종료 코드·출력·오류를 비교한다. 이전부터 실패한 사례는 `failed`에 남고, 차이가 있거나 결과가 빠지면 `changed`에 들어간다. `return_01.dum`의 잘못된 반환을 새 컴파일러가 10행에서 먼저 거부하는 경우와 `refcnt_08.dum`의 빈 출력이 배열 원소 소멸 순서 `01234`와 정확히 일치하게 된 경우는 `intentional`로 분리한다. 이때도 입력 해시와 대상을 검사한다.
 
 각 실행의 `manifest.json`에는 도구와 입력 해시, 실행 경로를 남긴다. 입력별 `result.json`과 `*.stdout`, `*.stderr`에 실제 명령, 실행 시간, 파일 크기, 원본 스트림을 보존한다. `--dump`를 추가하면 IR과 할당 지도도 함께 저장한다. `--opt ssa`는 SSA 변환과 제거만 실행하는 검사 경로다. 디버그 옵션을 명시한 파일은 기본 모드와 `0-stack`에서 디버그 옵션을 유지한다. 나머지 모드에서는 일반 프로그램으로 실행하고 `debugDisabled`를 기록한다.
 
@@ -78,7 +78,7 @@ python test/backend/suite.py --bin x64Debug x64Release Win32Debug Win32Release -
 python test/backend/audit_matrix.py --full test/tmp/full --toolset v143 --report test/tmp/matrix-audit.json
 ~~~
 
-원래 기대값과의 비교 결과는 유지한다. error_03과 return_01은 의도한 오류의 위치와 내용, 종료 코드, VM 파일 미생성을 따로 확인한다. new_01과 new_02는 실제 오프셋을 기록하고 양수·정렬·영역 분리를 검사한다. 모드별 기준 비교에서는 여전히 원본 출력 전체가 일치해야 한다.
+error_03과 return_01은 구문 분석 성공, 의도한 오류의 위치와 내용, 종료 코드, VM 파일 미생성을 검사한다. new_01은 세 할당의 양수 오프셋·정렬·영역 분리, new_02는 같은 크기 블록의 해제 후 재사용을 검사한다. Linux에서는 두 예제와 수동 관리 리스트 예제를 계측기로 다시 실행해 할당·해제 균형도 확인한다. 입력과 테스트 라이브러리가 변경됐으므로 새 비교 기준을 생성한다. 이전 기록은 해당 소스 버전과 함께 보관한다.
 
 [실제 호스트와 반복 성능 검사](acceptance/README.md#4-호스트와-성능-검사-실행)는 배포 도구 확인과 별도로 실행한다.
 

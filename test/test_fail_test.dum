@@ -7,7 +7,5 @@ int main() {
     return 0; 
 }
 
-/*
-테스트 조건매칭 실패 테스트. 
-
-*/
+// 기대값이 없는 경우는 test/backend/runner_test.py에서 별도로 검사한다.
+/* >>>10<<< */

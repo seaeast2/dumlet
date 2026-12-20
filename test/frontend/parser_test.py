@@ -428,16 +428,15 @@ class ParserTest(unittest.TestCase):
 
     def test_runtime(self):
         linux = COMPILER.name == "dumletc"
-        driver = COMPILER if linux else COMPILER.with_name("dl.exe")
+        driver = COMPILER.with_name("dl" if linux else "dl.exe")
         vm = COMPILER.with_name("dvm" if linux else "dvm.exe")
-        suffix = ".vm" if linux else ""
         path = self.work / "main.dum"
         path.write_text("int main() { return 1 + ; }", encoding="utf-8")
-        self.invoke(driver, path, "-o", self.work / ("bad" + suffix), error="syntax error")
+        self.invoke(driver, path, "-o", self.work / "bad", error="syntax error")
         self.assertFalse((self.work / "bad.ssa").exists())
         self.assertFalse((self.work / "bad.vm").exists())
         path.write_text(SMOKE, encoding="utf-8")
-        self.invoke(driver, path, "-o", self.work / ("ok" + suffix))
+        self.invoke(driver, path, "-o", self.work / "ok")
         output = self.work / "ok.vm"
         self.assertGreater(output.stat().st_size, 0)
         self.assertEqual(self.invoke(vm, output), "14")

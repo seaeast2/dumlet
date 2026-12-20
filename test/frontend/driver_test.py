@@ -1,4 +1,4 @@
-"""Compiler and VM integration, including dl and ddb on Windows."""
+"""Compiler and VM integration, including dl and ddb."""
 import json
 import re
 from pathlib import Path
@@ -14,14 +14,7 @@ LINUX = False
 
 
 def tool(name, *args, stdin=None, success=True, cwd=ROOT):
-    program = BUILD / f"{name}.exe"
-    if LINUX:
-        program = BUILD / ("dumletc" if name == "dl" else name)
-        if name == "dl":
-            args = ["-init_once" if arg == "-c" else arg for arg in args]
-            if "-o" in args:
-                index = args.index("-o") + 1
-                args[index] = str(args[index]) + ".vm"
+    program = BUILD / (name if LINUX else f"{name}.exe")
     result = subprocess.run([program, *args], cwd=cwd, input=stdin,
                             capture_output=True, timeout=30)
     if (result.returncode == 0) != success:
@@ -154,14 +147,12 @@ class DriverTests(unittest.TestCase):
         entry = self.folder / "entry.dum"
         entry.write_text('import refcnt; void printf(string s, int v); int main() { printf("%d", answer()); return 0; }')
         log = tool("dl", "-v", "-r", "-I", "test/lib", fn, entry, "-o", self.output)
-        if not LINUX:
-            self.assertIn(b" -r ", log)
+        self.assertIn(b" -r ", log)
         self.assertEqual(tool("dvm", "-r", self.vm), b"42")
 
     def test_init_once(self):
         output = tool("dl", "-v", "-c", "test/global_var_03.dum", "-o", self.output)
-        if not LINUX:
-            self.assertIn(b"-init_once", output)
+        self.assertIn(b"-init_once", output)
         self.assertEqual(tool("dvm", "-t", self.vm), b"hello99")
 
     def test_driver_failure(self):
@@ -195,8 +186,7 @@ class DriverTests(unittest.TestCase):
         # A directory cannot be replaced by a VM or by the debug sidecar.
         self.vm.mkdir()
         log = tool("dl", "-v", "test/arr_01.dum", "-o", self.output, success=False)
-        if not LINUX:
-            self.assertIn(b"dumlet.exe", log)
+        self.assertIn(b"dumletc" if LINUX else b"dumlet.exe", log)
         self.assertTrue(self.vm.is_dir())
         self.vm.rmdir()
         self.vm.write_bytes(b"previous")

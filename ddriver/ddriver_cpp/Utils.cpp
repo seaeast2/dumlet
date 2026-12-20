@@ -1,3 +1,7 @@
+#include <vector>
+#ifndef _WIN32
+#include <filesystem>
+#endif
 #include <string>
 #include <regex>
 #include <sys/stat.h>
@@ -6,6 +10,11 @@
 
 
 void SplitFilenameAndPath(const std::string& fullPath, std::string& path, std::string& filename) {
+#ifndef _WIN32
+    const std::filesystem::path file(fullPath);
+    path = file.parent_path().string();
+    filename = file.filename().string();
+#else
     size_t found = fullPath.find_last_of("/\\");
     if (found != std::string::npos) {
         path = fullPath.substr(0, found);
@@ -16,17 +25,22 @@ void SplitFilenameAndPath(const std::string& fullPath, std::string& path, std::s
         path = "";
         filename = fullPath;
     }
+#endif
 }
 
 
 bool IsAbsolutePath(const std::string& path)
 {
+#ifndef _WIN32
+    return std::filesystem::path(path).is_absolute();
+#else
     // 정규 표현식을 사용하여 경로가 절대 경로인지 확인합니다.
     std::regex absolutePathRegex("^[a-zA-Z]:(\\\\|/)|^/");
     std::match_results<std::string::const_iterator> match;
     if (std::regex_search(path, match, absolutePathRegex))
         return true;
     return false;
+#endif
 }
 
 
@@ -37,6 +51,7 @@ bool IsPathExist(const std::string& path)
 }
 
 std::string RemovePrefix(std::string str) {
+#ifdef _WIN32
     if (str.compare(0, 3, "..\\") == 0 || 
         str.compare(0, 3, "../") == 0) {
         return str;
@@ -51,10 +66,12 @@ std::string RemovePrefix(std::string str) {
         str.erase(0, 1);
     }
     
+#endif
     return str;
 }
 
 
+#ifdef _WIN32
 size_t GetEndPos(const std::string& path, size_t start_pos) {
     size_t end = path.find("\\", start_pos);
     if (end == std::string::npos)
@@ -97,11 +114,16 @@ std::string GetParentDirectory(const std::string& path) {
     return parent_directory;
 }
 
+#endif
+
 std::string AdjustedInputFilePath(const std::string& path, const std::string& input_path)
 {
     if (path.empty())
         return std::string();
 
+#ifndef _WIN32
+    return (std::filesystem::path(path) / input_path).string();
+#else
     std::string adjusted_path = path;
     std::string input_file = input_path;
 
@@ -115,6 +137,7 @@ std::string AdjustedInputFilePath(const std::string& path, const std::string& in
     
     std::string result_path = adjusted_path + "\\" + input_file;
     return result_path;
+#endif
 }
 
 bool IsSpaceStr(const std::string& str)

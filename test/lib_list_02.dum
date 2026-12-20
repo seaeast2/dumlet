@@ -43,6 +43,10 @@ int main() {
     }
     
     
+    for (int i = 0; i < aa.GetSize(); i++) {
+        delete aa.items_[i];
+    }
+    delete aa;
     return 0; 
 }
 

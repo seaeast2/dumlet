@@ -8,7 +8,8 @@ Application app = new Application();
 
 int main() {
     
-    //app.Run();
+    app.Run();
+    if (app.state_ == AppState.UPDATE) printf("ready");
     
     return 0;
 }
@@ -29,6 +30,15 @@ int main() {
 
 /* 결과 비교
 >>>
-hello
+create
+Object GUI type created
+Object ANY type created
+Image craeted
+Object.Create()
+Object.Create()
+start
+Object.Start()
+Object.Start()
+ready
 <<<
 */

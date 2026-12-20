@@ -10,10 +10,7 @@ class List<T> {
         items_ = new T[8];
     }
     ~List() {
-        for (int i = 0; i < item_size_; i++)
-        {
-            delete items_[i];
-        }
+        // This manual list owns its backing array. Callers own object elements.
         delete items_;
     }
     

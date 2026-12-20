@@ -1,5 +1,7 @@
 """Exercise the Linux toolchain without Windows binaries or driver shims."""
 from concurrent.futures import ThreadPoolExecutor
+import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -13,20 +15,7 @@ from test_core import TESTS, run_test
 BUILD = ROOT / "out"
 CC = BUILD / "dumletc"
 VM = BUILD / "dvm"
-
-# Match the observed failure, so a crash or different diagnostic still fails CI.
-KNOWN = {
-    "error_03.dum": "dumletc exited 1\n{root}/test/error_03.dum : 22:11 타입 오류",
-    "import_02.dum": "dumletc exited 1\n{root}/test/import_02.dum : 1:7 cannot find import 'import_01.dum'",
-    "lib_list_01.dum": "dumletc exited 1\ntest/lib/List.dum : 15:26 타입 오류",
-    "return_01.dum": "dumletc exited 1\n{root}/test/return_01.dum : 10:4 lowering: invalid return type",
-    "lib_engine_01.dum": "expected 'hello', got ''",
-    "lib_list_05.dum": "expected '010123', got '010101012301230123'",
-    "new_01.dum": "expected '24 60 96', got '32 72 112'",
-    "new_02.dum": "expected '16', got '24'",
-    "test_fail_test.dum": "missing >>> ... <<< expectation",
-}
-
+PROBE = BUILD / "arc-probe"
 
 class LinuxTests(unittest.TestCase):
     def setUp(self):
@@ -52,40 +41,75 @@ class LinuxTests(unittest.TestCase):
 
     def test_language(self):
         sources = sorted(TESTS.glob("*.dum"))
-        self.assertTrue(sources)
-        self.assertFalse(KNOWN.keys() - {p.name for p in sources})
-        passed = known = 0
+        self.assertGreaterEqual(len(sources), 159)
+        passed = 0
         with ThreadPoolExecutor(max_workers=4) as pool:
             results = pool.map(lambda src: run_test(BUILD, src, self.work), sources)
             for src, error in zip(sources, results):
                 with self.subTest(source=src.name):
-                    if error is None:
-                        passed += 1
-                    else:
-                        self.assertIn(src.name, KNOWN, error)
-                        expected = KNOWN[src.name].format(root=ROOT)
-                        if expected.startswith("dumletc exited"):
-                            self.assertTrue(error.startswith(expected), error)
-                        else:
-                            self.assertEqual(error, expected)
-                        print("KNOWN", src.name)
-                        known += 1
-        print(f"Language: {passed}/{len(sources)} passed, {known} known failures")
+                    self.assertIsNone(error, error)
+                    passed += 1
+        print(f"Language: {passed}/{len(sources)} passed")
+
+        # Verify actual guest frees even if a fixture still prints the right text.
+        for name in ("new_01", "new_02", "lib_list_01", "lib_list_02"):
+            with self.subTest(heap=name):
+                vm = self.work / (name + ".dum.vm")
+                proc = subprocess.run([PROBE, vm], capture_output=True, check=True, timeout=30)
+                reports = [json.loads(line[len(b"ARC_HEAP "):])
+                           for line in proc.stderr.splitlines() if line.startswith(b"ARC_HEAP ")]
+                self.assertEqual(len(reports), 1)
+                stats = reports[0]
+                self.assertGreater(stats["alloc"], 0)
+                self.assertEqual(stats["alloc"], stats["free"])
+                self.assertEqual((stats["live"], stats["invalid"]), (0, 0))
+
+    def test_driver_on_path(self):
+        # Resolve the compiler beside dl even when launched through a symlink.
+        (self.work / "dl").symlink_to(BUILD / "dl")
+        source = self.work / ".source dir"
+        source.mkdir()
+        (source / "helper.dum").write_text("int answer() { return 42; }")
+        (source / "main.dum").write_text(
+            'import helper; void printf(string s, int a); '
+            'int main() { printf("%d", answer()); return 0; }')
+        base = 'result $HOME; "quoted"'
+        subprocess.run(["dl", "-d", "--depfile", "source list", ".source dir/main.dum", "-o", base],
+                       env=dict(os.environ, PATH=str(self.work)), cwd=self.work, check=True, timeout=30)
+        self.assertEqual((self.work / "source list").read_bytes(),
+                         f"{source}/main.dum\0{source}/helper.dum\0".encode())
+        self.assertTrue((self.work / (base + ".obj.json")).is_file())
+        self.assertEqual(subprocess.check_output([VM, self.work / (base + ".vm")], timeout=10), b"42")
+
+    def test_arc(self):
+        result = subprocess.run([PROBE, "--self-test"], check=True, capture_output=True, timeout=30)
+        self.assertEqual(result.stdout.strip(), b"ARC_VM_OK")
+        for script, flags in (("conditions", []), ("run", ["--probe", "--all-modes"])):
+            subprocess.run([sys.executable, TESTS / "backend/arc" / (script + ".py"),
+                            "--bin", BUILD, "--out", self.work / script, *flags],
+                           cwd=ROOT, check=True)
 
     def test_suites(self):
         for script in ("grammar/run", "frontend/lexer_test", "frontend/parser_test",
                        "frontend/execution_test", "frontend/driver_test",
-                       "backend/runner_test", "backend/acceptance_tests",
+                       "backend/runner_test", "backend/acceptance_tests", "backend/options_test",
+                       "backend/integration",
                        "backend/acceptance", "reflection/run", "string/run", "stdlib/run"):
             with self.subTest(script=script):
                 args = [sys.executable, TESTS / (script + ".py")]
                 group = script.split("/")[0]
                 if group in ("grammar", "frontend"):
                     args.append(CC)
+                elif script == "backend/options_test":
+                    args.append(BUILD)
+                elif script == "backend/integration":
+                    args.extend(["--bin", BUILD, "--out", self.work / "integration"])
                 elif script == "backend/acceptance" or group != "backend":
                     args.extend(["--bin", BUILD, "--out", self.work / group, "--all-modes"])
                     if group == "backend":
-                        args.extend(["--group", "all"])
+                        args.extend(["--group", "all", "--arc-probe", PROBE])
+                    else:
+                        args.extend(["--probe", PROBE])
                 print(script, flush=True)
                 subprocess.run(args, cwd=ROOT, check=True)
 

@@ -1,4 +1,4 @@
-"""Audit suite.py output without modifying the 159 archived expectations."""
+"""Audit suite.py output against the current 159 language fixtures."""
 import argparse
 import hashlib
 import json
@@ -19,7 +19,7 @@ def load(path):
 
 
 def classify(folder, sources):
-    """Keep strict comparisons, but test the intent behind four stale oracles."""
+    """Check location-specific rejections and allocator invariants independently."""
     checks = {}
     for name, line, column, reason in [
         ("error_03.dum", 22, 11, r"타입 오류.*대입"),
@@ -27,23 +27,19 @@ def classify(folder, sources):
     ]:
         case = folder / name
         row = load(case / "result.json")
-        require(row["sourceHash"] == sources[name] and row["stage"] == "compile"
+        require(row["sourceHash"] == sources[name] and row["stage"] == "passed" and row["parse"]["exitCode"] == 0
                 and row["exitCode"] == 1 and row["artifacts"][".vm"] is None
                 and not (case / "out.vm").exists(), case)
         require(re.search(rf"{re.escape(name)}\s*:\s*{line}:{column}\s+{reason}",
                           row["stderr"]), case)
         checks[name] = dict(rejectedAt=[line, column])
-    for name, count in [("new_01.dum", 3), ("new_02.dum", 1)]:
+    for name, output in [("new_01.dum", "aligned and disjoint"), ("new_02.dum", "reused")]:
         case = folder / name
         row = load(case / "result.json")
-        require(row["sourceHash"] == sources[name] and row["stage"] in ("passed", "output")
+        require(row["sourceHash"] == sources[name] and row["stage"] == "passed"
                 and row["exitCode"] == 0 and row["execute"]["error"] is None, case)
-        offsets = [int(x) for x in row["stdout"].split()]
-        # Each input requests ten bytes. Absolute offsets include allocator
-        # headers and string data. The strict baseline still checks exact bytes.
-        require(len(offsets) == count and all(x > 0 and x % 4 == 0 for x in offsets)
-                and all(b - a >= 10 for a, b in zip(offsets, offsets[1:])), case)
-        checks[name] = dict(alignedOffsets=offsets)
+        require(row["stdout"] == output, case)
+        checks[name] = dict(allocationCheck=output)
     return checks
 
 

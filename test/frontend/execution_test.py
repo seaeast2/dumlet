@@ -31,8 +31,8 @@ class ExecutionTest(unittest.TestCase):
                 with self.subTest(mode=name):
                     bytecode = root / f"{name}.vm"
                     linux = COMPILER.name == "dumletc"
-                    invoke("dumletc" if linux else "dl.exe", *flags, source, "-o",
-                           bytecode if linux else root / name)
+                    invoke("dl" if linux else "dl.exe", *flags, source, "-o",
+                           root / name)
                     self.assertGreater(bytecode.stat().st_size, 0)
                     self.assertEqual(invoke("dvm" if linux else "dvm.exe", bytecode), expected)
 

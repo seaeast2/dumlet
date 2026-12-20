@@ -1,5 +1,18 @@
 # Dumlet ARC 테스트
 
+## Linux에서 실행하기
+
+`make -j2 test-linux`는 실제 드라이버와 VM을 빌드하고 계측기 자체 검사, ARC 조건식과 72개 수명 예제의 9개 모드, 백엔드·문자열·리플렉션·표준 라이브러리의 힙 검사를 실행한다. ARC 수명 검사 보고서만 보관하려면 다음 명령을 실행한다. `--out`에는 새 폴더를 지정한다.
+
+```bash
+make -j2 all out/arc-probe
+out/arc-probe --self-test
+python3 test/backend/arc/conditions.py --bin out --out out/arc-conditions
+python3 test/backend/arc/run.py --bin out --probe --all-modes --out out/arc-results
+```
+
+`out/arc-results/matrix.json`에서 결과를 확인하고 개별 사례의 `heap.json`에서 할당·해제 횟수, 최대 사용 블록 수, 남은 블록과 잘못된 접근을 확인한다. `out/arc-probe`는 테스트 전용이다. 계측한 VM과 일반 VM에서 같은 바이트코드를 실행해 출력도 비교한다. Windows용 빌드와 DLL 검증은 아래 절차를 따른다.
+
 힙 고갈 경계는 `machine_smoke.py --heap-boundary <probe.exe>`로 검사한다. 고정 풀에서 블록을 얻지 못하면 Debug의 단언 또는 Win32의 디버거 중단이 VM 오류보다 먼저 발생할 수 있다. 계측기는 `--expect-error "VM heap exhausted"`를 지정하고 실제로 풀이 가득 차서 블록을 돌려주지 못했을 때만 이 중단을 건너뛴다. 이후 VM의 오류 문구와 발생 시점의 할당 수를 확인한다. 일반 계측과 배포용 DVM은 원래 오류 처리를 유지한다. 의도한 오류 직전의 힙 상태는 정상 종료 후의 누수 검사와 별도로 기록한다.
 
 검사 대상은 `import refcnt;`와 컴파일·실행 양쪽의 `-r`을 사용하는 프로그램이다. [수정 전 조사](../../../docs/dumlet-arc-investigation.md)와 [수정 및 검증 기록](../../../docs/dumlet-arc-fix-plan.md)을 참고한다. 모든 명령은 저장소 루트에서 실행하며 `--out`은 실행마다 새 디렉터리를 지정한다. 새 ARC 바이트코드는 `!arc_v2`로 시작하며 같은 버전의 DVM과 계측기를 사용한다.
@@ -25,7 +38,7 @@ python test/backend/arc/run.py --bin x64Debug --out test/tmp/arc-output
 | [소유 관계](owners/) | 20 | 다차원 배열과 초기화 목록, 명시적 삭제, 중첩 수거, 필드, 상속, 전역 변수, 순환을 끊은 뒤의 해제 |
 | [함수 호출](calls/) | 21 | 인자와 수신 객체, 재귀, 반환값 선택, 공유 캡처, 기본 타입 박싱, 연산자 |
 
-`--groups flow owners` 등으로 그룹을 제한할 수 있다. [run.py](run.py)는 `dumlet.exe`를 직접 실행하며 `--verify-ir`를 사용한다. 각 파일의 `>>> ... <<<`는 올바른 출력의 기대값이다. 참조 수, 소멸 순서 또는 호출 횟수 중 하나라도 다르면 실패한다. 컴파일 제한 시간은 15초다. 오류나 시간 초과가 있어도 나머지 샘플을 계속 검사한다. 결함을 감추는 예외 목록은 없으며 하나라도 실패하면 종료 코드는 1이다.
+`--groups flow owners` 등으로 그룹을 제한할 수 있다. [run.py](run.py)는 `dumletc` 또는 `dumlet.exe`를 직접 실행하며 `--verify-ir`를 사용한다. 각 파일의 `>>> ... <<<`는 올바른 출력의 기대값이다. 참조 수, 소멸 순서 또는 호출 횟수 중 하나라도 다르면 실패한다. 컴파일 제한 시간은 15초다. 오류나 시간 초과가 있어도 나머지 샘플을 계속 검사한다. 결함을 감추는 예외 목록은 없으며 하나라도 실패하면 종료 코드는 1이다.
 
 [this를 캡처하는 클로저](calls/call_closure_receiver.dum)는 ARC를 켜면 `V12D12E0`, 끄면 `V12E0`을 출력해야 한다. [전체 백엔드 검사](../suite.py)는 두 경로를 모두 확인한다.
 

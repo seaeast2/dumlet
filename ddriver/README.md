@@ -1,5 +1,20 @@
 # ddriver
 
+## Linux
+
+저장소 루트에서 실행합니다. 드라이버와 컴파일러를 함께 설치할 때는 두 파일을 같은 폴더에 두세요. `dl`은 Linux의 `/proc/self/exe`를 사용해 PATH나 심볼릭 링크로 실행해도 자신의 위치에서 `dumletc`를 찾습니다.
+
+```bash
+make -j2
+out/dl -v -d -I test/test_import --depfile out/import.deps test/import_04.dum -o out/import
+out/dvm out/import.vm
+out/ddb --source-dir test --source-dir test/test_import out/import.vm
+```
+
+`-o`에는 확장자를 뺀 이름을 넘깁니다. `-I`는 반복할 수 있고 입력 파일의 디렉터리도 import 검색에 포함됩니다. `--depfile`로 지정한 파일에는 컴파일러가 읽은 소스 경로가 NUL로 구분돼 기록됩니다. Linux에서는 경로 구분자로 `/`를 사용하세요.
+
+## Windows
+
 `dl.exe`는 같은 폴더의 `dumlet.exe`를 한 번 호출합니다. `-o`에 확장자를 뺀 이름을 지정하면 `.vm`이 생성됩니다. `-d`를 지정한 경우 같은 이름의 `.obj.json`도 필요합니다. 컴파일러를 직접 호출할 때는 `-o out.vm`처럼 확장자를 붙입니다.
 
 [기본 솔루션](../dumlet.sln)을 빌드한 뒤 저장소 루트에서 실행합니다.

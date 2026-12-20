@@ -17,6 +17,7 @@ int main() {
         printf("%d_", aa.items_[i]);
     }
     
+    delete aa;
     return 0; 
 }
 
