@@ -281,6 +281,11 @@
     <ClInclude Include="frontend\Token.h" />
     <ClInclude Include="frontend\TokenCursor.h" />
   </ItemGroup>
+  <ItemGroup>
+    <Manifest Include="..\ddriver\utf8.manifest" />
+    <ClInclude Include="backend\wasm\WasmSource.h" />
+    <ClInclude Include="backend\native\ArrayAccess.h" />
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>

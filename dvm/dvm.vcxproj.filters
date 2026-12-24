@@ -103,4 +103,7 @@
       <Filter>include</Filter>
     </ClInclude>
   </ItemGroup>
+  <ItemGroup>
+    <Manifest Include="..\ddriver\utf8.manifest" />
+  </ItemGroup>
 </Project>

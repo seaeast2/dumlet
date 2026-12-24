@@ -73,7 +73,8 @@ static void publish(fs::path target, const std::string& program, bool debug, con
 static void compile(dumlet::Sema& sema, const dumlet::CompileOptions& options, const fs::path& output) {
     if (_stricmp(output.extension().string().c_str(), ".ssa") == 0)
         throw std::invalid_argument("use -o out.vm for DVM output");
-    auto module = lower(sema,options.debug);
+    const bool native = options.target == dumlet::TargetKind::NativeC;
+    auto module = lower(sema,options.debug,native);
     if (sema.context_->has_error()) throw std::runtime_error("lowering failed");
     verify(module,"lowered");
     PassOptions passes;
@@ -116,7 +117,15 @@ static void compile(dumlet::Sema& sema, const dumlet::CompileOptions& options, c
     if (passes.snapshot) passes.snapshot("lowered",module);
     optimize(module,passes);
     if (options.target != dumlet::TargetKind::Dvm) {
-        auto program = options.target == dumlet::TargetKind::NativeC ? emitC(module) : emitWasm(module);
+        std::ostringstream layout;
+        if (native && passes.snapshot) passes.snapshot("native-input",module);
+        auto program = native ? emitC(module,sema.context_->arc_enabled(),options,layout) : emitWasm(module);
+        if (passes.snapshot) {
+            if (native) save("native-layout",layout.str());
+            save("stats",stats.str());
+            save("timings",timings.str());
+            if (!memory.str().empty()) save("memory-ssa",memory.str());
+        }
         publish(output,program,false,{});
         return;
     }
@@ -148,7 +157,7 @@ int main(int argc, char** argv) try {
         if (arg == "--help") {
             std::cout << "dumlet [-I dir] [-r] [-d] [-init_once] [-v] [--backend=dvm|native-c|wasm|spirv] "
                          "[--opt=0|1|2] [--regalloc=stack|linear] [--verify-ir] [--depfile path] "
-                         "[--dump-ir=dir] [--disable-pass=name] [--unroll-factor=2|4] -o out.vm file.dum ...\n";
+                         "[--native-allow=name] [--dump-ir=dir] [--disable-pass=name] [--unroll-factor=2|4] -o out.vm file.dum ...\n";
             return 0;
         }
         if (arg == "-o" || arg == "-r" || arg == "-v" || arg == "-init_once" ||

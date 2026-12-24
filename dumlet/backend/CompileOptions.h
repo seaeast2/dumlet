@@ -21,7 +21,7 @@ struct CompileOptions {
     std::string dump;
     std::vector<std::string> forwarded;
     std::set<std::string> seen;
-    std::set<std::string> disabled;
+    std::set<std::string> disabled, nativeAllow;
     int unrollFactor = 1;
 
     void unique(const std::string& key) {
@@ -30,16 +30,21 @@ struct CompileOptions {
     void parse(const std::string& arg) {
         const auto pos = arg.find('=');
         const auto key = arg.substr(0,pos);
-        unique(key == "--disable-pass" ? arg : key);
+        unique(key == "--disable-pass" || key == "--native-allow" ? arg : key);
         const auto value = pos == std::string::npos ? "" : arg.substr(pos+1);
         if (arg == "-d") debug = true;
         else if (arg == "--verify-ir") verify = true;
         else if (arg == "--ssa-roundtrip") roundtrip = true;
         else if (key == "--dump-ir" && !value.empty()) dump = value;
-        else if (key == "--disable-pass") {
+        else if (key == "--native-allow") {
+            if (value.empty() || value.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789") != std::string::npos ||
+                (value.front() >= '0' && value.front() <= '9'))
+                throw std::invalid_argument("invalid --native-allow function name");
+            nativeAllow.insert(value);
+        } else if (key == "--disable-pass") {
             static const std::set<std::string> names = {
                 "ssa-opt", "ptr-ssa", "inline", "memory-ssa", "load-cse", "arc-opt", "stack-objects", "unroll",
-                "dvm-branch", "dvm-move", "dvm-regalloc", "dvm-call"
+                "native-index", "native-frame", "dvm-branch", "dvm-move", "dvm-regalloc", "dvm-call"
             };
             if (!names.count(value)) throw std::invalid_argument("unknown pass " + value);
             disabled.insert(value);
@@ -59,9 +64,13 @@ struct CompileOptions {
         forwarded.push_back(arg);
     }
     void validate() const {
+        if (!nativeAllow.empty() && target != TargetKind::NativeC)
+            throw std::invalid_argument("--native-allow requires --backend=native-c");
         for (const auto& pass : disabled)
             if (target != TargetKind::Dvm && pass.compare(0, 4, "dvm-") == 0)
                 throw std::invalid_argument(pass + " requires --backend=dvm");
+            else if (target != TargetKind::NativeC && pass.compare(0, 7, "native-") == 0)
+                throw std::invalid_argument(pass + " requires --backend=native-c");
         if (debug && target != TargetKind::Dvm)
             throw std::invalid_argument("-d requires --backend=dvm");
         if (level != 2 && (!disabled.empty() || unrollFactor != 1))

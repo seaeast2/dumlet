@@ -337,4 +337,9 @@
       <Filter>frontend</Filter>
     </ClInclude>
   </ItemGroup>
+  <ItemGroup>
+    <Manifest Include="..\ddriver\utf8.manifest" />
+    <ClInclude Include="backend\wasm\WasmSource.h" />
+    <ClInclude Include="backend\native\ArrayAccess.h" />
+  </ItemGroup>
 </Project>

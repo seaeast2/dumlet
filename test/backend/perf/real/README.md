@@ -59,3 +59,14 @@ CPU 5에서 기준 `5ea9af3`과 P6까지 적용한 후보를 비교했다. 각 �
 - `out/perf-real-aa01/`에서 기준끼리 비교한 중앙값의 변화는 -1.0%에서 +1.3% 사이였다.
 - `out/perf-real-p6-01/`과 `out/perf-real-p6-02/`에 위 두 회차의 측정값과 검증 기록이 있다. 두 회차 모두 모든 입력에서 5개 블록의 중앙값이 각각 감소했다.
 - `out/perf-real-p6-checked/`에서 후보의 ASan·UBSan·LSan 검사 및 정렬 회귀 검사를 통과했다. 이어서 일반 빌드로 동일한 성능 측정과 양방향 호환성 검사를 다시 통과했다.
+
+## Native C 비교
+
+`--native`를 지정하면 후보 빌드의 Native C를 동일한 순회에 포함한다. 매 작업의 출력, 호출별 완료 상태, 작업 수, 할당과 해제 균형을 확인한다. `arc`와 `tick`은 같은 가상 프레임 시각으로 실행한다. C 함수의 동기 중단 API가 필요한 `resume`은 DVM에만 있다. 시드는 `--seed`로 지정한다.
+
+```bash
+python3 test/backend/perf/real.py --base out/native-work/base/src --candidate . \
+    --native --modes opt --cpu 4 --seed 20261224 --out out/native-real-01
+```
+
+Native C는 DVM과 다른 단위로 실행 예산을 차감한다. `blocks`는 C 코드의 기본 블록 수, `steps`는 DVM 명령 수다. [Native C 호스트](native.c)는 첫 호출의 블록 예산과 그보다 한 블록 적은 경우를 따로 확인한다. `peak_stack_bytes`는 생성기가 추적하는 함수 프레임 바이트, `peak_heap_bytes`는 런타임이 추적하는 힙 바이트, `reserved_bytes`는 스케줄러가 예약한 메모리다. `peak_rss_kib`는 프로세스 전체를 기준으로 한다. `--sanitize`를 추가하면 후보의 생성 C, 해당 스케줄러, 호스트를 함께 ASan·UBSan으로 빌드해 별도 검사한다.

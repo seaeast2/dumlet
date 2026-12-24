@@ -127,7 +127,24 @@ class DriverTests(unittest.TestCase):
         tool("dl","--backend=native-c",script,"-o",self.output)
         native = self.output.with_suffix(".c")
         before = native.read_bytes()
-        self.assertIn(b"dumlet_tick(",before)
+        self.assertTrue(before.startswith(b"/* Dumlet Native C v2: async */"))
+        self.assertIn(b'#include "native/dn_runtime.h"', before)
+        if LINUX:
+            # dumlet_tick now lives in the private runtime. Link the original
+            # embedding host and verify its ABI using the complete event log.
+            program = self.folder / "attack"
+            subprocess.run(["cc", "-std=c11", "-Idvm", native, "dvm/dvm_task.c",
+                            "test/async/native/host.c", "-o", program], cwd=ROOT, check=True, timeout=30)
+            clock = "test/async/traces/attack_pair.clock"
+            actual = subprocess.run([program, clock, "ok"], cwd=ROOT, check=True,
+                                    capture_output=True, timeout=30)
+            tool("dl", script, "-o", self.folder / "reference")
+            reference = subprocess.run([BUILD / "dvm", "--async-trace", "--async-clock=" + clock,
+                                        self.folder / "reference.vm"], cwd=ROOT, check=True,
+                                       capture_output=True, timeout=30)
+            self.assertEqual(actual.stdout, b"220")
+            self.assertEqual(len(actual.stderr.splitlines()), 31)
+            self.assertEqual((actual.stdout, actual.stderr), (reference.stdout, reference.stderr))
         self.assertFalse(self.vm.exists())
         for flags in (["--backend=dvm","--backend=native-c"], ["--backend=native-c","-d"]):
             tool("dl",*flags,script,"-o",self.output,success=False)

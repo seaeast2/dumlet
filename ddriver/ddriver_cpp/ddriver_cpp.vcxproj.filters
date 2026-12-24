@@ -33,4 +33,9 @@
       <Filter>헤더 파일</Filter>
     </ClInclude>
   </ItemGroup>
+  <ItemGroup>
+    <Manifest Include="..\utf8.manifest" />
+    <ClInclude Include="NativeBuild.h" />
+    <ClCompile Include="NativeBuild.cpp" />
+  </ItemGroup>
 </Project>

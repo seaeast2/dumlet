@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Dumlet Native C와 DVM 실행 성능 비교</title>
+<style>
+:root{--ink:#162635;--muted:#556679;--line:#dbe3e7;--paper:#fff;--blue:#2957cb;--teal:#087867;--orange:#b8531b;--back:#f1f5f6}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:78px}
+body{margin:0;background:var(--back);color:var(--ink);font:15px/1.64 "Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans CJK KR",sans-serif;font-variant-numeric:tabular-nums;word-break:keep-all}
+main,.cover,header,footer,.toolbar{width:min(1170px,94vw);margin:auto}
+header,footer,.toolbar,.row,.tabbar{display:flex;align-items:center;justify-content:space-between;gap:1rem}
+header{padding:26px 0 20px}
+.logo{font-size:21px;font-weight:900;letter-spacing:-.7px;display:flex;align-items:center;gap:10px}
+.logo small,.mono,.tag,.metric label,.chapter{font:600 12px/1.5 ui-monospace,"SFMono-Regular",Consolas,monospace;letter-spacing:.06em}
+.mono{font-weight:400;letter-spacing:0;overflow-wrap:anywhere}
+.tag,.muted,.note,summary small{color:var(--muted)}
+h1,h2,h3,p,dl,dd{margin:0}
+h1{font-size:clamp(32px,4.1vw,55px);letter-spacing:-.055em;line-height:1.19;font-weight:850}
+h2{font-size:clamp(22px,2.5vw,29px);line-height:1.3;letter-spacing:-.045em;margin:6px 0}
+h3{font-size:17px;letter-spacing:-.025em}
+button,select{background:white;border:1px solid #cdd9df;color:var(--ink);border-radius:9px;cursor:pointer;font:inherit;font-size:14px;font-weight:650;line-height:1.4;padding:.6em 1em;white-space:nowrap}
+button:hover,select:hover,a:hover{color:var(--blue);border-color:var(--blue)}
+:focus-visible{outline:3px solid #5ba7ff;outline-offset:3px}
+a{color:inherit;text-decoration:none}
+.hero{display:grid;grid-template-columns:1.12fr 1fr;gap:4%;border-radius:24px;padding:clamp(24px,4.2vw,54px);background:radial-gradient(ellipse at right top,#1c4858 0,transparent 62%),#112536;color:white;align-items:center;box-shadow:0 14px 26px -20px #03283272}
+.hero .tag{color:#86e9d4;display:block;margin-bottom:19px;letter-spacing:.12em}
+.hero p{font-size:clamp(15px,1.48vw,18px);line-height:1.75;margin-top:22px;color:#d5e1e8;max-width:29em}
+.hero b,.hero .em{color:#7de8cc}
+.hero aside{border:1px solid #bfe9ef31;border-radius:16px;padding:23px 26px;background:#0d203d36}
+.hero aside small{color:#c1d3dc}
+.stage{margin-top:14px}
+.stage strong{font:700 18px/1 ui-monospace,monospace}
+.track{height:10px;margin-top:7px;background:#ffffff18;border-radius:3px}
+.track i{display:block;height:100%;background:#9db6c9;border-radius:3px}
+.track .vm{background:#89b5ff}.track .native{background:#7de8cc}
+.barwrap{position:sticky;top:0;z-index:3;background:#f1f5f6f7;border-bottom:1px solid var(--line);backdrop-filter:blur(10px);margin-bottom:20px}
+.toolbar{padding:13px 0;min-height:60px}
+nav{display:flex;gap:26px;font-size:14px;font-weight:600;color:#415266}
+.group{display:inline-flex;background:#e5ecef;border-radius:10px;padding:4px;gap:2px;flex-wrap:wrap}
+.group button{border:none;padding:7px 15px;background:none;color:#4b5b6b}
+.group button[aria-pressed=true]{background:var(--ink);color:white;box-shadow:0 2px 5px #12323c14}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:22px}
+.card,.panel,details{background:var(--paper);border:1px solid var(--line);border-radius:18px}
+.panel,details{padding:clamp(18px,2.7vw,32px);margin-bottom:20px}
+.card{padding:22px 26px}
+.metric strong{font-size:38px;letter-spacing:-.03em;font-weight:800}
+.metric strong small{font-size:20px;margin-left:3px}
+.metric .row{margin:6px 0}
+.metric span{font-size:13px;color:var(--muted)}
+.metric p{font-size:14px;color:var(--muted)}
+.card h3{font-size:16px}
+.teal{color:var(--teal)}.blue,.chapter{color:var(--blue)}.orange{color:var(--orange)}
+.chapter{display:block;letter-spacing:.09em}
+section>p,details>p{margin-top:8px}
+.note{font-size:13px;line-height:1.75}
+.tabbar{margin:24px 0 9px;flex-wrap:wrap}
+.legend{display:flex;gap:13px;font-size:12px;color:var(--muted);flex-wrap:wrap}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:currentColor;margin-right:5px}
+#caseinfo{padding:13px 17px;background:#f5f8fb;border-radius:10px;margin:15px 0 25px;font-size:14px}
+#plot{margin-bottom:14px}
+.point,.axis{display:grid;grid-template-columns:180px minmax(0,1fr) 82px 94px;align-items:center;gap:16px}
+.point{height:43px;border-bottom:1px solid #edf1f3;font-size:14px;position:relative}
+.point:last-child{border:none}
+.point.active:before{content:"";position:absolute;inset:1px -10px;background:#e5f7f1;border-radius:7px}
+.point>*{position:relative;z-index:1}
+.point strong,.point .time,.axis>*:nth-last-child(-n+2){text-align:right}
+.point .time{font-size:13px;color:var(--muted)}
+.axis{font-size:12px;color:var(--muted);min-height:24px;font-weight:600}
+.axisplot,.route{position:relative;height:100%}
+.axisplot span{position:absolute;transform:translateX(-50%)}
+.route .grid{position:absolute;width:1px;height:100%;background:#dfe7eb}
+.route .grid.ref{background:#93a5b2}
+.route .rail,.route .fill,.route .range,.route .mark{position:absolute;top:50%;transform:translateY(-50%);border-radius:100px}
+.route .rail{background:#e1e9ef;height:2px;left:0;right:0}
+.route .fill,.route .range,.route .mark{background:currentColor}
+.route .fill{opacity:.22;height:6px;left:0}
+.route .range{opacity:.55;height:5px}
+.route .mark{width:13px;height:13px;transform:translate(-50%,-50%);box-shadow:0 0 0 2px white}
+.twins{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px}
+.twins article{background:#f3f7f9;border-radius:12px;padding:18px 20px}
+.twins p{font-size:14px;color:#40536a;margin-top:7px}
+.frame{overflow-x:auto;margin:20px 0 12px}
+table{border-spacing:0;width:100%;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums;text-align:right}
+th,td{padding:11px 13px;border-bottom:1px solid #e7edf1}
+th{text-align:left;background:white}
+thead th{background:#eff4f6;font-size:13px;color:#41566a;text-align:right}
+th:first-child{position:sticky;left:0;text-align:left;box-shadow:1px 0 #dfe7ea}
+tbody th{font-weight:550}
+tbody tr.focus th,tbody tr.focus td{background:#e1f5ef;color:#066154;font-weight:700}
+tbody tr:hover td,tbody tr:hover th{background:#e9f1ff}
+thead th span{font-weight:400;color:var(--muted);font-size:12px;display:block}
+.tools{justify-content:flex-start;flex-wrap:wrap;margin:20px 0}
+summary{font-weight:700;font-size:18px;cursor:pointer}
+summary small{font-size:13px;font-weight:400;margin-left:12px}
+details[open] summary{margin-bottom:18px}
+dl{display:grid;grid-template-columns:135px 1fr;gap:13px 16px;font-size:14px}
+dt{color:var(--muted);font-weight:700}
+dd{overflow-wrap:anywhere}
+code,pre{font:13px/1.7 ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+pre{background:#142f3c;color:#ddf7f0;overflow:auto;padding:16px;border-radius:12px;white-space:pre-wrap}
+footer{padding:5px 0 42px;color:var(--muted);font-size:13px}
+@media(max-width:870px){
+ .hero{grid-template-columns:1fr;gap:24px}.hero p{max-width:100%}
+ .card{padding:17px}.metric strong{font-size:31px}
+ .tabbar{gap:12px}.twins{grid-template-columns:1fr}
+ nav{gap:14px}.point,.axis{grid-template-columns:156px minmax(0,1fr) 66px 80px;gap:10px}
+ .logo small{display:none}
+}
+@media(max-width:680px){
+ header{padding:17px 0}.logo{font-size:18px}
+ main,.cover,header,footer,.toolbar{width:92vw}
+ .hero{border-radius:18px}.hero aside{padding:16px}
+ .hero .tag{margin-bottom:14px}.hero p{margin-top:14px}
+ .toolbar{padding:9px 0;gap:4px}.barwrap{margin-bottom:13px}
+ nav{font-size:12px;gap:11px}nav a:nth-child(3){display:none}
+ .group button{padding:7px 12px;font-size:13px}.barwrap .group button{padding:7px 9px}
+ .cards{grid-template-columns:1fr;gap:8px;margin-bottom:15px}
+ .card{border-radius:12px;padding:13px 17px;display:grid;grid-template-columns:1fr auto;align-items:center}
+ .card .row{grid-row:1/3;grid-column:2;margin:0 0 0 9px;flex-direction:column;align-items:flex-end;gap:0}
+ .metric strong{font-size:25px;line-height:1.3}.metric strong small{font-size:15px}
+ .card h3{font-size:15px}.card p,.metric span{font-size:12px}
+ .panel{margin-bottom:14px}.point,.axis{grid-template-columns:1fr 62px 72px;column-gap:6px;row-gap:0}
+ .point{height:63px;grid-template-rows:29px 28px;font-size:13px}
+ .axis{grid-template-rows:25px 24px}
+ .route,.axisplot{grid-row:2;grid-column:1/-1;margin:0 11px}
+ .axisplot span:nth-child(even){display:none}
+ .point .time{font-size:12px}.point strong{font-size:13px}
+ .point .title{letter-spacing:-.04em}.point .title .dot{display:none}
+ .axis,.axisplot{font-size:11px}.route .mark{width:11px;height:11px}
+ .tabbar .group{width:100%;display:grid;grid-template-columns:repeat(3,1fr)}
+ .twins article{padding:14px 16px}
+ .tools{gap:9px;font-size:14px}
+ th,td{padding:10px 8px;font-size:12px}th:first-child{font-size:12px;letter-spacing:-.04em}
+ dl{grid-template-columns:1fr;gap:5px}dd{margin-bottom:9px}
+ summary small{display:block;margin:3px 0}footer{align-items:start}footer a{white-space:nowrap}
+}
+@media print{
+ body{background:white;font-size:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero{background:#142f3c}.barwrap,button,nav,select{display:none}
+ header,main,footer{width:100%}.hero,.cards{break-inside:avoid}
+ .panel,details,.card{padding:14px}.point{height:32px}
+ .frame{overflow:visible}table,th,td{font-size:11px;padding:6px}
+ .point,.axis{grid-template-columns:135px 1fr 70px 75px;gap:8px;font-size:11px}
+ .twins{display:block}.twins article{margin-bottom:8px;break-inside:avoid}
+ #plot,table{break-inside:avoid}.hero{grid-template-columns:1fr 1fr;padding:23px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body id="top">
+<header>
+ <div class="logo">
+  <svg width="33" height="33" viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#112536"/><path d="M10 9h7a9 9 0 0 1 0 18h-7V16" fill="none" stroke="#7de8cc" stroke-width="4" stroke-linecap="round"/><path d="M17 17v3" stroke="white" stroke-width="4" stroke-linecap="round"/></svg>
+  Dumlet <small class="muted">CPU BENCHMARK</small>
+ </div>
+ <button id="download" type="button">측정 데이터 저장 ↓</button>
+</header>
+<div class="cover">
+ <section class="hero">
+  <div>
+   <span class="tag" id="date">CPU PERFORMANCE</span>
+   <h1>Native C와 DVM의<br>실행 성능 비교</h1>
+   <p id="verdict"></p>
+   <p><small>5개 작업 · 독립 측정 2회 · <b>반환값 5,760건 검증</b></small></p>
+  </div>
+  <aside>
+   <h3>같은 계산에 걸린 시간</h3>
+   <small>최적화 전 DVM O2의 시간을 100으로 놓은 지수</small>
+   <div id="stages"></div>
+   <small>두 회차 시간비의 기하평균 · 낮을수록 빠름</small>
+  </aside>
+ </section>
+</div>
+<div class="barwrap">
+ <div class="toolbar">
+  <nav aria-label="보고서"><a href="#compare">그래프</a><a href="#values">측정값</a><a href="#analysis">결과 해석</a><a href="#protocol">측정 방법</a></nav>
+  <div class="group" id="rounds" role="group" aria-label="측정 회차"></div>
+ </div>
+</div>
+<main>
+ <noscript>내장된 측정 결과를 보려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
+ <div class="cards" id="metrics"></div>
+ <section class="panel" id="compare">
+  <span class="chapter">01 / PERFORMANCE</span>
+  <h2>실행 시간 비교</h2>
+  <p class="muted">왼쪽에 가까울수록 빠릅니다. C++의 실행 시간을 1배로 두었습니다.</p>
+  <div class="tabbar">
+   <div class="group" id="tabs" role="group" aria-label="작업 선택"></div>
+   <div class="legend">
+    <span><i class="dot teal"></i>Native C</span><span><i class="dot blue"></i>DVM</span><span><i class="dot orange"></i>비교 언어</span>
+   </div>
+  </div>
+  <div id="caseinfo" aria-live="polite"></div>
+  <div id="plot"></div>
+  <p class="note" id="plotnote"></p>
+ </section>
+ <section class="panel" id="values">
+  <span class="chapter">02 / MEDIANS</span>
+  <h2 id="tabletitle"></h2>
+  <p class="muted">각 칸은 45번 실행한 시간의 중앙값입니다. 단위는 마이크로초(µs)입니다.</p>
+  <div class="frame" tabindex="0" role="region" aria-label="모든 작업의 중앙값"><table id="medians"></table></div>
+  <p class="note">이전 Native C는 배열을 할당하는 vmalloc을 지원하지 않아 정수·이동·소수·재귀 네 작업만 비교했습니다. 종합 점수는 다섯 작업을 모두 실행한 구현에만 표시합니다.</p>
+ </section>
+ <section class="panel" id="analysis">
+  <span class="chapter">03 / FINDINGS</span>
+  <h2>작업마다 달라지는 차이</h2>
+  <div id="findings" class="twins"></div>
+  <div class="frame" tabindex="0" role="region" aria-label="작업별 실행 시간비"><table id="ratios"></table></div>
+  <p class="note">DVM과 Native C는 같은 소스에서 갈라지는 실행 경로입니다. DVM 최적화 효과와 Native C의 성능 차이를 더해 해석할 수 없습니다. 이 결과는 해당 CPU와 고정 입력의 계산 시간에 적용되며 게임 프레임 속도나 GPU 성능을 나타내지 않습니다.</p>
+ </section>
+ <details>
+  <summary>DVM 최적화 전후 <small>실행 명령 수 · 바이트코드 크기 · 컴파일 시간</small></summary>
+  <div class="frame" tabindex="0" role="region" aria-label="DVM O2 최적화 비교"><table id="bytecode"></table></div>
+  <p class="note">5ea9af3에서 e455cbf로 변경한 효과입니다. O2와 선형 스캔 레지스터 할당을 적용했습니다. 명령 수는 별도 계측기로 작업 한 번을 실행한 결과입니다. 컴파일 시간은 검증·덤프 옵션을 뺀 실행 5회의 중앙값입니다. 명령 종류와 인터프리터 실행 비용도 달라져 명령 수와 시간이 같은 비율로 줄어들지는 않습니다.</p>
+ </details>
+ <section class="panel" id="study" hidden>
+  <span class="chapter">04 / NATIVE C</span>
+  <h2>동기 Native C의 최적화 전후</h2>
+  <p id="noise" class="muted"></p>
+  <div class="frame" tabindex="0" role="region" aria-label="동기 Native C의 최적화 전후"><table id="versions"></table></div>
+  <p id="difference"></p>
+  <p class="note">NC4는 동기 프로그램과 기본형 배열을 지원한 시점의 빌드입니다. NC9는 최종 빌드입니다. 시간 변화는 각 작업의 중앙값으로 계산했습니다. 빌드 시간은 C 생성·컴파일·링크의 합입니다. 두 빌드에서 같은 입력과 호스트를 사용했습니다.</p>
+ </section>
+ <details id="runtime" hidden>
+  <summary>다른 입력 크기에서의 최적화 효과 <small>실행 중 n을 전달한 별도 검사</small></summary>
+  <p id="runtimenote"></p>
+  <div class="frame" tabindex="0" role="region" aria-label="입력 크기별 실행 시간"><table id="runtimevalues"></table></div>
+  <p class="note">각 실행 파일에 두 가지 입력을 호스트 콜백으로 전달했습니다. Python으로 계산한 정답과 대조했습니다. 호출과 계측에 걸리는 시간은 특히 n이 작은 재귀 작업에 큰 영향을 줍니다. 위의 고정 입력 점수에는 포함하지 않았습니다.</p>
+ </details>
+ <details id="variant" hidden>
+  <summary>최적화별 실행 시간 <small>재귀 프레임 · 배열 인덱스 · 인라인</small></summary>
+  <p id="passnote"></p>
+  <div class="frame" tabindex="0" role="region" aria-label="최적화별 중앙값"><table id="passes"></table></div>
+  <p class="note">단위는 µs입니다. 같은 최종 컴파일러에서 native-frame과 native-index를 각각 켜고 껐습니다. 마지막 열은 두 패스를 켠 채 inline만 끈 결과입니다. 최종 설정에서 생성한 C 소스와 실행 파일은 본 측정의 동기 Native C와 해시가 같습니다.</p>
+ </details>
+ <section class="panel" id="real" hidden>
+  <span class="chapter">05 / APPLICATIONS</span>
+  <h2>객체·문자열·프레임 재개의 실행 비용</h2>
+  <p class="muted">현재 DVM O2와 Native C를 각각 호스트에 연결해 측정했습니다. 위 다섯 계산 작업과 분리한 결과입니다.</p>
+  <div class="frame" tabindex="0" role="region" aria-label="내장 프로그램 측정값"><table id="embedded"></table></div>
+  <p class="note">ARC는 객체 1,024개를 생성하고 해제합니다. 메서드와 클로저는 각각 4,096회 호출합니다. 문자열 작업은 ‘눈’을 512회 연결합니다. 프레임 재개는 작업 128개가 각각 nextFrame()을 16회 거치는 17번의 호출 전체를 잽니다. 호스트 콜백 중단은 DVM의 dvm_resume에만 해당합니다.</p>
+  <p id="appnote"></p>
+  <p class="note">전체 p95는 45번 실행 중 95%가 끝나는 시간입니다. 실제 출력 바이트, 작업 수와 종료 후 자원을 대조했습니다. RSS는 호스트를 포함한 프로세스 전체의 최대 물리 메모리입니다.</p>
+ </section>
+ <details id="async" hidden>
+  <summary>비동기 작업과 메모리 풀 <small>동적 할당과 고정 풀의 지연 시간 · 메모리</small></summary>
+  <p id="poolnote"></p>
+  <div class="row tools">
+   <label for="arch">실행 환경</label>
+   <select id="arch"><option value="host">Linux x86-64</option><option value="arm">QEMU ARM</option><option value="arm926">QEMU ARM926</option></select>
+   <label for="jobs">작업 수</label>
+   <select id="jobs"><option>10</option><option>100</option><option selected>1000</option></select>
+  </div>
+  <div class="frame" tabindex="0" role="region" aria-label="작업 수에 따른 tick 실행 시간과 할당량"><table id="pool"></table></div>
+  <p class="note">tick은 스케줄러 호출 한 번입니다. 대기 시간에는 모의 시계를 사용합니다. 초당 작업 수는 전체 작업 수를 tick 실행 시간의 합으로 나눕니다. 고정 풀은 작업 레코드 2,000개를 한도로 설정했습니다. QEMU에서 측정한 시간과 RSS에는 에뮬레이터의 비용이 포함되므로 ARM 기기의 성능을 나타내지 않습니다.</p>
+ </details>
+ <section class="panel" id="validation" hidden>
+  <span class="chapter">CORRECTNESS</span>
+  <h2>반환값과 플랫폼 호환성</h2>
+  <div class="twins">
+   <article><h3 id="librarytitle"></h3><p id="counts"></p></article>
+   <article><h3 id="winetitle"></h3><p>MinGW로 만든 x64 실행 파일을 Linux의 Wine에서 실행했습니다. 다섯 계산의 반환값, 배열 CLI 결과 100, 비동기 공격 예제의 220, 관리형 배열의 18, C++의 초기화를 확인했습니다. 실제 Windows 기기와 MSVC는 검증하지 않았습니다.</p></article>
+  </div>
+  <p class="note">Native C만 거부한 경우는 시작 함수가 없는 import_01, 외부 함수가 연결되지 않은 lib_engine_01, DVM 메모리 오프셋을 직접 쓰는 new_01과 new_02입니다. 해당 기능은 이 빌드의 지원 범위 밖입니다.</p>
+ </section>
+ <details id="distribution">
+  <summary>작업별 시간 분포 <small>중앙 절대 편차 · 10백분위 · 90백분위 · 순회별 중앙값</small></summary>
+  <div class="row tools"><label for="detail">작업</label><select id="detail"></select><span class="muted">단위 µs</span></div>
+  <div class="frame" tabindex="0" role="region" aria-label="측정 시간 분포"><table id="spread"></table></div>
+  <p class="note">MAD는 각 실행 시간과 중앙값의 절대 차이를 구한 뒤 다시 중앙값을 취한 값입니다. p10과 p90은 정렬된 45개 시간의 양끝에서 다섯 번째에 해당합니다.</p>
+ </details>
+ <details>
+  <summary>생성·빌드·초기화 비용 <small>Native C 동기 프로그램과 측정 호스트</small></summary>
+  <div class="frame" tabindex="0" role="region" aria-label="빌드와 실행 비용"><table id="cost"></table></div>
+  <p class="note">생성, C 컴파일, 링크는 각 회차에서 한 번씩 측정했습니다. 나머지 시간은 다섯 프로세스의 중앙값입니다. 시작은 프로세스 실행 요청부터 main 진입까지의 시간입니다. 전체 시간에는 예열 5회와 측정 9회, 출력과 파괴가 포함됩니다. 최대 RSS는 호스트를 포함해 프로세스가 차지한 최대 물리 메모리입니다.</p>
+ </details>
+ <section class="panel" id="protocol">
+  <span class="chapter">06 / METHOD</span>
+  <h2>무엇을 어떻게 측정했나</h2>
+  <div id="method"></div>
+ </section>
+ <details>
+  <summary>재현 명령과 파일 검증 <small>두 회차를 같은 환경에서 다시 실행하기</small></summary>
+  <p>Linux 저장소 루트에서 실행합니다. RapidJSON 헤더가 시스템에 없다면 RAPIDJSON_INCLUDE를 먼저 설정합니다. 결과는 새 디렉터리에 보관합니다.</p>
+  <pre id="cmd"></pre>
+  <div id="hashes"></div>
+ </details>
+</main>
+<footer><span>Dumlet · CPU 실행 성능 보고서</span><a href="#top">처음으로 ↑</a></footer>
+<script type="application/json" id="results">/* REPORT_DATA */</script>
+<script>
+"use strict";
+const el=id=>document.getElementById(id);
+const data=JSON.parse(el("results").textContent);
+const {cases,names,runs}=data, ids=Object.keys(cases);
+const sync="native:sync/new", asyncNew="native:async/new", legacy="native:async/base";
+const current="opt:new/new", previous="opt:base/base", original="opt:old/old", cpp="C++";
+const tasks={all:"종합", integer:"정수",motion:"물체 이동",primes:"소수",fib:"재귀",array:"배열"};
+const note={
+ integer:"정수를 갱신하며 하위 8비트를 누적합니다.",
+ motion:"위치와 속도를 갱신하고 바닥과 벽에서 반사합니다.",
+ primes:"2부터 n까지 약수로 나누어 소수만 더합니다.",
+ fib:"두 갈래 재귀 호출로 피보나치 수를 구합니다.",
+ array:"정수 16개를 할당하고 직전 결과로 다음 인덱스를 계산합니다. 배열 해제도 포함합니다."
+};
+let round=0, selected="all";
+const f=(value,digits=2)=>value.toLocaleString("ko-KR",{minimumFractionDigits:digits,maximumFractionDigits:digits});
+const us=ns=>f(ns/1000,3), gm=values=>Math.exp(values.reduce((s,v)=>s+Math.log(v),0)/values.length);
+const safe=text=>String(text).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+const time=(id,label,r=round)=>runs[r].summary[id][label].median_ns;
+const ratio=(a,b,r=round,set=ids)=>gm(set.map(id=>time(id,a,r)/time(id,b,r)));
+const across=(a,b)=>gm(runs.map((_,r)=>ratio(a,b,r)));
+const color=label=>label.startsWith("native:")?"teal":label.includes(":")?"blue":"orange";
+const version=label=>label===legacy||label.endsWith("base/base")?"e455cbf":label.endsWith("old/old")?"5ea9af3":"";
+const overall=runs.map((_,r)=>ratio(current,sync,r));
+const passed=runs.every((_,r)=>ids.every(id=>time(id,sync,r)<time(id,current,r)));
+const verdict=passed?"두 회차 모두 다섯 작업에서 동기 Native C가 현재 DVM O2보다 빨랐습니다.":"모든 작업에서 두 회차 연속으로 현재 DVM O2보다 빠르다는 목표에는 미달했습니다.";
+el("verdict").innerHTML=verdict+" DVM과 동기 Native C의 실행 시간비는 기하평균으로 <b>1차 "+f(overall[0])+"배</b>, <b>2차 "+f(overall[1])+"배</b>였습니다.";
+el("date").textContent="CPU BENCHMARK   /   "+runs[1].date.replaceAll("-",".");
+el("stages").innerHTML=[original,previous,current,sync].map(label=>{
+ const index=100*across(label,original);
+ return `<div class="stage"><div class="row"><span>${names[label]}</span><strong>${f(index,1)}</strong></div>
+ <div class="track"><i class="${label===sync?"native":label===original?"":"vm"}" style="width:${Math.min(index,100)}%"></i></div></div>`;
+}).join("")+"<br>";
+function choices(id,values,pick,handler){
+ const group=el(id);
+ for(const [key,label] of Object.entries(values)){
+  const b=document.createElement("button");
+  b.textContent=label; b.dataset.key=key; b.type="button";
+  b.setAttribute("aria-pressed",String(key===pick));
+  b.onclick=()=>{
+   for(const item of group.children)item.setAttribute("aria-pressed",String(item===b));
+   handler(key);
+  };
+  group.append(b);
+ }
+}
+function table(id,headers,items){
+ const heading=headers.map(col=>`<th scope="col">${col}</th>`).join("");
+ const rows=items.map(([label,...cells])=>`<tr class="${label===sync?"focus":""}"><th scope="row">${names[label]||tasks[label]||label}</th>${cells.map(value=>`<td>${value}</td>`).join("")}</tr>`).join("");
+ el(id).innerHTML=`<thead><tr>${heading}</tr></thead><tbody>${rows}</tbody>`;
+}
+function plot(){
+ const total=selected==="all", set=total?ids:[selected], rows=runs[round].summary;
+ const list=Object.keys(names).filter(label=>set.every(id=>rows[id][label])).map(label=>{
+  const value=ratio(label,cpp,round,set);
+  const bands=total?[0,1,2,3,4].map(i=>gm(ids.map(id=>rows[id][label].blocks_ns[i]/rows[id][cpp].blocks_ns[i])))
+                  :[rows[selected][label].p10_ns,rows[selected][label].p90_ns].map(ns=>ns/time(selected,cpp));
+  return {label,value,lo:Math.min(...bands),hi:Math.max(...bands)};
+ }).sort((a,b)=>a.value-b.value);
+ const lower=Math.floor(Math.log2(Math.min(1,...list.map(d=>d.lo))))-0.35;
+ const upper=Math.ceil(Math.log2(Math.max(...list.map(d=>d.hi))))+0.35;
+ const at=x=>100*(Math.log2(x)-lower)/(upper-lower);
+ const ticks=[];
+ for(let n=Math.ceil(lower);n<=upper;n++)ticks.push(2**n);
+ const axis=ticks.map(t=>`<span style="left:${at(t)}%">${t}×</span>`).join("");
+ const guides=ticks.map(t=>`<i class="grid ${t===1?"ref":""}" style="left:${at(t)}%"></i>`).join("");
+ el("caseinfo").innerHTML=total?
+   "작업마다 C++ 대비 실행 시간비를 구해 다섯 값의 기하평균을 냈습니다. 한 작업의 절대 시간이 길어도 종합 점수에서 가중치는 같습니다.":
+   `<b>${tasks[selected]} · n = ${f(cases[selected][0],0)} · 정답 ${f(cases[selected][1],0)}</b>　${note[selected]}`;
+ el("plot").innerHTML=`<div class="axis"><span>${round+1}차 측정</span><div class="axisplot">${axis}</div><span>시간비</span><span>${total?"구분":"중앙값 µs"}</span></div>`+
+ list.map(({label,value,lo,hi})=>`<div class="point ${label===sync?"active":""}">
+  <span class="title"><i class="dot ${color(label)}"></i>${names[label]}</span>
+  <div class="route ${color(label)}" aria-hidden="true">${guides}<i class="rail"></i><i class="fill" style="width:${at(value)}%"></i>
+   <i class="range" style="left:${at(lo)}%;width:${at(hi)-at(lo)}%"></i><i class="mark" style="left:${at(value)}%"></i></div>
+  <strong>${f(value)}×</strong><span class="time">${total?(version(label)|| (label.includes(":")?"현재":"비교 언어")):us(time(selected,label))}</span>
+ </div>`).join("");
+ el("plotnote").textContent="가로축은 로그 눈금입니다. 오른쪽으로 한 칸 갈 때마다 시간이 2배가 됩니다. 점은 "+
+ (total?"종합 시간비, 진한 선은 다섯 순회의 최솟값과 최댓값을 표시합니다.":"중앙값, 진한 선은 p10부터 p90까지의 범위를 표시합니다.");
+}
+function spread(){
+ const rows=runs[round].summary[el("detail").value];
+ table("spread",["실행 방식","중앙값","MAD","p10","p90","순회 1","2","3","4","5"],
+ Object.keys(names).filter(n=>rows[n]).map(n=>{
+  const r=rows[n];
+  return [n,...[r.median_ns,r.mad_ns,r.p10_ns,r.p90_ns,...r.blocks_ns].map(us)];
+ }));
+}
+function study(run){
+ if(!run)return;
+ el("study").hidden=false;
+ const scores=run.ratios, aa=data.noise.ratios;
+ const percent=q=>(q>1?"+":"")+f((q-1)*100,1)+"%";
+ const build=x=>f((x.compile_ns+x.generate_ns+x.link_ns)/1e6,1);
+ el("noise").textContent="이 비교는 논리 CPU "+run.cpu+"에서 따로 실행했습니다. 같은 NC4 빌드를 두 번 대조했을 때의 종합 시간비는 "+f(aa.geomean,4)+"였습니다.";
+ table("versions",["작업","NC4 µs","NC9 µs","시간 변화","개선 순회","빌드 ms","실행 파일 KiB","최대 RSS KiB"],ids.map(id=>{
+  const a=run.summary[id]["native:sync/base"], b=run.summary[id][sync];
+  const first=run.builds.baseline.cases[id], last=run.builds.candidate.cases[id];
+  return [id,us(a.median_ns),us(b.median_ns),percent(scores.cases[id]),scores.improvements[id]+" / 5",
+          build(first)+" → "+build(last),f(first.bytes/1024,1)+" → "+f(last.bytes/1024,1),
+          f(a.peak_kib,0)+" → "+f(b.peak_kib,0)];
+ }));
+ el("difference").textContent=(round+1)+"차 NC9의 종합 실행 시간은 NC4의 "+f(scores.geomean*100,1)+"%였습니다. 다섯 순회 중 "+scores.improved_blocks+"회에서 종합 시간이 줄었습니다.";
+}
+function applications(real){
+ if(!real)return;
+ el("real").hidden=false;
+ const types={arc:"ARC",method:"메서드",closure:"클로저",string:"문자열",tick:"프레임 재개",resume:"콜백 중단"};
+ const rows=Object.entries(types).map(([id,label])=>{
+  const {candidate:a,native:b}=real[id];
+  return [label,us(a.median_ns),b?us(b.median_ns):"해당 없음",b?f(a.median_ns/b.median_ns)+"×":"—",
+          us(a.p95_ns),b?us(b.p95_ns):"—",f(a.peak_rss_kib,0),b?f(b.peak_rss_kib,0):"—"];
+ });
+ table("embedded",["작업","DVM µs","Native C µs","DVM ÷ C","DVM p95 µs","C p95 µs","DVM KiB","C KiB"],rows);
+ const {candidate:a,native:b}=real.tick;
+ const slower=Object.keys(types).filter(k=>real[k].native&&real[k].native.median_ns>real[k].candidate.median_ns);
+ const result=slower.length?slower.map(k=>types[k]).join("·")+" 작업에서는 Native C가 더 오래 걸렸습니다.":
+    "공통 다섯 작업에서 Native C의 중앙값이 더 낮았습니다.";
+ el("appnote").textContent=result+" 프레임을 재개하는 호출 한 번의 p95는 DVM "+us(a.call_p95_ns)+" µs, Native C "+us(b.call_p95_ns)+" µs였습니다.";
+}
+function alternate(run){
+ if(!run)return;
+ el("runtime").hidden=false;
+ el("runtimenote").textContent="논리 CPU "+run.cpu+"에서 각 조합을 다섯 번 순회하며 매번 9회씩 측정한 "+(round+1)+"차 결과입니다.";
+ table("runtimevalues",["작업","입력 n","정답","NC4 µs","NC9 µs","NC9 ÷ NC4","개선 순회"],
+ ids.flatMap(id=>runs[round].checks[id].map(([n,expected])=>{
+  const {baseline:a,candidate:b}=run.summary[id][n];
+  return [id,f(n,0),f(expected,0),us(a.median_ns),us(b.median_ns),f(b.median_ns/a.median_ns,3)+"×",
+    b.blocks_ns.filter((t,i)=>t<a.blocks_ns[i]).length+" / 5"];
+ })));
+}
+function variants(run){
+ if(!run)return;
+ el("variant").hidden=false;
+ table("passes",["작업","두 패스 끔","프레임만","인덱스만","둘 다 켬","인라인 끔"],
+  ids.map(id=>[id,...["before","frame","index","both","without-inline"].map(k=>us(run.summary[id][k].median_ns))]));
+ const s=run.summary;
+ el("passnote").textContent="논리 CPU "+run.cpu+"에서 측정한 "+(round+1)+"차 결과입니다. 재귀 호출 프레임 최적화만 켜면 재귀 실행 시간이 기준의 "+
+  f(s.fib.frame.time_ratio*100,1)+"%, 인덱스 최적화만 켜면 배열 실행 시간이 기준의 "+f(s.array.index.time_ratio*100,1)+"%였습니다.";
+}
+function pool(){
+ const modes={waiting:"긴 대기",burst:"동시 재개",depth:"재귀 후 대기",frames:"16프레임"};
+ const rows=data.pool.rows.filter(r=>r.arch===el("arch").value&&r.jobs===Number(el("jobs").value));
+ table("pool",["작업","할당","tick 중앙값 µs","p95 µs","최대 µs","초당 작업 수","풀 예약 KiB","최대 RSS KiB"],
+  rows.map(r=>[modes[r.mode],r.fixed?"고정":"동적",us(r.median_ns),us(r.p95_ns),us(r.max_ns),
+    f(r.jobs_per_second,0),f(r.pool_bytes/1024,1),f(r.peak_rss_kib,0)]));
+}
+if(data.pool){
+ el("async").hidden=false;
+ el("poolnote").textContent="논리 CPU "+data.pool.cpu+"에서 78가지 구성을 각각 "+data.pool.trials+
+   "회 측정했습니다. 일반 구성 72개 모두 종료 시 작업과 프레임 메모리가 남지 않았습니다. 1,001개 작업을 생성하는 6개 구성은 예상대로 작업 슬롯 한도 오류를 냈습니다.";
+ el("arch").onchange=el("jobs").onchange=pool;
+ pool();
+}
+if(data.validation){
+ const {counts,total,wine_passed}=data.validation;
+ el("validation").hidden=false;
+ el("librarytitle").textContent="라이브러리 사례 "+total+"건 · GCC -O2와 DVM 비교";
+ el("counts").textContent="예상한 출력을 확인한 사례가 "+counts.output+"건, 두 경로가 모두 컴파일을 거부한 사례가 "+
+   counts.reject+"건, 예상한 오류를 처리한 사례가 "+counts.error+"건입니다. Native C만 거부한 사례는 "+counts["native-reject"]+"건입니다.";
+ el("winetitle").textContent="Windows 실행 파일 "+wine_passed+"종 확인";
+}
+function draw(){
+ const run=runs[round], other=1-round;
+ const metrics=[["DVM 최적화 효과",original,previous,"최적화 전 O2 ÷ 최적화 후 O2","blue"],
+ ["Native C와 DVM",current,sync,"현재 DVM O2 ÷ 동기 Native C","teal"],
+ ["C++와의 차이",sync,cpp,"동기 Native C ÷ C++","orange"]];
+ el("metrics").innerHTML=metrics.map(([title,a,b,desc,cls])=>
+  `<article class="card metric"><h3>${title}</h3><div class="row"><strong class="${cls}">${f(ratio(a,b))}<small>배</small></strong>
+  <span>${other+1}차 ${f(ratio(a,b,other))}배</span></div><p>${desc}</p></article>`).join("");
+ el("tabletitle").textContent=`${round+1}차 작업별 실행 시간`;
+ table("medians",["실행 방식",...ids.map(id=>`${tasks[id]}<span>n = ${f(cases[id][0],0)}</span>`),"종합<span>C++ 대비</span>"],
+ Object.keys(names).map(label=>[label,...ids.map(id=>run.summary[id][label]?us(time(id,label)):"미지원"),
+ label===legacy?"—":f(ratio(label,cpp))+"×"]));
+ const sorted=[...ids].sort((a,b)=>time(b,current)/time(b,sync)-time(a,current)/time(a,sync));
+ const top=sorted[0], array="array";
+ const gap=ids.reduce((a,b)=>time(a,sync)/time(a,cpp)>time(b,sync)/time(b,cpp)?a:b);
+ const findings=[
+ ["DVM과 차이가 가장 큰 작업",`${tasks[top]}에서 현재 DVM O2는 ${us(time(top,current))} µs, 동기 Native C는 ${us(time(top,sync))} µs가 걸렸습니다. 실행 시간비는 ${f(time(top,current)/time(top,sync))}배입니다.`],
+ ["C++보다 시간이 가장 많이 걸린 작업",`${tasks[gap]}에서 C++은 ${us(time(gap,cpp))} µs, 동기 Native C는 ${us(time(gap,sync))} µs가 걸렸습니다. 두 실행 시간의 비율은 ${f(time(gap,sync)/time(gap,cpp))}배입니다.`],
+ ["새로 측정한 배열",`할당과 해제를 포함해 동기 Native C가 ${us(time(array,sync))} µs, C++이 ${us(time(array,cpp))} µs였습니다. 두 구현 모두 ${f(cases[array][1],0)}을 반환했습니다.`],
+ ["이전 비동기 경로와의 비교",`배열을 뺀 네 작업에서 현재 비동기 Native C의 실행 시간은 이전 버전의 ${f(ratio(asyncNew,legacy,round,ids.slice(0,4)))}배였습니다. 한 번의 tick 안에서 계산을 끝내며 실제 대기와 재개는 포함하지 않습니다.`]];
+ el("findings").innerHTML=findings.map(([h,p])=>`<article><h3>${h}</h3><p>${p}</p></article>`).join("");
+ const comparisons=[["DVM 최적화 전 ÷ 후",original,previous],["현재 DVM O2 ÷ 동기 C",current,sync],
+  ["동기 C ÷ C++",sync,cpp],["동기 C ÷ Rust",sync,"Rust"],["동기 C ÷ JavaScript",sync,"JavaScript"],
+  ["동기 C ÷ Python",sync,"Python"],["비동기 C ÷ 동기 C",asyncNew,sync]];
+ table("ratios",["실행 시간비",...ids.map(id=>tasks[id]),"기하평균"],comparisons.map(([label,a,b])=>
+  [label,...ids.map(id=>f(time(id,a)/time(id,b),3)+"×"),f(ratio(a,b),3)+"×"]));
+ table("bytecode",["작업","이전 명령 수","이후 명령 수","명령 감소","실행 시간 감소","바이트코드 B","컴파일 ms"],
+ ids.map(id=>{
+  const a=run.dvm.history[id+"-opt"], b=run.dvm.baseline[id+"-opt"];
+  return [id,f(a.instructions,0),f(b.instructions,0),f((1-b.instructions/a.instructions)*100,1)+"%",
+    f((1-time(id,previous)/time(id,original))*100,1)+"%",f(a.bytes,0)+" → "+f(b.bytes,0),
+    f(a.compile_ns/1e6)+" → "+f(b.compile_ns/1e6)];
+ }));
+ table("cost",["작업","C 생성 ms","컴파일 ms","링크 ms","실행 파일 KiB","시작 µs","초기화 µs","출력 µs","파괴 µs","전체 ms","최대 RSS KiB"],
+ ids.map(id=>{
+  const a=run.native[sync][id], b=run.summary[id][sync];
+  return [id,...[a.generate_ns,a.compile_ns,a.link_ns].map(x=>f(x/1e6)),f(a.bytes/1024,1),
+   ...[b.startup_ns,b.init_ns,b.output_ns,b.destroy_ns].map(us),f(b.wall_ns/1e6),f(b.peak_kib,0)];
+ }));
+ study(run.study); variants(run.variants); alternate(run.variable); applications(run.real); plot(); spread();
+}
+choices("rounds",{"0":"1차","1":"2차"},"0",r=>{round=Number(r);draw()});
+choices("tabs",tasks,"all",t=>{selected=t;if(t!=="all")el("detail").value=t;plot();spread()});
+for(const id of ids)el("detail").add(new Option(tasks[id],id));
+el("detail").onchange=spread;
+const {machine,builds}=runs[0];
+const attrs=[
+ ["하드웨어",safe(machine.cpu)+" · 논리 CPU "+machine.core+"에 고정 · "+safe(machine.platform)],
+ ["비교한 버전","최적화 전 DVM 5ea9af3 · 최적화 후 DVM e455cbf · 현재 Native C 개발판과 같은 소스의 DVM. 기본 모드는 옵션 생략, O2는 --opt=2 --regalloc=linear입니다."],
+ ["실행 순서","회차마다 시드 20261224와 20261225를 사용했습니다. 64개 조합을 매번 섞어 다섯 차례 순회했습니다. 각 조합은 새 프로세스에서 JavaScript 50회, 나머지 5회 예열한 후 9회 측정했습니다."],
+ ["실행 구간","동기 Native C는 같은 인스턴스에서 dn_run과 결과 읽기, DVM은 로드를 마친 VM에서 dvm_run과 EAX 읽기를 쟀습니다. 비동기 Native C는 새 인스턴스에서 dumlet_tick(0, 0)과 결과 콜백을 쟀습니다. 생성·초기화·출력·파괴는 제외했습니다."],
+ ["비교 언어","각 언어의 calc(n)과 결과를 쟀습니다. C++은 같은 계산 함수 본문을 별도 번역 단위로 빌드했습니다. 물체 이동은 Python과 JavaScript에서 배정밀도, 나머지에서 단정밀도를 사용했습니다."],
+ ["정합성","예열과 측정의 반환값을 모두 대조했습니다. 추가로 C++과 Native C에 작업마다 다른 두 입력을 실행 중 전달해 Python으로 계산한 정답과 비교했습니다. 추가 입력은 점수에서 제외했습니다. 고정 입력을 사용하는 본 측정에는 컴파일러가 상수에 적용하는 최적화 효과가 포함될 수 있습니다."],
+ ["빌드",safe(Object.values(machine.tools).join(" · "))+"<br><code>"+safe(data.flags.join(" "))+"</code> · C11과 C++17에 적용했습니다. LTO와 fast-math는 사용하지 않았습니다."],
+ ["범위","종합 점수는 다섯 가지 CPU 계산에 한정합니다. 장시간 실행에 따른 메모리 변화나 실제 제품의 처리량은 별도 측정이 필요합니다."]];
+el("method").innerHTML="<dl style='margin-top:20px'>"+attrs.map(([key,value])=>`<dt>${key}</dt><dd>${value}</dd>`).join("")+"</dl>";
+el("cmd").textContent=String.raw`set -eu
+mkdir -p out
+work="$(mktemp -d "$PWD/out/native-report-XXXXXXXX")"
+for rev in 5ea9af3 e455cbf; do
+  mkdir -p "$work/$rev/src"
+  git rev-parse "$rev" > "$work/$rev/commit.txt"
+  git archive "$rev" | tar -xC "$work/$rev/src"
+done
+for seed in 20261224 20261225; do
+  python3 test/backend/perf/compare.py --all-languages --native both \
+    --history "$work/5ea9af3/src" --baseline "$work/e455cbf/src" \
+    --cpu ${machine.core} --seed "$seed" --out "$work/$seed"
+done
+python3 test/backend/perf/report.py --out "$work/report.html" \
+  "$work/20261224" "$work/20261225"`;
+if(runs[0].real){
+ el("cmd").textContent+=String.raw`
+
+make -j2 out/dumletc out/arc-probe
+for seed in 20261224 20261225; do
+  python3 test/backend/perf/real.py --base "$work/e455cbf/src" --native --modes opt \
+    --cpu ${machine.core} --seed "$seed" --out "$work/real-$seed"
+done
+python3 test/backend/perf/report.py --out "$work/full.html" "$work/20261224" "$work/20261225" \
+  --real "$work/real-20261224" "$work/real-20261225"`;
+}
+if(data.noise){
+ el("cmd").textContent+=String.raw`
+
+# 첫 동기 빌드의 로컬 스냅샷이 있을 때만 아래 검사를 실행합니다.
+nc4=out/native-work/nc4
+python3 test/backend/perf/compare.py --native-only --cpu ${data.noise.cpu} --baseline "$nc4" \
+  --baseline-compiler "$nc4/out/dumletc" --candidate "$nc4" \
+  --candidate-compiler "$nc4/out/dumletc" --out "$work/noise"
+for seed in 20261224 20261225; do
+  python3 test/backend/perf/compare.py --native-only --cpu ${data.noise.cpu} --seed "$seed" \
+    --baseline "$nc4" --baseline-compiler "$nc4/out/dumletc" --out "$work/nc9-$seed"
+done
+python3 test/backend/perf/report.py --out "$work/study.html" "$work/20261224" "$work/20261225" \
+  --native-study "$work/noise" "$work/nc9-20261224" "$work/nc9-20261225"`;
+}
+const extra=[];
+if(runs[0].real)extra.push('--real "$work/real-20261224" "$work/real-20261225"');
+if(data.noise)extra.push('--native-study "$work/noise" "$work/nc9-20261224" "$work/nc9-20261225"');
+if(runs[0].variable){
+ el("cmd").textContent+=String.raw`
+
+for seed in 20261224 20261225; do
+  python3 test/backend/perf/variable.py "$work/nc9-$seed" --out "$work/variable-$seed"
+done`;
+ extra.push('--variable "$work/variable-20261224" "$work/variable-20261225"');
+}
+if(runs[0].variants){
+ el("cmd").textContent+=String.raw`
+
+for seed in 20261224 20261225; do
+  python3 test/native/tune.py --cpu ${runs[0].variants.cpu} --seed "$seed" --out "$work/tune-$seed"
+done`;
+ extra.push('--variants "$work/tune-20261224" "$work/tune-20261225"');
+}
+if(data.pool){
+ el("cmd").textContent+=String.raw`
+
+# Clang, ARM 크로스 컴파일러, QEMU가 필요합니다.
+python3 test/async/native/benchmark.py --cpu ${data.pool.cpu} --out "$work/pools"`;
+ extra.push('--pool "$work/pools"/bench-*');
+}
+if(data.validation){
+ el("cmd").textContent+=String.raw`
+
+# MinGW-w64와 Wine으로 Windows용 실행 파일도 확인합니다.
+make -j2 out/dumletc out/dvm
+python3 test/native/library.py --bin out --cc gcc --out "$work/library"
+make -j2 -f test/native/mingw.mk
+python3 test/native/wine.py --out "$work/windows"`;
+ extra.push('--validation "$work/library/summary.json" "$work/windows"/wine-*');
+}
+if(extra.length>1){
+ el("cmd").textContent+='\n\npython3 test/backend/perf/report.py --out "$work/all.html" "$work/20261224" "$work/20261225" '+
+  extra.map(flag=>"\\\n  "+flag).join(" ");
+}
+el("hashes").innerHTML="<dl>"+
+ [["최적화 전","history"],["최적화 후","baseline"],["현재 개발판","candidate"]].map(([title,k])=>
+ `<dt>${title}</dt><dd>${safe(builds[k].commit)}${builds[k].dirty?" + 측정 시점 작업 트리":""}<br><span class="mono">dumletc SHA-256 · ${builds[k].compiler}</span></dd>`).join("")+
+ runs.map((r,i)=>`<dt>${i+1}차 결과 SHA-256</dt><dd class="mono">${r.results_sha256}</dd>`).join("")+
+ "</dl><p class='note'>데이터 저장 버튼으로 두 회차의 실행 시간 원자료와 입력, 통계, 해시를 JSON으로 내려받을 수 있습니다. 위 결과 해시는 측정기가 작성한 원본 results.json에 해당합니다.</p>";
+el("download").onclick=()=>{
+ const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
+ const a=document.createElement("a");a.href=url;a.download="dumlet-cpu-results.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+draw();
+</script>
+</body>
+</html>

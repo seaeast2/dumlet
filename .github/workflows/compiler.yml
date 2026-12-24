@@ -28,3 +28,52 @@ jobs:
       - run: python test/stdlib/run.py --bin x64Debug --out test/tmp/stdlib --probe test/tmp/arc-probe/x64Debug/probe.exe
       - run: python test/string/run.py --bin x64Debug --out test/tmp/string --probe test/tmp/arc-probe/x64Debug/probe.exe --case greet --case append --case equal --case utf8 --case closure --case builder --case format --case assignment --case exhaust
       - run: python test/reflection/run.py --bin x64Debug --out test/tmp/reflection --probe test/tmp/arc-probe/x64Debug/probe.exe --case player --case interfaces --case generics --case null --case old --case readonly
+
+  native-windows:
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [Debug, Release]
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Tencent/rapidjson
+          ref: v1.1.0
+          path: rapidjson
+      - uses: microsoft/setup-msbuild@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: msbuild dumlet.sln /m /p:Configuration=${{ matrix.config }} /p:Platform=x64 /p:PlatformToolset=v143 "/p:RapidJsonIncludeDir=${{ github.workspace }}\rapidjson\include"
+      - name: Test native C11 and C++17 hosts, async traces and packaged executable
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          python test/native/run.py --bin x64${{ matrix.config }} --cc cl --out test/tmp/native
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: native-windows-${{ matrix.config }}
+          path: test/tmp/native/
+
+  native-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Tencent/rapidjson
+          ref: v1.1.0
+          path: rapidjson
+      - run: make -j2 RAPIDJSON_INCLUDE="$PWD/rapidjson/include" out/dumletc out/dl out/dvm
+      - run: python3 test/native/run.py --cc gcc --matrix --out out/native-c
+      - run: python3 test/native/run.py --cc clang --sanitize --out out/native-c
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: native-linux
+          path: out/native-c/

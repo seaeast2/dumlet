@@ -157,7 +157,10 @@ struct Module {
     std::vector<Symbol> symbols;
     std::vector<DataObject> data;
     std::deque<Function> functions;
-    SymbolId asyncRoot, asyncCleanup, kernel;
+    SymbolId asyncRoot, asyncCleanup, kernel, syncRoot;
+    // Source-level kinds distinguish strings, arrays and objects after erasure to Ptr.
+    struct External { std::string name, signature; };
+    std::map<SymbolId, External> nativeExternals;
     bool frameKernel = false;
     std::string debugJson;
     std::vector<std::string> files;

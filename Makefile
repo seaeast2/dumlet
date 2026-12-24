@@ -68,3 +68,11 @@ test-backend: out/ir-tests out/lowering-tests out/machine-tests
 test-linux: test out/arc-probe test-backend
 	$(MAKE) -f embed/test.mk test
 	python3 test/linux.py
+
+.PHONY: test-native native-sdk
+test-native: out/dumletc out/dl out/dvm
+	python3 test/native/run.py --bin out --cc "$(CC)" --out out/native-c
+
+NATIVE_SDK ?= out/native-sdk
+native-sdk: out/dumletc out/dl
+	python3 ddriver/package.py --bin out --out "$(NATIVE_SDK)"

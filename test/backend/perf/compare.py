@@ -1,4 +1,4 @@
-"""Measure five fixed CPU workloads, optionally crossing two compilers and VMs."""
+"""Measure five CPU workloads on DVM, native Dumlet and reference implementations."""
 import argparse
 import hashlib
 import json
@@ -101,11 +101,15 @@ def prepare(run, opts, side):
     if not compiler:
         compiler = src / 'out/dumletc'
         targets.append('out/dumletc')
-    if not probe:
+    if not probe and not opts.native_only:
         probe = src / 'out/arc-probe'
         targets.append('out/arc-probe')
     if targets:
         run('make', '-C', src, '-j2', *targets)
+    # Freeze executables during a long run, including runs sharing one build tree.
+    shutil.copy2(compiler, work / 'dumletc')
+    if opts.native_only:
+        return dict(**source_info(run, src), compiler=file_info(work / 'dumletc'))
     if not host:
         host = work / 'host'
         run('make', '-f', HERE / 'bench.mk', f'VM={src}', f'HOST={host}',
@@ -113,8 +117,6 @@ def prepare(run, opts, side):
     else:
         shutil.copy2(host, work / 'host')
         host = work / 'host'
-    # Freeze executables during a long run, including runs sharing one build tree.
-    shutil.copy2(compiler, work / 'dumletc')
     shutil.copy2(probe, work / 'arc-probe')
     return dict(**source_info(run, src), compiler=file_info(work / 'dumletc'),
                 probe=file_info(work / 'arc-probe'), host=file_info(host),
@@ -166,36 +168,139 @@ def compile_case(run, work, case, mode, info, repeats):
     return vm
 
 
-def references(run, opts, jobs):
+def kernel(case):
+    body, _, main = (HERE / (case + '.dum')).read_text().partition('int main()')
+    if main.strip() != '{ return calc(' + str(CASES[case][0]) + '); }':
+        raise ValueError(f'{case} input size or entry changed')
+    return body
+
+
+def references(run, opts, jobs, build):
     work = opts.out / 'candidate'
-    src = opts.candidate.resolve()
     run('rustc', '--edition=2021', '-C', 'opt-level=3', HERE / 'rust_bench.rs', '-o', work / 'rust')
-    run('gcc', *RELEASE, '-c', HERE / 'run.c', '-o', work / 'run.o')
-    run('gcc', *RELEASE, '-c', src / 'dvm/dvm_task.c', '-o', work / 'task.o')
+    run('gcc', '-std=c11', *RELEASE, '-c', HERE / 'run.c', '-o', work / 'run.o')
+    build['cpp'] = {}
+    build['rust'] = file_info(work / 'rust')
     for case, (n, _) in CASES.items():
-        kernel, _, main = (HERE / (case + '.dum')).read_text().partition('int main()')
-        if main.strip() != '{ return calc(' + str(n) + '); }':
-            raise ValueError(f'{case} input size or entry changed')
         cpp = work / (case + '.cpp')
-        cpp.write_text('extern "C" ' + kernel.replace('int[] a', 'int *a').replace('delete a;', 'delete[] a;'))
+        cpp.write_text('extern "C" ' + kernel(case).replace('int[] a', 'int *a').replace('delete a;', 'delete[] a;'))
         exe = work / (case + '-cpp')
-        run('g++', '-std=c++17', *RELEASE, cpp, work / 'run.o', '-o', exe)
+        obj = cpp.with_suffix('.o')
+        compiled, _ = run('g++', '-std=c++17', *RELEASE, '-c', cpp, '-o', obj)
+        linked, _ = run('g++', *RELEASE, obj, work / 'run.o', '-o', exe)
+        build['cpp'][case] = dict(source=file_info(cpp), executable=file_info(exe),
+                                  compile_ns=compiled['wall_ns'], link_ns=linked['wall_ns'])
         jobs[case, 'C++'] = [exe, n]
         jobs[case, 'Rust'] = [work / 'rust', case, n]
         jobs[case, 'JavaScript'] = ['node', HERE / 'node_bench.js', case, n]
-        source = work / (case + '-native.dum')
-        source.write_text('void printf(string fmt, int x);\n' + kernel +
-                          'async Task main() { printf("%d",calc(' + str(n) + ')); }\n')
-        c = source.with_suffix('.c')
-        result, _ = run(work / 'dumletc', '--backend=native-c', *OPT, '--verify-ir', source,
-                        '-o', c, allow_missing_array=case == 'array')
-        if result['status']:
-            print('Native C array allocation rejected by the compiler (vmalloc)', flush=True)
-            continue
-        exe = work / (case + '-native')
-        run('gcc', *RELEASE, '-DUSE_NATIVE', '-I' + str(src / 'dvm'), HERE / 'run.c', c,
-            work / 'task.o', '-o', exe)
-        jobs[case, 'Native C'] = [exe, n]
+
+
+def native_source(work, case, sync, variable):
+    if sync and not variable:
+        return HERE / (case + '.dum')  # The measured program is the original, byte for byte.
+    arg = str(CASES[case][0])
+    if sync:
+        text = 'int bench_input();\n' + kernel(case) + 'int main() { return calc(bench_input()); }\n'
+    else:
+        if variable:
+            arg = 'await waitKey(42)'
+        text = ('void printf(string fmt, int x);\n' + kernel(case) +
+                'async Task main() { printf("%d",calc(' + arg + ')); }\n')
+    path = work / (case + '.dum')
+    path.write_text(text)
+    return path
+
+
+def native_build(run, opts, side, build, mode, *, legacy=False):
+    sync = mode == 'sync'
+    work = opts.out / side / ('native-' + mode)
+    work.mkdir()
+    runtime = Path(build['root']) / 'dvm'
+    disabled = getattr(opts, side + '_native_disable_pass')
+    level = getattr(opts, side + '_native_opt') or '2'
+    c_level = getattr(opts, side + '_native_c_opt') or '3'
+    cc = ['gcc', '-std=c11', '-O' + c_level, *RELEASE[1:], '-I' + str(runtime)]
+    flags = ['-DUSE_SYNC' if sync else '-DUSE_NATIVE']
+    shared = []
+    files = [runtime / 'dvm_task.h']
+    if not sync:
+        files.extend([runtime / 'dumlet_native.h', runtime / 'dvm_task.c'])
+        shared.append(work / 'task.o')
+        run(*cc, '-c', runtime / 'dvm_task.c', '-o', shared[0])
+    if (runtime / 'native').exists():
+        files.extend(sorted(f for f in (runtime / 'native').rglob('*') if f.is_file()))
+    info = build.setdefault('native', {})[mode] = dict(
+        dependencies=[file_info(f) for f in files], legacy=legacy, disabled=disabled,
+        opt=level, c_opt=c_level, cases={}, checks={})
+    for variable in (False, True):
+        folder = work / 'variable' if variable else work
+        folder.mkdir(exist_ok=True)
+        host = folder / 'run.o'
+        run(*cc, *flags, *(['-DVARIABLE_INPUT'] if variable else []),
+            '-c', HERE / 'run.c', '-o', host)
+        for case in CASES:
+            if variable and case not in info['cases']:
+                continue
+            source = native_source(folder, case, sync, variable)
+            c, obj, exe = (folder / (case + suffix) for suffix in ('.c', '.o', ''))
+            cmd = [work.parent / 'dumletc', '--backend=native-c', '--opt=' + level,
+                   *('--disable-pass=' + p for p in disabled), source]
+            if variable and sync:
+                cmd.append('--native-allow=bench_input')
+            generated, _ = run(*cmd, '-o', c, allow_missing_array=legacy and case == 'array')
+            if generated['status']:
+                if c.exists():
+                    raise ValueError('Rejected legacy input produced C output')
+                info['unsupported'] = {case: 'portable backend: unsupported external vmalloc'}
+                print(f'{side} Native C array rejected by the legacy compiler (vmalloc)', flush=True)
+                continue
+            if not variable:
+                ir = folder / (case + '-ir')
+                ir.mkdir()
+                checked = ir / 'checked.c'
+                run(*cmd, '--verify-ir', f'--dump-ir={ir}', '-o', checked)
+                if checked.read_bytes() != c.read_bytes():
+                    raise ValueError(f'{c} differs from verified C')
+            compiled, _ = run(*cc, '-c', c, '-o', obj)
+            linked, _ = run(*cc, obj, host, *shared, '-lm', '-o', exe)
+            row = dict(source=file_info(source), generated=file_info(c), executable=file_info(exe),
+                       generate_ns=generated['wall_ns'], compile_ns=compiled['wall_ns'],
+                       link_ns=linked['wall_ns'])
+            if variable:
+                info['checks'][case] = row
+                row['inputs'] = check_inputs(run, case, [exe])
+            else:
+                info['cases'][case] = row
+    return info['cases']
+
+
+def check_inputs(run, case, command):
+    # Same binary, runtime n from a separate translation unit. Neither n is
+    # the input for the score. The Python implementation is an independent oracle.
+    import python_bench
+    reference = getattr(python_bench, case)
+    n = CASES[case][0]
+    checked = []
+    for value in (n // 3 + 1, n - 3):
+        expected = reference(value)
+        record, _ = run(*command, value, 1, 1, expect=expected)
+        lines = record['stdout'].splitlines()
+        if len(lines) != 1 or int(lines[0].split()[1]) != expected:
+            raise ValueError(f'{command}: wrong {case}({value}) result')
+        checked.append([value, expected])
+    return checked
+
+
+def native_jobs(run, opts, jobs, side, build):
+    legacy = opts.native == 'legacy' or (side == 'baseline' and (bool(opts.history) or opts.legacy_baseline))
+    if legacy and (build['commit'] or '')[:7] not in ('5ea9af3', 'e455cbf'):
+        raise ValueError(f'{side} requires an explicitly archived pre-Native commit')
+    modes = ['async'] if legacy else ['sync', 'async'] if opts.native == 'both' else [opts.native]
+    for mode in modes:
+        rows = native_build(run, opts, side, build, mode, legacy=legacy)
+        name = 'native:' + mode + ('/base' if side == 'baseline' else '/new')
+        for case in rows:
+            jobs[case, name] = [rows[case]['executable']['path'], CASES[case][0]]
 
 
 def trial(run, opts, block, case, lang, args):
@@ -214,6 +319,16 @@ def trial(run, opts, block, case, lang, args):
         if line.startswith('BENCH_NS '):
             entry, init, load, output = map(int, line.split()[1:])
             record.update(startup_ns=entry-start, init_ns=init, load_ns=load, output_ns=output)
+        elif line.startswith('BENCH_LIFETIME '):
+            destroy, instances, rss = map(int, line.split()[1:])
+            record.update(destroy_ns=destroy, instances=instances, peak_kib=rss)
+        elif line.startswith('DN_STATS '):
+            fields = ['blocks', 'peak_depth', 'peak_frame_bytes', 'peak_bytes', 'allocations', 'frees']
+            record['native'] = dict(zip(fields, map(int, line.split()[1:])))
+    if lang.startswith('native:'):
+        instances = warm + opts.samples if lang.startswith('native:async/') else 1
+        if record.get('instances') != instances:
+            raise ValueError(f'{lang}: expected {instances} instance(s)')
     return record
 
 
@@ -224,9 +339,11 @@ def summarize(records):
     row = dict(median_ns=med, mad_ns=median(abs(x-med) for x in times),
                p10_ns=ordered[len(times)//10], p90_ns=ordered[-1-len(times)//10],
                blocks_ns=[median(r['times_ns']) for r in records])
-    for key in ('startup_ns', 'init_ns', 'load_ns', 'output_ns', 'wall_ns'):
+    for key in ('startup_ns', 'init_ns', 'load_ns', 'output_ns', 'wall_ns', 'destroy_ns', 'instances'):
         if key in records[0]:
             row[key] = median(r[key] for r in records)
+    if 'peak_kib' in records[0]:
+        row['peak_kib'] = max(r['peak_kib'] for r in records)
     return row
 
 
@@ -242,26 +359,27 @@ def report(data, jobs):
     for case, rows in summary.items():
         print(case, *[f"{rows[key]['median_ns']/1e6:.5f}" if key in rows else '-' for key in langs],
               sep='\t')
-    refs = ['Python']
+    refs = ['Python'] if 'Python' in langs else []
     if 'C++' in langs:
         refs.append('C++')
     if 'opt:base/base' in langs:
         refs.extend(['default:base/base', 'opt:base/base'])
+    refs.extend(name for name in ['opt:new/new', 'native:sync/new', 'native:async/base', 'native:sync/base']
+                if name in langs)
     for ref in refs:
         ratios = data['ratios'][ref] = {}
         for lang in langs:
-            if ref.startswith(('opt:', 'default:')) and not lang.startswith(ref.split(':')[0] + ':'):
-                continue
-            rows = [r for r in summary.values() if lang in r]
-            per_case = {k: r[lang]['median_ns']/r[ref]['median_ns'] for k, r in summary.items() if lang in r}
+            common = {k: r for k, r in summary.items() if lang in r and ref in r}
+            rows = list(common.values())
+            per_case = {k: r[lang]['median_ns']/r[ref]['median_ns'] for k, r in common.items()}
             blocks = [statistics.geometric_mean(r[lang]['blocks_ns'][b]/r[ref]['blocks_ns'][b]
                                                 for r in rows) for b in range(data['metadata']['passes'])]
             wins = {k: sum(a < b for a, b in zip(r[lang]['blocks_ns'], r[ref]['blocks_ns']))
-                    for k, r in summary.items() if lang in r}
+                    for k, r in common.items()}
             ratios[lang] = dict(cases=per_case, improvements=wins,
                                 geomean=statistics.geometric_mean(per_case.values()),
                                 blocks=blocks, improved_blocks=sum(b < 1 for b in blocks))
-            if ref.startswith(('opt:', 'default:')) or ref == 'Python':
+            if ref == 'Python' or (lang.startswith('native:') and ref != 'native:sync/new'):
                 print(f"{lang} / {ref}  {ratios[lang]['geomean']:.4f}  ({len(rows)} cases)")
 
 
@@ -275,27 +393,63 @@ def main():
     parser.add_argument('--warmup', type=int, default=5)
     parser.add_argument('--js-warmup', type=int, default=50)
     parser.add_argument('--all-languages', action='store_true')
+    parser.add_argument('--native', choices=['sync', 'async', 'both', 'legacy'],
+                        help='Native C series (default both for --all-languages). Legacy requires an old archive.')
+    parser.add_argument('--native-only', action='store_true',
+                        help='Compare Native C directly without DVM or other timed languages')
+    parser.add_argument('--legacy-baseline', action='store_true',
+                        help='Compare to the four async kernels supported by the archived --baseline')
+    parser.add_argument('--history', type=Path,
+                        help='Measure 5ea9af3, --baseline e455cbf, and the candidate with their own runtimes')
     parser.add_argument('--check-baseline', action='store_true',
                         help='Require the original ten dynamic instruction counts on the first build')
-    for side in ['candidate', 'baseline']:
-        parser.add_argument('--'+side, type=Path, default=ROOT if side == 'candidate' else None,
-                            help='Source root. Supplying --baseline enables cross tests.')
+    for side in ['candidate', 'baseline', 'history']:
+        prefix = '--'+side+'-' if side != 'candidate' else '--'
+        if side != 'history':
+            parser.add_argument('--'+side, type=Path, default=ROOT if side == 'candidate' else None,
+                                help='Source root. Supplying --baseline enables cross tests.')
+            parser.add_argument(prefix+'native-disable-pass', action='append', default=[],
+                                dest=side+'_native_disable_pass', help='Native C pass to disable, repeatable')
+            parser.add_argument(prefix+'native-opt', choices=['0','1','2'], dest=side+'_native_opt')
+            parser.add_argument(prefix+'native-c-opt', choices=['0','1','2','3'], dest=side+'_native_c_opt')
         for arg in ['compiler', 'probe', 'host']:
             parser.add_argument(f'--{side}-{arg}', type=Path)
         for arg in ['runtime-flag', 'disable-pass']:
-            parser.add_argument(('--baseline-' if side == 'baseline' else '--')+arg, action='append',
+            parser.add_argument(prefix+arg, action='append',
                                 default=[], dest=side+'_'+arg.replace('-', '_'))
     opts = parser.parse_args()
+    if opts.all_languages and not opts.native:
+        opts.native = 'both'
+    if opts.native_only:
+        if opts.all_languages or opts.check_baseline or opts.history:
+            parser.error('--native-only cannot run language, DVM or history comparisons')
+        if not opts.native:
+            opts.native = 'sync'
     if min(opts.passes, opts.samples) < 1 or min(opts.warmup, opts.js_warmup) < 0:
         parser.error('Need positive counts and non-negative warmup')
     if opts.cpu not in os.sched_getaffinity(0):
         parser.error('Requested CPU not available')
-    if not opts.baseline and any(v for k, v in vars(opts).items() if k.startswith('baseline_')):
-        parser.error('Specify --baseline to enable cross tests')
+    for side in ('baseline', 'history'):
+        if not getattr(opts, side) and any(v for k, v in vars(opts).items() if k.startswith(side + '_')):
+            parser.error(f'Specify --{side} to configure that source root')
+    if opts.legacy_baseline and not (opts.baseline and opts.native):
+        parser.error('--legacy-baseline requires --baseline and a native series')
+    if opts.native == 'legacy' and opts.baseline:
+        parser.error('Use --legacy-baseline to compare against a legacy tree')
     sides = ['baseline', 'candidate'] if opts.baseline else ['candidate']
+    if opts.history:
+        if not (opts.baseline and opts.native == 'both' and opts.all_languages):
+            parser.error('--history requires --baseline and --all-languages --native both')
+        sides.insert(0, 'history')
     for side in sides:
         if getattr(opts, side+'_host') and getattr(opts, side+'_runtime_flag'):
             parser.error('Runtime flags cannot change a prebuilt host')
+        if opts.native_only and any(getattr(opts, side+'_'+k) for k in
+                                    ('probe', 'host', 'runtime_flag', 'disable_pass')):
+            parser.error('DVM-specific options do not apply to --native-only')
+        if side != 'history' and any(getattr(opts, side+'_native_'+k) for k in
+                                     ('opt', 'c_opt', 'disable_pass')) and (not opts.native or opts.history):
+            parser.error('Native pass experiments require --native and are separate from --history')
     opts.out = opts.out.resolve()
     opts.out.mkdir(parents=True, exist_ok=False)
     run = Commands(opts.out)
@@ -317,26 +471,37 @@ def main():
     save(opts.out / 'metadata.json', meta)
     for side in sides:
         data['builds'][side] = prepare(run, opts, side)
+    if opts.history:
+        for side, commit in [('history', '5ea9af3'), ('baseline', 'e455cbf')]:
+            if not (data['builds'][side]['commit'] or '').startswith(commit):
+                raise ValueError(f'Expected {commit} for {side}')
     jobs = {}
-    if opts.all_languages:
-        references(run, opts, jobs)
     os.sched_setaffinity(0, {opts.cpu})
-    for case, (n, _) in CASES.items():
+    if opts.all_languages:
+        references(run, opts, jobs, data['builds']['candidate'])
+        data['reference_checks'] = {case: check_inputs(run, case, jobs[case, 'C++'][:-1]) for case in CASES}
+    if opts.native:
+        for side in sides:
+            if side != 'history':
+                native_jobs(run, opts, jobs, side, data['builds'][side])
+    tags = {'history': 'old', 'baseline': 'base', 'candidate': 'new'}
+    for case, (n, _) in ([] if opts.native_only else CASES.items()):
         jobs[case, 'Python'] = [sys.executable, HERE / 'python_bench.py', case, n]
         for mode in ('default', 'opt'):
             for side in sides:
                 vm = compile_case(run, opts.out / side, case, mode, data['builds'][side], opts.passes)
-                for runtime in sides:
-                    label = mode + ':' + ('base' if side == 'baseline' else 'new') + '/'
-                    label += 'base' if runtime == 'baseline' else 'new'
+                for runtime in ([side] if opts.history else sides):
+                    label = f'{mode}:{tags[side]}/{tags[runtime]}'
                     jobs[case, label] = [opts.out / runtime / 'host', vm]
     save(opts.out / 'builds.json', data['builds'])
-    if opts.check_baseline:
+    if opts.check_baseline or opts.history:
         builds = data['builds'][sides[0]]['cases']
         for case, expected in BASELINE_COUNTS.items():
             got = tuple(builds[case+'-'+mode]['dynamic']['instructions'] for mode in ('default', 'opt'))
             if got != expected:
                 raise ValueError(f'{case} unexpected dynamic instructions {got}, expected {expected}')
+    if opts.history and len(jobs) != 64:
+        raise ValueError(f'Expected 64 combinations, got {len(jobs)}')
     rng = random.Random(opts.seed)
     for block in range(opts.passes):
         order = list(jobs)

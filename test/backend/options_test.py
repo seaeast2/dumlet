@@ -36,6 +36,12 @@ class BackendOptions(unittest.TestCase):
             for args in [("--opt=3",), ("--opt=1", "--opt=0"), ("--regalloc=other",),
                          ("--dump-ir=",), ("--unknown",), ("-d", "--regalloc=linear"),
                          ("--backend=bad",), ("--backend=qbe-ir",), ("--backend=legacy",),
+                         ("--native-allow=callback",), ("--backend=native-c", "--native-allow="),
+                         ("--backend=native-c", "--native-allow=bad-name"),
+                         ("--backend=native-c", "--native-allow=x", "--native-allow=x"),
+                         ("--opt=2", "--disable-pass=native-index"),
+                         ("--backend=wasm", "--opt=2", "--disable-pass=native-frame"),
+                         ("--backend=native-c", "--opt=1", "--disable-pass=native-index"),
                          ("-d", "--opt=1"), ("-d", "-d"),
                          ("--ssa-roundtrip", "--opt=1"), ("--verify-ir", "--verify-ir")]:
                 with self.subTest(driver=driver, args=args):
@@ -43,6 +49,19 @@ class BackendOptions(unittest.TestCase):
                     self.assertFalse(self.output.exists())
                     self.assertFalse(self.debug.exists())
         self.invoke(driver=False, output=self.folder / "old.ssa", success=False)
+
+    def test_native_controls(self):
+        flags = ["--backend=native-c", "--opt=2", "--disable-pass=native-index",
+                 "--disable-pass=native-frame", "--native-allow=first", "--native-allow=second"]
+        generated = Path(str(self.base) + ".c")
+        self.invoke(*flags)
+        before = generated.read_bytes()
+        self.assertIn(b"dn_array_index(", before)
+        self.assertNotIn(b"dn_element(", before)
+        self.invoke(*flags, driver=False, output=generated)
+        self.assertEqual(generated.read_bytes(), before)
+        self.invoke("--backend=native-c", "--native-exe", driver=False, success=False, output=generated)
+        self.assertEqual(generated.read_bytes(), before)
 
     def test_debug_output_failure(self):
         self.output.write_bytes(b"prior")

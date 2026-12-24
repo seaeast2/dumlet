@@ -725,7 +725,7 @@ void dumlet::ASTContext::CreateGlobalVarInitFunc(bool init_once)
 {
 	// TODO : 생성되는 Node들에 Token 정보 추가 하기. main 함수 시작 위치 정도로 설정하면 되지 싶음.
 	FunctionDecl* mainfd = FindFuncDecl("main");
-	if (!mainfd)
+	if (!mainfd || !mainfd->GetBody())
 		return;
 
 	if (init_once)

@@ -15,6 +15,8 @@ from native.toolchain import arm_tools
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
+sys.path.insert(0, str(ROOT / "test/native"))
+from native_tools import EXE, Toolchain
 EXPECTED = json.loads((HERE / "ok/expected.json").read_text())
 MODES = {"default": []}
 for level in ("0", "1", "2", "ssa"):
@@ -83,6 +85,11 @@ def check_pair(rows, work):
     assert after.count("function main.v(") == 1
 
 
+EXTENDED = {"array": "18", "result": "46", "method": "11", "generic": "10", "closure": "19",
+            "string_args": "abc37", "cancel_managed": "20", "multi_string": "hello51hello52",
+            "reflect": "21"}
+
+
 def dvm_suite(build, work, modes, embedded, sanitize):
     compiler = build / ("dumlet.exe" if os.name == "nt" else "dumletc")
     count = 0
@@ -111,9 +118,7 @@ def dvm_suite(build, work, modes, embedded, sanitize):
                     check_pair(rows, case)
             assert result.stdout == expected.encode(), (name, mode, result.stdout, expected)
             count += 1
-    extended = {"array": "18", "result": "46", "method": "11", "generic": "10", "closure": "19", "string_args": "abc37",
-                "cancel_managed": "20", "multi_string": "hello51hello52", "reflect":"21"}
-    for name, expected in extended.items():
+    for name, expected in EXTENDED.items():
         for option in (["--opt=0"], ["--opt=2", "--regalloc=linear"]):
             vm = work / (name + option[0][-1] + ".vm")
             run([compiler, "--verify-ir", *option, "-I", "test/lib", "-r", "-o", vm,
@@ -154,27 +159,33 @@ def dvm_suite(build, work, modes, embedded, sanitize):
     return count
 
 
-def portable_suite(build, work, target, modes):
-    # v1 portable ABI has scalar values, literal "%d" and direct calls.
+def portable_suite(build, work, target, modes, cc, sanitize):
+    backend = "wasm" if target == "wasm" else "native-c"
+    compiler = build / ("dumlet.exe" if EXE else "dumletc")
+    tools = Toolchain(cc, sanitize)
+    programs = dict(EXPECTED)
+    if backend == "wasm":
+        del programs["task_string"]
+    else:
+        programs.update(EXTENDED)
     count = 0
     for mode, options in modes.items():
         failures = {"negative":"invalid delay", "invalid_key":"invalid event key",
                     "cancelled":"awaited task cancelled", "limit":"instruction limit"}
-        for name, expected in {**EXPECTED, **failures, "event":"123"}.items():
-            if name == "task_string":
-                continue
+        for name, expected in {**programs, **failures, "event":"123"}.items():
             case = work / mode / name
             case.mkdir(parents=True)
-            source = HERE / ("ok" if name in EXPECTED else "runtime") / (name + ".dum")
+            group = "extended" if name in EXTENDED else "ok" if name in EXPECTED else "runtime"
+            source = HERE / group / (name + ".dum")
+            arc = ["-r"] if group == "extended" else []
             scenario = expected if name in failures else "event" if name == "event" else "ok"
             clock = HERE / "traces" / ("attack_pair.clock" if name == "attack_pair" else "default.clock")
-            backend = "wasm" if target == "wasm" else "native-c"
             output = case / ("program.wasm" if backend == "wasm" else "program.c")
-            compile_args = [build / "dumletc", "--verify-ir", *options]
+            compile_args = [compiler, "--verify-ir", *options, *arc, "-I", "test/lib"]
             run([*compile_args, "--backend=" + backend, "-o", output, source])
             run([*compile_args, "-o", case / "reference.vm", source])
             if name != "event":
-                reference = run([build / "dvm", "--async-trace", "--async-clock=" + str(clock),
+                reference = run([build / ("dvm"+EXE), *arc, "--async-trace", "--async-clock=" + str(clock),
                                  case / "reference.vm"], int(name in failures))
                 if name in failures:
                     assert expected.encode() in reference.stderr
@@ -182,13 +193,22 @@ def portable_suite(build, work, target, modes):
                 run(["wasm-validate", output])
                 result = run(["node", HERE / "wasm/host.mjs", output, clock, scenario])
             else:
-                exe = case / "program"
-                cmd = [os.getenv("CC", "cc")]
+                exe = case / ("program" + EXE)
                 runner = []
+                level = 0 if mode == "default" else 2
+                inputs = [output, ROOT / "dvm/dvm_task.c", HERE / "native/host.c"]
                 if target in ("arm", "arm926"):
                     cmd, runner = arm_tools(build, target)
-                run([*cmd, "-std=c11", "-O0" if mode == "default" else "-O2", "-Idvm", output,
-                     "dvm/dvm_task.c", HERE / "native/host.c", "-o", exe])
+                    run([*cmd, "-std=c11", f"-O{level}", "-ffp-contract=off", "-Idvm", *inputs, "-o", exe],
+                        timeout=90)
+                else:
+                    objects = []
+                    for src in inputs:
+                        obj = (case if src == output else case.parent) / (src.stem+".obj")
+                        if not obj.exists():
+                            run(tools.compile(src, obj, level, defines=["NDEBUG"] if level else []), timeout=90)
+                        objects.append(obj)
+                    run(tools.link(objects, exe), timeout=90)
                 result = run([*runner, exe, clock, scenario])
             if name in failures or name == "event":
                 if name == "event":
@@ -196,14 +216,13 @@ def portable_suite(build, work, target, modes):
                 count += 1
                 continue
             rows = trace_log(result.stderr, case)
-            assert rows and reference.stderr == result.stderr, (name, mode, reference.stderr[:300], result.stderr[:300])
+            assert rows and reference.stderr.splitlines() == result.stderr.splitlines(), (name, mode, reference.stderr[:300], result.stderr[:300])
             assert result.stdout == reference.stdout == expected.encode(), (name, mode, result.stdout)
             count += 1
-    backend = "wasm" if target == "wasm" else "native-c"
-    for name in ("task_string", "external"):
+    for name in (("task_string", "external") if backend == "wasm" else ("external",)):
         path = HERE / "ok/task_string.dum" if name == "task_string" else HERE / "runtime/callback.dum"
         output = work / ("bad.wasm" if target == "wasm" else "bad.c")
-        p = run([build / "dumletc", "--backend=" + backend, "-o", output, path], 1)
+        p = run([compiler, "--backend=" + backend, "-o", output, path], 1)
         assert b"portable backend" in p.stderr + p.stdout and not output.exists()
         count += 1
     return count
@@ -274,7 +293,10 @@ def main():
     parser.add_argument("--target", choices=["dvm", "embedded", "native-c", "wasm", "arm", "arm926", "vulkan"], default="dvm")
     parser.add_argument("--all-modes", action="store_true")
     parser.add_argument("--sanitize", action="store_true")
+    parser.add_argument("--cc", help="C compiler for the native-c suite")
     args = parser.parse_args()
+    if args.sanitize and args.target not in ("embedded", "native-c"):
+        parser.error("--sanitize requires --target embedded or native-c")
     args.out.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix=args.target + "-", dir=args.out.resolve()))
     print(work, flush=True)
@@ -290,7 +312,7 @@ def main():
         count = dvm_suite(args.bin.resolve(), work, modes, args.target == "embedded", args.sanitize)
     else:
         modes = {k: v for k, v in modes.items() if k in ("default", "1-stack", "2-stack")}
-        count = portable_suite(args.bin.resolve(), work, args.target, modes)
+        count = portable_suite(args.bin.resolve(), work, args.target, modes, args.cc, args.sanitize)
     report = dict(target=args.target, passed=count, modes=list(modes))
     digests = {str(p.relative_to(work)): hashlib.sha256(p.read_bytes()).hexdigest()
                for p in sorted(work.rglob("*")) if p.is_file()

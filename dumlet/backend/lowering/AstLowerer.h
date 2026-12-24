@@ -7,6 +7,6 @@ class Sema;
 
 namespace backend {
 // The frontend session owns the source files referred to by the module's spans.
-Module lower(Sema& sema, bool debug);
+Module lower(Sema& sema, bool debug, bool native = false);
 }
 }

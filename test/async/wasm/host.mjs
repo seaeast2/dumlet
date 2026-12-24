@@ -3,6 +3,13 @@ import assert from 'node:assert/strict';
 
 const [binary,clock,scenario="ok"] = process.argv.slice(2);
 const module = await WebAssembly.compile(readFileSync(binary));
+for (const entry of WebAssembly.Module.imports(module)) {
+    assert.equal(entry.module, 'env');
+    assert.equal(entry.kind, 'function');
+    assert(['dumlet_output', 'dumlet_trace'].includes(entry.name), entry.name);
+}
+assert.deepEqual(WebAssembly.Module.exports(module).map(e => e.name).sort(),
+    ['dumlet_destroy','dumlet_error','dumlet_init','dumlet_post_event','dumlet_request','dumlet_tick','memory']);
 const events = ['', 'create', 'resume', 'wait', 'finish'];
 const create = async (active) => {
     let output = '';

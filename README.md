@@ -1,8 +1,9 @@
 # dumlet
 
-dumlet은 C++과 Java 문법을 바탕으로 만든 스크립트 언어입니다. C++17 컴파일러가 `.dum` 소스를 DVM 바이트코드(`.vm`)로 변환합니다. 저장소에는 컴파일러 드라이버, 가상머신, 디버거와 외부 함수 연동 예제가 포함되어 있습니다.
+dumlet은 C++과 Java 문법을 바탕으로 만든 스크립트 언어입니다. C++17 컴파일러가 `.dum` 소스를 기본적으로 DVM 바이트코드로 변환하며 Native C, WebAssembly와 SPIR-V 출력도 지원합니다. 저장소에는 컴파일러 드라이버, 가상머신, 디버거와 외부 함수 연동 예제가 포함되어 있습니다.
 
 - [빌드와 실행](#빌드와-실행)
+- [Native C 실행과 호스트 연동](#native-c-실행과-호스트-연동) · [성능 보고서](docs/2026-12-24_Dumlet_Native_C_DVM_성능_비교.html)
 - [백엔드 선택과 진단](#백엔드-선택과-진단)
 - [구문 분석](#구문-분석)
 - [언어 기능](#언어-기능) · [클래스와 상속](#클래스와-상속) · [연산자 재정의](#연산자-재정의)
@@ -92,6 +93,44 @@ msbuild dumlet.sln /m /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=
 ```
 
 배포본은 `-I script/stdlib`을 지정합니다. 기존 엔진 프로젝트는 [이전 안내](docs/stdlib/2026-12-16_기존_엔진_프로젝트_이전_completed.md)에서 모듈 검색 순서와 객체 소유권을 확인하세요.
+
+## Native C 실행과 호스트 연동
+
+동기 프로그램은 전역의 무인자 `int main()` 또는 `void main()`을 실행합니다. `dl --backend=native-c`는 C11 소스를, 같은 명령에 `--native-exe`를 붙이면 플랫폼 실행 파일을 만듭니다. 저장소 루트에서 아래 예제를 실행하면 `100`이 출력됩니다. 실행 파일에는 DVM이나 비동기 스케줄러가 필요하지 않습니다.
+
+```bash
+make -j4 out/dl
+out/dl --backend=native-c --native-exe --opt=2 test/arr_01.dum -o out/arr01
+out/arr01
+```
+
+```powershell
+# Visual Studio x64 개발자 명령 환경
+.\x64Release\dl.exe --backend=native-c --native-exe --opt=2 test\arr_01.dum -o arr01
+.\arr01.exe
+```
+
+Linux의 기본 C 컴파일러는 `cc`이고 Windows는 `cl`입니다. `DUMLET_CC`에 실행 파일 경로를, `DUMLET_RUNTIME`에 `dvm` 디렉터리 경로를 지정할 수 있습니다. `make native-sdk NATIVE_SDK=out/native-sdk`는 컴파일러, 드라이버, 헤더, CLI 호스트와 스케줄러를 새 경로에 모읍니다. C 컴파일러와 표준 라이브러리 모듈은 별도로 준비합니다. Windows x64 검증에는 MinGW와 Wine을 사용했습니다. 실제 Windows의 MSVC Debug·Release 빌드는 CI 검사 대상으로 등록했습니다.
+
+### C11 및 C++17 예제
+
+운영체제 종료 코드에는 32비트 계산값 전체가 보존되지 않을 수 있습니다. 배열 예제의 반환값 `12822969`를 확인하려면 [공개 API](dvm/native/dumlet_program.h)와 [C++ 호스트](test/native/result.cpp)를 사용하세요. 생성 C는 C11로 컴파일해 연결합니다. [C 호스트](dvm/native/cli.c)에도 생성, 출력, 오류 확인과 정리의 예가 있습니다.
+
+```bash
+out/dumletc --backend=native-c --opt=2 --verify-ir --dump-ir=out/array-ir \
+    -o out/array.c test/backend/perf/array.dum
+cc -std=c11 -O2 -ffp-contract=off -Idvm -c out/array.c -o out/array.o
+c++ -std=c++17 -Idvm test/native/result.cpp out/array.o -o out/array-host
+out/array-host
+```
+
+- `dn_create`와 `dn_run`은 성공 시 1, 오류 시 -1을 반환합니다. 정상 실행에서만 결과를 씁니다. 실행 오류는 `dn_last_error`로 복사한 뒤 인스턴스를 파괴하세요. `dn_run`을 반복하면 전역 상태가 유지됩니다. 동적 초기화를 한 번만 실행하려면 `-init_once` 또는 드라이버의 `-c`를 사용하세요.
+- 같은 프로그램의 여러 인스턴스를 한 스레드에서 교대로 실행할 수 있습니다. 기본 한도는 run 또는 tick당 기본 블록 100만 개, 호출 깊이 512, 논리 프레임 1 MiB, 동적 메모리 16 MiB입니다. 큰 프레임은 힙에 둡니다. 문자열에는 별도 1 MiB 상한이 있습니다. 동적 메모리 주소는 인스턴스별 32비트 오프셋입니다. 오래 실행하며 가상 주소를 소진하면 오류가 발생합니다.
+- 비동기 `async Task main()`은 생성 C와 `dvm/dvm_task.c`를 함께 링크합니다. [기존 호스트](test/async/native/host.c)를 사용하거나 생성 C를 `-DDUMLET_NATIVE_CONTEXT_ONLY`로 빌드하고 `dn_tick`에 프레임 번호와 밀리초를 공급하세요. 0은 대기, 1은 완료, -1은 오류입니다. 요청·이벤트는 `dn_request`와 `dn_post_event`를 사용합니다. 작업 결과의 객체 수명 관리는 `-r -I test/lib`와 `import refcnt`가 필요합니다.
+- 외부 함수는 `--native-allow=함수명`으로 명시하고 `dn_config.bindings`에 이름·원형·콜백을 등록합니다. [바인딩 예제](test/native/bindings.c)처럼 문자열과 정수 배열은 호출 동안만 읽을 수 있습니다. DVM 전용 중단 호출 `dvm_resume`, 임의의 VM 주소와 네이티브 명령 단위의 ddb 디버깅은 지원하지 않습니다.
+- `native-input.txt`에는 SSA 제거 뒤의 IR이, `native-layout.txt`에는 진입점·슬롯·외부 심벌과 위치 정보가 있습니다. O2에서 `--disable-pass=native-index`로 배열 접근 결합을, `--disable-pass=native-frame`으로 재귀 호출의 프레임 인자 전달을 끌 수 있습니다.
+
+`make test-native`로 호스트, 배열, 관리 객체, 진단과 배포 검사를 실행합니다. [구현 범위와 검증 기록](docs/2026-12-24_Dumlet_Native_C_개발계획_completed.md)과 [성능 비교 보고서](docs/2026-12-24_Dumlet_Native_C_DVM_성능_비교.html)에서 작업별 측정값과 제약을 확인하세요.
 
 ## 백엔드 선택과 진단
 

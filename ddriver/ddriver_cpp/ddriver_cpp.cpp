@@ -2,6 +2,7 @@
 //
 
 #include <iostream>
+#include <filesystem>
 
 #include <vector>
 #ifdef _WIN32
@@ -9,7 +10,6 @@
 #include <process.h>
 #else
 #include <cerrno>
-#include <filesystem>
 #include <spawn.h>
 #include <system_error>
 #include <sys/wait.h>
@@ -21,6 +21,7 @@
 #include <stdlib.h>
 
 #include "Context.h"
+#include "NativeBuild.h"
 #include "../../dumlet/backend/CompileOptions.h"
 #include "Utils.h"
 
@@ -136,19 +137,20 @@ static std::string QuoteArgument(const std::string& value)
 static int SpawnCompiler(std::vector<std::string>& args, bool verbose)
 {
     const auto program = args.front();
-    std::vector<const char*> argv;
+    std::vector<std::wstring> wide;
     for (auto& arg : args) {
         if (arg.find('"') != std::string::npos) {
             std::cerr << "Invalid quote in path\n";
             return 1;
         }
-        arg = QuoteArgument(arg);
-        argv.push_back(arg.c_str());
+        wide.push_back(std::filesystem::u8path(QuoteArgument(arg)).wstring());
         if (verbose) std::cout << arg << ' ';
     }
     if (verbose) std::cout << std::endl;
+    std::vector<const wchar_t*> argv;
+    for (const auto& arg : wide) argv.push_back(arg.c_str());
     argv.push_back(nullptr);
-    return static_cast<int>(_spawnv(_P_WAIT, program.c_str(), argv.data()));
+    return static_cast<int>(_wspawnvp(_P_WAIT, std::filesystem::u8path(program).c_str(), argv.data()));
 }
 #else
 static int SpawnCompiler(std::vector<std::string>& args, bool verbose)
@@ -161,7 +163,7 @@ static int SpawnCompiler(std::vector<std::string>& args, bool verbose)
     if (verbose) std::cout << std::endl;
     argv.push_back(nullptr);
     pid_t child;
-    int error = posix_spawn(&child, argv.front(), nullptr, nullptr, argv.data(), environ);
+    int error = posix_spawnp(&child, argv.front(), nullptr, nullptr, argv.data(), environ);
     if (error) throw std::system_error(error, std::generic_category(), args.front());
     int status;
     while (waitpid(child, &status, 0) == -1) {
@@ -171,7 +173,7 @@ static int SpawnCompiler(std::vector<std::string>& args, bool verbose)
 }
 #endif
 
-static bool RunTool(std::vector<std::string> args, const std::string& output, bool verbose)
+bool RunTool(std::vector<std::string> args, const std::string& output, bool verbose)
 {
     const auto program = args.front();
     const auto status = SpawnCompiler(args, verbose);
@@ -187,7 +189,7 @@ static bool RunTool(std::vector<std::string> args, const std::string& output, bo
     return true;
 }
 
-bool RunDumlet(Context& context, const dumlet::CompileOptions& options)
+bool RunDumlet(Context& context, const dumlet::CompileOptions& options, bool nativeExe)
 {
     std::vector<std::string> args{context.compiler_path() + separator + compilerName};
     if (context.verbos()) args.push_back("-v");
@@ -200,6 +202,7 @@ bool RunDumlet(Context& context, const dumlet::CompileOptions& options)
     }
     for (const auto& file : context.GetFinalInputFiles())
         args.push_back(file);
+    if (nativeExe) return BuildNative(context, std::move(args));
     const auto output = context.final_output_file() + options.extension();
     args.push_back("-o");
     args.push_back(output);
@@ -210,6 +213,7 @@ int main(int argc, char* argv[]) try
 {
     dumlet::CompileOptions options;
     Context context;
+    bool nativeExe = false;
 #ifdef _WIN32
     char buf[512];
 
@@ -244,6 +248,9 @@ int main(int argc, char* argv[]) try
         std::cout << "          -r : automatic reference counting" << std::endl;
         std::cout << "          -d : emit debug information for ddb" << std::endl;
         std::cout << "          --depfile path : write NUL-separated source paths" << std::endl;
+        std::cout << "          --native-exe : link --backend=native-c synchronous main with "
+                     "DUMLET_CC and DUMLET_RUNTIME (default dvm)" << std::endl;
+        std::cout << "          --native-allow=name : expose one external to a custom Native C host" << std::endl;
         return 0;
     }
 
@@ -256,7 +263,11 @@ int main(int argc, char* argv[]) try
             std::cerr << "Missing argument for " << arg << '\n';
             return 1;
         }
-        if (arg == "--depfile") {
+        if (arg == "--native-exe") {
+            options.unique(arg);
+            nativeExe = true;
+        }
+        else if (arg == "--depfile") {
             options.unique(arg);
             options.forwarded.push_back(arg);
             options.forwarded.push_back(argv[++i]);
@@ -296,6 +307,10 @@ int main(int argc, char* argv[]) try
 
     // 가능한 import 경로 생성
     options.validate();
+    if (nativeExe && options.target != dumlet::TargetKind::NativeC)
+        throw std::invalid_argument("--native-exe requires --backend=native-c");
+    if (nativeExe && !options.nativeAllow.empty())
+        throw std::invalid_argument("--native-allow requires a custom Native C host");
     MakeImportPaths(context);
 
     // Input file들의 절대 경로 생성
@@ -322,7 +337,7 @@ int main(int argc, char* argv[]) try
     }
 
     // 컴파일러 실행
-    return RunDumlet(context, options) ? 0 : 1;
+    return RunDumlet(context, options, nativeExe) ? 0 : 1;
 } catch (const std::exception& e) {
     std::cerr << "Error: " << e.what() << '\n';
     return 1;

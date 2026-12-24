@@ -100,19 +100,53 @@ def prepare(args, label, root, work):
     return meta
 
 
-def measure(work, runtime, mode, case, warmup, trials):
+def prepare_native(args, root, work):
+    compiler = root / "out/dumletc"
+    runtime = root / "dvm"
+    meta = {"root": str(root), "files": {p.name: sha(p) for p in
+            [compiler, runtime / "dvm_task.c", runtime / "dvm_task.h", *(runtime / "native").glob("*.h")]},
+            "cases": {}}
+    for mode in args.modes:
+        folder = work / mode
+        folder.mkdir()
+        for case, (tick, calls, expected, _) in CASES.items():
+            if case == "resume":
+                continue  # dvm_resume can suspend at a synchronous FFI call.
+            output = folder / (case + ".c")
+            arc = ["-r"] if case == "arc" else []
+            run(folder, [compiler, "--backend=native-c", "--verify-ir", *MODES[mode], *arc,
+                         "-I", root / "test/lib", "-o", output, HERE / (case + ".dum")])
+            command = ["gcc", "-std=c11", "-DDUMLET_NATIVE_CONTEXT_ONLY", "-ffp-contract=off",
+                       "-I", runtime, output, HERE / "native.c"]
+            if tick:
+                command.append(runtime / "dvm_task.c")
+            run(folder, [*command, "-O3", "-DNDEBUG", "-lm", "-o", folder / case])
+            if args.sanitize:
+                run(folder, [*command, "-O1", "-g", "-no-pie", "-fsanitize=address,undefined",
+                             "-fno-sanitize-recover=all", "-lm", "-o", folder / (case + "-asan")])
+                run(folder, [folder / (case + "-asan"), str(tick), str(calls), expected, "0", "2"])
+            meta["cases"][mode + "/" + case] = {"sha256": sha(output), "binary": sha(folder / case)}
+    return meta
+
+
+def measure(work, runtime, mode, case, warmup, trials, native=False):
     tick, calls, expected, tasks = CASES[case]
-    out = run(work, [runtime / "host", work / mode / f"{case}.vm", str(tick), str(calls), expected,
-                     str(warmup), str(trials)]).splitlines()
+    cmd = [work / mode / case] if native else [runtime / "host", work / mode / f"{case}.vm"]
+    out = run(work, [*cmd, str(tick), str(calls), expected, str(warmup), str(trials)]).splitlines()
     if len(out) != trials + 1:
         raise ValueError(f"{case}: incomplete measurement")
     samples = []
     for line in out[:-1]:
         created, peak_tasks, peak_bytes, *values = map(int, line.split())
+        extra = {}
+        if native:
+            fields = ("reserved_bytes", "peak_stack_bytes", "peak_heap_bytes", "allocations")
+            extra = dict(zip(fields, values))
+            values = values[len(fields):]
         if len(values) != 2*calls or min(values) < 1 or created != tasks:
             raise ValueError((case, line))
         samples.append(dict(ns=values[::2], steps=values[1::2], created=created,
-                            peak_tasks=peak_tasks, peak_frame_bytes=peak_bytes))
+                            peak_tasks=peak_tasks, peak_frame_bytes=peak_bytes, **extra))
     return dict(samples=samples, peak_rss_kib=int(out[-1]))
 
 
@@ -128,12 +162,15 @@ def summarize(records):
     if len(steps) != 1:
         raise ValueError("Inconsistent step counts")
     blocks = [statistics.median(sum(s["ns"]) for s in r["samples"]) for r in records]
+    extra = {key: max(s[key] for s in samples)
+             for key in ("reserved_bytes", "peak_stack_bytes", "peak_heap_bytes", "allocations")
+             if key in samples[0]}
     return dict(median_ns=statistics.median(totals), p95_ns=p95(totals), call_p95_ns=p95(calls),
                 block_medians_ns=blocks, calls_per_sec=len(calls)*1e9/sum(totals),
                 runs_per_sec=len(totals)*1e9/sum(totals), steps=sum(steps.pop()),
                 peak_rss_kib=max(row["peak_rss_kib"] for row in records),
                 peak_tasks=max(s["peak_tasks"] for s in samples),
-                peak_frame_bytes=max(s["peak_frame_bytes"] for s in samples))
+                peak_frame_bytes=max(s["peak_frame_bytes"] for s in samples), **extra)
 
 
 def main():
@@ -144,6 +181,8 @@ def main():
     ap.add_argument("--cpu", type=int, default=min(os.sched_getaffinity(0)))
     ap.add_argument("--modes", nargs="+", choices=MODES, default=list(MODES))
     ap.add_argument("--disable-pass", action="append", default=[], help="Candidate O2 only")
+    ap.add_argument("--native", action="store_true", help="Measure candidate Native C except DVM-only resume")
+    ap.add_argument("--seed", type=int, default=SEED)
     ap.add_argument("--sanitize", action="store_true", help="Extra untimed candidate ASan/UBSan checks")
     ap.add_argument("--blocks", type=int, default=5)
     ap.add_argument("--trials", type=int, default=9)
@@ -157,22 +196,30 @@ def main():
     out = args.out.resolve()
     out.mkdir(parents=True)
     roots = {"base": args.base.resolve(), "candidate": args.candidate.resolve()}
-    metadata = {"settings": vars(args), "platform": platform.platform(), "seed": SEED,
+    metadata = {"settings": vars(args), "platform": platform.platform(), "seed": args.seed,
                 "inputs": {p.name: sha(p) for p in [Path(__file__), *HERE.iterdir()] if p.is_file()}}
     for label, root in roots.items():
         (out / label).mkdir()
         metadata[label] = prepare(args, label, root, out / label)
+    if args.native:
+        (out / "native").mkdir()
+        metadata["native"] = prepare_native(args, roots["candidate"], out / "native")
     (out / "config.json").write_text(json.dumps(metadata, indent=2, default=str))
-    randomizer = random.Random(SEED)
+    randomizer = random.Random(args.seed)
     jobs = [(mode, case) for mode in args.modes for case in CASES]
-    records = {(mode, case, label): [] for mode, case in jobs for label in roots}
+    labels = [*roots, "native"] if args.native else list(roots)
+    records = {(mode, case, label): [] for mode, case in jobs for label in labels}
     with (out / "samples.jsonl").open("w") as log:
         for block in range(args.blocks):
             randomizer.shuffle(jobs)
             for n, (mode, case) in enumerate(jobs):
                 order = ("base", "candidate") if (block+n) % 2 else ("candidate", "base")
+                if args.native and case != "resume":
+                    order = list(order)
+                    order.insert(randomizer.randrange(3), "native")
                 for label in order:
-                    row = measure(out / label, out / label, mode, case, args.warmup, args.trials)
+                    row = measure(out / label, out / label, mode, case, args.warmup, args.trials,
+                                  native=label == "native")
                     records[mode, case, label].append(row)
                     print(json.dumps(dict(block=block, mode=mode, case=case, label=label, **row)),
                           file=log, flush=True)
@@ -192,6 +239,11 @@ def main():
         report[mode+"/"+case] = row
         print(f"{mode+'/'+case:17} {old['median_ns']/1e3:8.1f} -> {new['median_ns']/1e3:8.1f}     "
               f"{old['p95_ns']/1e3:8.1f} -> {new['p95_ns']/1e3:8.1f}    {row['change_pct']:+6.1f}%")
+        if args.native and case != "resume":
+            native = row["native"] = summarize(records[mode, case, "native"])
+            native["blocks"] = native.pop("steps")
+            print(f"  Native C                                {native['median_ns']/1e3:8.1f} us"
+                  f"  p95 {native['p95_ns']/1e3:8.1f} us")
     (out / "results.json").write_text(json.dumps(report, indent=2))
 
 

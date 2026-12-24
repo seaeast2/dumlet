@@ -99,7 +99,7 @@ struct Thunk {
 struct Program {
     ASTContext& context;
     Module module;
-    bool debug;
+    bool debug, native;
     std::map<VarDecl*, SymbolId> globals;
     std::map<FunctionDecl*, SymbolId> functions;
     std::map<int, SymbolId> strings;
@@ -111,7 +111,7 @@ struct Program {
 
     std::map<std::string, int> typeIds;
     int runtimeId(Type* type);
-    Program(Sema& sema, bool debug);
+    Program(Sema& sema, bool debug, bool native);
     void declare(FunctionDecl* fd);
     void buildTable(ClassDecl* cd);
     void define(const Thunk& thunk);
@@ -218,7 +218,11 @@ struct Body {
     };
 };
 
-Program::Program(Sema& sema, bool debug) : context(*sema.context_), debug(debug) {
+Program::Program(Sema& sema, bool debug, bool native)
+    : context(*sema.context_), debug(debug), native(native) {
+    if (native) for (auto* fd : context.GetGenericFuncDecls())
+        if (fd->GetName() == "main")
+            error(fd->GetToken(), "native-c NC_ENTRY: main cannot be generic");
     allocate = context.reflection
         ? module.declareFunction("dr_alloc", {T::Ptr, {T::I32, T::I32, T::I32}})
         : module.declareFunction("vmalloc", {T::Ptr, {T::I32, T::I32}});
@@ -322,6 +326,30 @@ void Program::declare(FunctionDecl* fd) {
         name = "operator.local." + std::to_string(functions.size());
     if (fd->IsAsync() && fd->GetName() == "main") name = "__async_root.v";
     auto id = functions[fd] = module.declareFunction(name, signature(fd));
+    if (native) {
+        module.symbols[id.index].source = fd->GetToken();
+        if (!fd->GetMotherClass() && fd->GetName() == "main" && !fd->IsAsync() && !fd->kernel) {
+            auto* type = fd->GetReturnType();
+            if (!fd->GetBody() || !fd->GetParams().empty() || module.syncRoot || context.asyncRoot ||
+                !(type->IsIntTy() || type->IsVoidTy()) || type->IsBoolTy())
+                error(fd->GetToken(), "native-c NC_ENTRY: expected one global int main() or void main()");
+            module.syncRoot = id;
+        }
+        if (!fd->GetBody() || fd->IsIntrinsic()) {
+            auto kind = [](Type* t) {
+                if (t->IsVoidTy()) return 'v';
+                if (t->IsIntTy() || t->IsBoolTy() || t->IsEnumTy()) return 'i';
+                if (t->IsFloatTy()) return 'f';
+                if (t->IsStringTy()) return 's';
+                if (t->IsArrayTy() && static_cast<ArrayType*>(t)->GetBaseTy()->IsIntTy()) return 'b';
+                return 'o';
+            };
+            auto& external = module.nativeExternals[id];
+            external.name = fd->GetName();
+            external.signature = kind(fd->GetReturnType());
+            for (auto* param : fd->GetParams()) external.signature += kind(param->GetType());
+        }
+    }
     if (fd->kernel) {
         auto& args = fd->GetParams();
         auto buffer = [](Type* t) { return t->IsArrayTy() && static_cast<ArrayType*>(t)->GetBaseTy()->IsIntTy(); };
@@ -963,7 +991,11 @@ Operand Body::reference(LHSNode* node) {
             if (step <= 0) error(b.span, "missing multidimensional array stride for " + var->GetName());
             stride = b.integer(step * 4);
         }
-        auto address = b.emit(Op::PtrAdd, T::Ptr, {base, b.emit(Op::Mul, T::I32, {index, stride})});
+        auto offset = program.native
+            ? b.call(program.module.declareFunction("$native.index", {T::I32,{T::Ptr,T::I32,T::I32,T::I32}}),
+                     {base,index,stride,b.integer(dim-1)})
+            : b.emit(Op::Mul, T::I32, {index,stride});
+        auto address = b.emit(Op::PtrAdd, T::Ptr, {base,offset});
         if (shape != strides.end() && shape->second.size() > 1)
             strides[address].assign(shape->second.begin() + 1, shape->second.end());
         if (dim < type->GetDimension()) {
@@ -1402,9 +1434,18 @@ ValueId Body::create(NewOpNode* node) {
         std::vector<ValueId> steps(sizes.size());
         for (size_t i = sizes.size(); i-- > 0;) {
             steps[i] = bytes;
-            bytes = b.emit(Op::Mul, T::I32, {bytes, sizes[i]});
+            bytes = program.native
+                ? b.call(program.module.declareFunction("$native.size", {T::I32,{T::I32,T::I32}}), {sizes[i],bytes})
+                : b.emit(Op::Mul, T::I32, {bytes, sizes[i]});
         }
         auto object = allocate(bytes, 0);
+        if (program.native && sizes.size() > 1) {
+            Signature shape{T::Void,{T::Ptr}};
+            shape.params.insert(shape.params.end(),sizes.size(),T::I32);
+            std::vector<ValueId> args{object};
+            args.insert(args.end(),sizes.begin(),sizes.end());
+            b.call(program.module.declareFunction("$native.shape." + std::to_string(sizes.size()),shape),std::move(args));
+        }
         if (program.context.arc_enabled() && array->GetOriginTy()->IsObjectTy()) {
             auto count = b.emit(Op::Div, T::I32, {bytes, b.integer(4)});
             ownedCall(program.registerArray, {object, count}, Ownership::RegisterArray);
@@ -1522,8 +1563,13 @@ void Body::destroy(DeleteOpNode* node) {
 
 } // namespace
 
-Module lower(Sema& sema, bool debug) {
-    Program program(sema, debug);
+Module lower(Sema& sema, bool debug, bool native) {
+    Program program(sema, debug, native);
+    if (native && !program.module.syncRoot && !program.module.asyncRoot && !program.module.kernel) {
+        if (!program.bodies.empty())
+            error(program.bodies.front()->GetToken(), "native-c NC_ENTRY: missing global main()");
+        throw std::invalid_argument("native-c NC_ENTRY: missing global main()");
+    }
     for (auto* fd : program.bodies) Body{program, fd};
     for (auto& thunk : program.thunks) program.define(thunk);
     if (debug) program.module.debugJson = debugObject(program.context, program.debugFunctions);

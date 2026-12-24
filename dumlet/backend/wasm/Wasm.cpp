@@ -1,13 +1,14 @@
+#include "../../stdafx.h"
 #include "Wasm.h"
 #include "../Tools.h"
-#include "../native/Native.h"
+#include "WasmSource.h"
 
 namespace dumlet::backend {
 std::string emitWasm(const Module& m) {
     // Clang structures the CFG and links the same small C scheduler as native.
     // No interpreter, Asyncify, JSPI, thread or WASI host is required at runtime.
     Scratch tmp;
-    tmp.save("program.c",emitC(m));
+    tmp.save("program.c",emitWasmSource(m));
     fs::path runtime = setting("DUMLET_RUNTIME","dvm");
     fs::path sysroot = setting("DUMLET_WASI_SYSROOT","out/async-tools/sysroot/usr");
     if (!fs::exists(sysroot)) sysroot = "/usr";
