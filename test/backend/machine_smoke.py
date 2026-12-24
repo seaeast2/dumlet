@@ -58,15 +58,19 @@ int main() {
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bin", type=Path, required=True, help="directory containing dvm.exe")
+    parser.add_argument("--bin", type=Path, required=True, help="directory containing dvm or dvm.exe")
     parser.add_argument("--tests", type=Path, required=True, help="path to matching machine_tests.exe")
     parser.add_argument("--heap-boundary", type=Path, metavar="PROBE",
                         help="run the explicit exhaustion check with the x64Release ARC probe")
     args = parser.parse_args()
     vm = args.bin.resolve() / "dvm.exe"
+    if not vm.exists():
+        vm = vm.with_suffix("")
     tests = args.tests.resolve()
     fixtures = {"stack": b"14 3.750000 42 -1 2 1", "linear": b"14 3.750000 42 -1 2 1",
                 "labels": b"ok", "object-stack": b"103", "object-linear": b"103"}
+    for mode in ("reference", "stack", "linear"):
+        fixtures["branch-" + mode] = b"011100010011100101010011011100"
     with tempfile.TemporaryDirectory(prefix="machine ", dir=tests.parent) as directory:
         prefix = Path(directory) / "sample-"
         run(tests, prefix)
@@ -79,7 +83,8 @@ def main():
                 raise AssertionError(f"{name}: expected {expected!r}, got {actual!r}")
             print(args.bin, name, actual.decode("ascii"))
         if args.heap_boundary:
-            heap_boundary(vm.with_name("dumlet.exe"), args.heap_boundary.resolve(), Path(directory))
+            compiler = vm.with_name("dumlet.exe" if vm.suffix else "dumletc")
+            heap_boundary(compiler, args.heap_boundary.resolve(), Path(directory))
 
 
 if __name__ == "__main__":

@@ -121,7 +121,8 @@ static void compile(dumlet::Sema& sema, const dumlet::CompileOptions& options, c
         return;
     }
     auto program = emitDvm(module,options.debug,options.linear,options.level,
-                           passes.stats ? &allocations : nullptr, passes.stats ? &machine : nullptr);
+                           passes.stats ? &allocations : nullptr, passes.stats ? &machine : nullptr,
+                           options.disabled);
     if (sema.context_->arc_enabled()) program.insert(0, "!arc_v2\n");
     if (module.asyncRoot) program.insert(0, "!async_v1\n");
     if (passes.stats) {

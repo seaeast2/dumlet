@@ -34,7 +34,7 @@ static void* ALLOC_Pop(ALLOC_Allocator* alloc);
 //----------------------------------------------------------------------------
 static void* ALLOC_NewBlock(ALLOC_Allocator* self)
 {
-    ALLOC_Block* pBlock = NULL;
+    void* pBlock = NULL;
 
     LK_LOCK(_hLock);
 
@@ -64,13 +64,12 @@ static void ALLOC_Push(ALLOC_Allocator* self, void* pBlock)
     if (!pBlock)
         return;
 
-    // Get a pointer to the client's location within the block
-    ALLOC_Block* pClient = (ALLOC_Block*)GET_CLIENT_PTR(pBlock);
+    void* pClient = GET_CLIENT_PTR(pBlock);
 
     LK_LOCK(_hLock);
 
-    // Point client block's next pointer to head
-    pClient->pNext = self->pHead;
+    // A free block need not be aligned for a host pointer.
+    memcpy(pClient, &self->pHead, sizeof self->pHead);
 
     // The client block is now the new head
     self->pHead = pClient;
@@ -83,7 +82,7 @@ static void ALLOC_Push(ALLOC_Allocator* self, void* pBlock)
 //----------------------------------------------------------------------------
 static void* ALLOC_Pop(ALLOC_Allocator* self)
 {
-    ALLOC_Block* pBlock = NULL;
+    void* pBlock = NULL;
 
     LK_LOCK(_hLock);
 
@@ -94,7 +93,7 @@ static void* ALLOC_Pop(ALLOC_Allocator* self)
         pBlock = self->pHead;
 
         // Set the head to the next block
-        self->pHead = self->pHead->pNext;
+        memcpy(&self->pHead, pBlock, sizeof self->pHead);
     }
 
     LK_UNLOCK(_hLock); 

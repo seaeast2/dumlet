@@ -1,0 +1,24 @@
+import refcnt;
+void printf(string fmt, int n);
+
+int destroyed;
+class Particle {
+    int value;
+    Particle(int x) { value = x; }
+    ~Particle() { destroyed++; }
+}
+
+int spawn(int x) {
+    Particle p = new Particle(x);
+    return p.value;
+}
+
+async Task main() {
+    int sum = 0;
+    for (int i = 0; i < 1024; i++) {
+        sum += spawn(i);
+        if ((i & 127) == 127) clearmem();
+    }
+    printf("%d/", sum);
+    printf("%d", destroyed);
+}

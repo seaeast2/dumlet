@@ -1,0 +1,12 @@
+int frame(int index, int previous, int state);
+void printf(string fmt, int n);
+
+int main() {
+    int sum = 0;
+    for (int i = 0; i < 64; i++) {
+        int key = frame(i, sum, 1);
+        for (int j = 0; j < 127; j++) sum += (key + j) & 31;
+    }
+    printf("%d", sum);
+    return 0;
+}

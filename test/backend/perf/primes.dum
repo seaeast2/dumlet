@@ -1,0 +1,10 @@
+int calc(int n) {
+    int s=0;
+    for(int i=2;i<=n;i++) {
+        int d=2;
+        while(d*d<=i && i%d!=0) d++;
+        if(d*d>i) s+=i;
+    }
+    return s;
+}
+int main() { return calc(8192); }

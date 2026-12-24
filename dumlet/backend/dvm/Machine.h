@@ -3,6 +3,7 @@
 #include "../ir/IR.h"
 
 #include <climits>
+#include <map>
 #include <set>
 #include <vector>
 
@@ -50,7 +51,7 @@ struct Move {
 std::vector<Move> resolveParallelCopies(std::vector<Move> moves);
 
 enum class Code {
-    Parameters, ParallelCopy, LoadSlot, StoreSlot, Load, Store, Compare, Branch, Return,
+    Parameters, ParallelCopy, LoadSlot, StoreSlot, Load, Store, Compare, CompareBranch, Branch, Return,
     Label, Location, Push, Leave, Ret, Lea, Movi, Movf, I2f, F2i, Neg, Not,
     Addi, Subi, Muli, Divi, Addf, Subf, Mulf, Divf, Modi, Rem, And, Or, Xor, Shl, Shr,
     Cmpi, Cmpf, Je, Jne, Jl, Jle, Jg, Jge, Jmp, Call
@@ -72,6 +73,7 @@ struct MachineBlock {
     std::vector<MachineInstr> instructions;
     std::vector<int> successors, predecessors;
     std::set<int> liveIn, liveOut;
+    SourceSpan branchSpan; // Original terminator when paired with its comparison.
 };
 
 struct Interval {
@@ -95,17 +97,30 @@ struct FrameLayout {
     Operand savedSlot(int index) const;
 };
 
+struct TransformStats {
+    int applied = 0;
+    std::map<std::string,int> rejected;
+};
+
 struct MachineFunction {
     std::vector<ValueType> types;
     std::vector<MachineBlock> blocks;
     std::vector<int> order;
     std::vector<Interval> intervals;
     FrameLayout frame;
+    std::map<std::string,TransformStats> transforms;
     int peakLive = 0, spills = 0, reloads = 0;
 };
 
 MachineFunction selectInstructions(const Function& function);
-void allocate(MachineFunction& function, bool linear, bool reuseSlots, int registerLimit = INT_MAX);
+void combineBranches(MachineFunction& function);
+void foldMoves(MachineFunction& function);
+struct AllocationOptions {
+    bool reuseOperands = false;
+    bool preferAbi = false;
+};
+void allocate(MachineFunction& function, bool linear, bool reuseSlots, int registerLimit = INT_MAX,
+              AllocationOptions options = {});
 void verifyAllocation(const MachineFunction& function);
 
 } // namespace dumlet::backend::dvm

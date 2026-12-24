@@ -1,0 +1,19 @@
+void printf(string fmt, int n);
+interface Counter { int add(int delta); }
+class Score implements Counter {
+    int total;
+    int add(int delta) {
+        total += delta;
+        return total;
+    }
+}
+
+int main() {
+    Score score = new Score();
+    Counter counter = score;
+    int value = 0;
+    for (int i = 0; i < 4096; i++) value += counter.add(i & 7);
+    printf("%d", value);
+    delete score;
+    return 0;
+}

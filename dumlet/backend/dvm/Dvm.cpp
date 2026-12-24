@@ -19,7 +19,7 @@ struct InstructionLine {
 
 const char* mnemonic(Code code) {
     constexpr const char* names[] = {
-        "parameters", "parallel-copy", "load-slot", "store-slot", "load", "store", "compare", "branch", "return",
+        "parameters", "parallel-copy", "load-slot", "store-slot", "load", "store", "compare", "compare-branch", "branch", "return",
         "label", ".loc", "push", "leave", "ret", "lea", "movi", "movf", "i2f", "f2i", "neg", "not",
         "addi", "subi", "muli", "divi", "addf", "subf", "mulf", "divf", "modi", "rem", "and", "or", "xor", "shl", "shr",
         "cmpi", "cmpf", "je", "jne", "jl", "jle", "jg", "jge", "jmp", "call"
@@ -126,9 +126,14 @@ void checkCalls(const Module& module, const Function& f) {
     }
 }
 
+bool commutativeInteger(Code code) {
+    return code == Code::Addi || code == Code::Muli || code == Code::And ||
+           code == Code::Or || code == Code::Xor;
+}
+
 class Rewriter {
     MachineFunction& mf;
-    bool debug, optimize;
+    bool debug, optimize, fold, forwardResult;
     int nextLabel;
     SourceSpan current;
     std::vector<InstructionLine> lines;
@@ -184,7 +189,7 @@ class Rewriter {
         emit(Code::Ret);
     }
 
-    void call(const MachineInstr& ins) {
+    void call(const MachineInstr& ins, bool keepResult = false) {
         Operand target = ins.operand;
         auto values = ins.uses;
         if (target.kind != Kind::Symbol) {
@@ -205,13 +210,44 @@ class Rewriter {
         }
         copies(std::move(moves));
         emit(Code::Call, target);
-        if (!ins.defs.empty()) {
+        if (!keepResult && !ins.defs.empty()) {
             int v = ins.defs.front();
             move(reg(DvmAbi::result(mf.types.at(v))), home(v), floating(v));
         }
     }
 
-    void rewrite(const MachineInstr& ins) {
+    // A returned call may feed one final two-address operation. No value
+    // escapes this block after RET, so keep the result in EAX or XMM0.
+    bool returnCall(const std::vector<MachineInstr>& code, size_t i) {
+        const auto& invoke = code[i];
+        if (invoke.defs.empty() || code.back().code != Code::Return) return false;
+        const auto& ret = code.back();
+        if (i + 2 == code.size() && invoke.defs == ret.uses) {
+            call(invoke, true);
+        } else if (i + 3 == code.size()) {
+            const auto& op = code[i+1];
+            if (op.defs != ret.uses || op.uses.empty() ||
+                !((op.code >= Code::Addi && op.code <= Code::Divf) ||
+                  (op.code >= Code::And && op.code <= Code::Shr))) return false;
+            int result = invoke.defs.front();
+            Operand acc = reg(DvmAbi::result(mf.types[result]));
+            Operand rhs = op.operand;
+            if (op.uses.front() == result) {
+                if (op.uses.size() == 2)
+                    rhs = op.uses[1] == result ? acc : home(op.uses[1]);
+            } else if (commutativeInteger(op.code) && op.uses.size() == 2 && op.uses[1] == result) {
+                rhs = home(op.uses.front());
+            } else return false;
+            call(invoke, true);
+            current = op.span;
+            emit(op.code, rhs, acc);
+        } else return false;
+        current = ret.span;
+        leave();
+        return true;
+    }
+
+    void rewrite(const MachineInstr& ins, const MachineBlock& block) {
         const auto& uses = ins.uses;
         const auto& defs = ins.defs;
         Operand a = uses.empty() ? Operand{} : home(uses.front());
@@ -254,28 +290,36 @@ class Rewriter {
         case Code::StoreSlot:
             move(a, ins.operand, floating(uses.front()));
             break;
-        case Code::Load:
-            move(a, reg(Reg::Ecx));
-            move(mem(Reg::Ecx), dst, fp);
+        case Code::Load: case Code::Store: {
+            Operand base = reg(Reg::Ecx);
+            if (fold && a.kind == Kind::Register) {
+                base = a;
+                ++mf.transforms["dvm-move"].applied;
+            } else move(a, base);
+            if (ins.code == Code::Load) move(mem(base.reg), dst, fp);
+            else move(b, mem(base.reg), floating(uses[1]));
             break;
-        case Code::Store:
-            move(a, reg(Reg::Ecx));
-            move(b, mem(Reg::Ecx), floating(uses[1]));
-            break;
+        }
         case Code::I2f: case Code::F2i:
             emit(ins.code, a, work);
             move(work, dst, fp);
             break;
-        case Code::Compare: {
+        case Code::Compare: case Code::CompareBranch: {
             bool fcmp = floating(uses.front());
             if (a.memory()) {
                 auto scratch = reg(fcmp ? Reg::Xmm0 : Reg::Eax);
                 move(a, scratch, fcmp);
                 a = scratch;
             }
+            emit(fcmp ? Code::Cmpf : Code::Cmpi, b, a);
+            if (ins.code == Code::CompareBranch) {
+                current = block.branchSpan;
+                emit(jumpIf(ins.pred), label(ins.yes));
+                emit(Code::Jmp, label(ins.no));
+                break;
+            }
             auto yes = label(nextLabel++);
             auto done = label(nextLabel++);
-            emit(fcmp ? Code::Cmpf : Code::Cmpi, b, a);
             emit(jumpIf(ins.pred), yes);
             move(imm(0), dst);
             emit(Code::Jmp, done);
@@ -303,7 +347,12 @@ class Rewriter {
         default:
             // Two-address arithmetic writes the left operand first. If
             // linear scan reused the right operand, keep it until read.
-            if (b == work && a != work) work = reg(fp ? Reg::Xmm0 : Reg::Eax);
+            if (b == work && a != work) {
+                if (fold && commutativeInteger(ins.code)) {
+                    std::swap(a, b);
+                    ++mf.transforms["dvm-move"].applied;
+                } else work = reg(fp ? Reg::Xmm0 : Reg::Eax);
+            }
             move(a, work, fp);
             if (ins.code == Code::Neg || ins.code == Code::Not)
                 emit(ins.code, work);
@@ -317,8 +366,9 @@ class Rewriter {
     }
 
 public:
-    Rewriter(MachineFunction& f, bool debug, bool optimize)
-        : mf(f), debug(debug), optimize(optimize), nextLabel(int(f.blocks.size())) {}
+    Rewriter(MachineFunction& f, bool debug, bool optimize, bool fold, bool forwardResult)
+        : mf(f), debug(debug), optimize(optimize), fold(fold), forwardResult(forwardResult),
+          nextLabel(int(f.blocks.size())) {}
 
     std::vector<InstructionLine> run() {
         enter();
@@ -326,14 +376,24 @@ public:
         for (int id : mf.order) {
             current = {};
             emit(Code::Label, label(id));
-            for (auto& ins : mf.blocks[id].instructions) {
+            const auto& code = mf.blocks[id].instructions;
+            for (size_t i = 0; i < code.size(); ++i) {
+                const auto& ins = code[i];
                 current = ins.span;
+                if (forwardResult && ins.code == Code::Call) {
+                    auto& stats = mf.transforms["dvm-call"];
+                    if (returnCall(code, i)) {
+                        ++stats.applied;
+                        break;
+                    }
+                    ++stats.rejected["not-returned"];
+                }
                 if (debug && current && ins.breakpoint &&
                     (previous.file != current.file || previous.Line() != current.Line())) {
                     emit(Code::Location);
                     previous = current;
                 }
-                rewrite(ins);
+                rewrite(ins, mf.blocks[id]);
             }
         }
         return std::move(lines);
@@ -548,6 +608,13 @@ public:
         Stats stats;
         stats.add(mf);
         stats.print(stream);
+        for (const auto& [pass, result] : mf.transforms) {
+            int count = result.applied;
+            for (const auto& item : result.rejected) count += item.second;
+            stream << "  pass " << pass << " candidates=" << count << " applied=" << result.applied;
+            for (const auto& [reason, n] : result.rejected) stream << " reject-" << reason << "=" << n;
+            stream << "\n";
+        }
         for (size_t i = 0; i < mf.intervals.size(); ++i) {
             const auto& interval = mf.intervals[i];
             if (interval.end == 0) continue;
@@ -570,6 +637,7 @@ public:
                 for (int d : ins.defs) stream << " v" << d;
                 if (!ins.defs.empty()) stream << " =";
                 stream << " " << mnemonic(ins.code);
+                if (ins.code == Code::CompareBranch) stream << "." << mnemonic(jumpIf(ins.pred));
                 if (ins.operand.kind != Kind::None) stream << " " << operand(ins.operand);
                 for (int v : ins.uses) stream << " v" << v;
                 if (ins.yes >= 0) stream << " B" << ins.yes;
@@ -589,17 +657,25 @@ public:
 } // namespace dvm
 
 std::string emitDvm(const Module& module, bool debug, bool linear, int opt,
-                    std::ostream* allocationDump, std::ostream* machineDump) {
+                    std::ostream* allocationDump, std::ostream* machineDump,
+                    const std::set<std::string>& disabled) {
     dvm::Printer printer(module, debug);
     dvm::Stats totals;
+    const bool optimize = opt == 2 && !debug;
     for (const auto& function : module.functions) {
         auto& name = module.get(function.symbol).name;
         try {
             dvm::checkCalls(module, function);
             auto mf = dvm::selectInstructions(function);
-            dvm::allocate(mf, linear, opt == 2);
+            if (optimize && !disabled.count("dvm-branch")) dvm::combineBranches(mf);
+            const bool fold = optimize && !disabled.count("dvm-move");
+            if (fold) dvm::foldMoves(mf);
+            dvm::AllocationOptions allocation;
+            allocation.reuseOperands = optimize && !disabled.count("dvm-regalloc");
+            allocation.preferAbi = optimize && !disabled.count("dvm-call");
+            dvm::allocate(mf, linear, opt == 2, INT_MAX, allocation);
             if (machineDump) printer.printMachine(mf, name, *machineDump);
-            auto lines = dvm::Rewriter(mf, debug, opt == 2 && !debug).run();
+            auto lines = dvm::Rewriter(mf, debug, optimize, fold, allocation.preferAbi).run();
             dvm::verifyLines(mf, lines);
             if (allocationDump) printer.printAllocation(mf, name, *allocationDump);
             printer.print(name, lines, machineDump);

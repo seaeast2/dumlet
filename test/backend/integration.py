@@ -64,6 +64,45 @@ int main() {
     return 0;
 }
 """, "135"
+    yield "return_ops", """
+void printf(string fmt, int a, int b, int c, float d, int e);
+int reverse(int n) {
+    if (n == 0) return 3;
+    return n - reverse(n-1);
+}
+int twice(int n) {
+    if (n == 0) return 7;
+    int a = twice(n-1);
+    return a + a;
+}
+int quotient(int n) {
+    if (n == 0) return 100;
+    return quotient(n-1) / 3;
+}
+float half(int n) {
+    if (n == 0) return 9.0f;
+    return half(n-1) / 2.0f;
+}
+int remainder(int n) {
+    if (n == 0) return 29;
+    return remainder(n-1) % 6;
+}
+int main() {
+    printf("%d %d %d %f %d", reverse(3), twice(4), quotient(3), half(3), remainder(2));
+    return 0;
+}
+""", "-1 112 3 1.125000 5"
+    yield "short_circuit", """
+void printf(string fmt, int x);
+int trace(int n) { printf("%d", n); return n; }
+int main() {
+    bool a = trace(1) < 2;
+    if ((a && trace(2) == 2) || trace(3) > 0) printf("%d",4);
+    if ((!a || trace(5) < 1) && trace(6) > 0) printf("%d",7);
+    if (a) printf("%d",8);
+    return 0;
+}
+""", "12458"
     for ni, nf in [(5, 0), (6, 0), (7, 0), (0, 7), (0, 8), (0, 9), (6, 8), (7, 9)]:
         types = ["int"] * ni + ["float"] * nf
         params = ", ".join(f"{t} x{i}" for i, t in enumerate(types))

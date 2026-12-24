@@ -9,6 +9,7 @@
 
 static int tracing;
 static int counting;
+static int profiling;
 static struct {
     unsigned long long instructions, direct, indirect, external, branches, backedges;
     unsigned long long incref, decref, pin, unpin;
@@ -75,6 +76,50 @@ static void trace_event(const char* event, int offset, int before, int after)
                 serial(offset), offset, event, before, after);
 }
 
+/* Optional, per-PC counters keep profiling storage linear in the static
+ * program size. The offline report resolves names and aggregates pairs. */
+typedef struct {
+    int opcode;
+    unsigned long long hits, sequential;
+} pc_count;
+static pc_count *profile;
+static int profile_size;
+static unsigned long long reg_moves, constant_moves, loads, stores, memory_copies;
+
+static void record_step(const dvm_ctx *vm, int opcode, int pc, int next)
+{
+    static int previous = -1, expected = -1;
+    if (!profile) {
+        profile_size = vm->prog->num_instr;
+        profile = (pc_count *)calloc(profile_size, sizeof(*profile));
+        if (!profile) {
+            fprintf(stderr, "cannot allocate instruction profile\n");
+            exit(1);
+        }
+    }
+    if (previous >= 0 && previous + 1 == pc && expected == pc)
+        ++profile[previous].sequential;
+    previous = pc;
+    expected = next;
+    profile[pc].opcode = opcode;
+    ++profile[pc].hits;
+    switch (opcode) {
+    case 0x2: case 0x24: {
+        /* Immediates and registers share an opcode. Check the parsed
+         * source operand rather than counting every movi as a copy. */
+        uintptr_t source = (uintptr_t)vm->prog->operands[pc][0].base;
+        if (source - (uintptr_t)vm->mem->registers < sizeof(dvm_reg_u) * NReg)
+            ++reg_moves;
+        else
+            ++constant_moves;
+        break;
+    }
+    case 0x102: case 0x124: ++stores; break;
+    case 0x202: case 0x224: ++loads; break;
+    case 0x402: case 0x424: ++memory_copies; break;
+    }
+}
+
 /* DVM branches write the destination minus one to EIP. The hook supplies
  * the actual next instruction, so untaken conditional edges never count
  * as backedges. Calls and returns are not loop branches. */
@@ -95,12 +140,31 @@ static void count_instruction(int opcode, int pc, int next)
     }
 }
 
-#define DVM_TEST_STEP count_instruction
+#define DVM_TEST_STEP(op, pc, next) do { \
+    count_instruction(op, pc, next); \
+    if (profiling) record_step(vm, op, pc, next); \
+} while (0)
 #include "../../../dvm/dvm.c"
 #undef DVM_TEST_STEP
 
 static void report(void)
 {
+    if (profiling) {
+        int comma = 0;
+        fprintf(stderr, "DVM_PROFILE {\"pc\":[");
+        for (int i = 0; i < profile_size; ++i) {
+            if (!profile[i].hits) continue;
+            fprintf(stderr, "%s[%d,%d,%llu,%llu]", comma ? "," : "", i,
+                    profile[i].opcode, profile[i].hits, profile[i].sequential);
+            comma = 1;
+        }
+        fprintf(stderr, "],\"moves\":{\"register\":%llu,\"constant\":%llu,"
+                        "\"load\":%llu,\"store\":%llu,\"memoryCopy\":%llu}}\n",
+                reg_moves, constant_moves, loads, stores, memory_copies);
+        free(profile);
+        profile = NULL;
+        profile_size = 0;
+    }
     if (counting)
         fprintf(stderr, "DVM_COUNTS {\"instructions\":%llu,\"calls\":%llu,"
                         "\"directCalls\":%llu,\"indirectCalls\":%llu,\"externalCalls\":%llu,"
@@ -162,11 +226,14 @@ void dvm_mem_vmfree(dvm_ctx* vm, int offset)
 int main(int argc, char** argv)
 {
     int code;
-    while (argc > 1 && (!strcmp(argv[1], "--trace") || !strcmp(argv[1], "--counts"))) {
+    while (argc > 1 && (!strcmp(argv[1], "--trace") || !strcmp(argv[1], "--counts") ||
+                        !strcmp(argv[1], "--profile"))) {
         if (!strcmp(argv[1], "--trace"))
             tracing = 1;
-        else
+        else {
             counting = 1;
+            if (!strcmp(argv[1], "--profile")) profiling = 1;
+        }
         --argc;
         ++argv;
     }

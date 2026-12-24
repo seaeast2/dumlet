@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <numeric>
 #include <sstream>
 #include <stdexcept>
@@ -109,6 +110,123 @@ void testAllocation() {
     expect(mf.frame.spillWords == int(f.values.size()) && mf.frame.saved.empty(), "stack-only allocator");
     allocate(mf,true,true,0);
     expect(mf.frame.spillWords < int(f.values.size()), "disjoint spill slots not reused");
+    allocate(mf,true,true,1,{true,true});
+    expect(mf.intervals[sum.index].home.memory(), "recolored a spill across a call");
+    allocate(mf,true,true,-1,{true,true});
+    expect(mf.intervals[f.params[0].index].home.memory(), "negative register budget");
+}
+
+void testFoldMoves() {
+    MachineFunction f;
+    f.types.assign(4, T::I32);
+    f.blocks.resize(1);
+    f.order = {0};
+    auto& code = f.blocks[0].instructions;
+    for (Code move : {Code::Movi, Code::Movf}) {
+        f.types.assign(4, move == Code::Movf ? T::F32 : T::I32);
+        code = {{move,{0},{1}}, {move,{1},{2}}, {move,{2},{3}}, {Code::Return,{3}}};
+        foldMoves(f);
+        expect(code.size() == 2 && code[0].uses.front() == 0 && code[0].defs.front() == 3,
+               "failed to collapse copy chain");
+        code = {{move,{0},{1}}, {move,{1},{2}}, {Code::Call,{1,2}}};
+        foldMoves(f);
+        expect(code.size() == 3, "removed a copy with another use");
+        code = {{move,{0},{1}}, {Code::Call,{}, {0}}, {move,{1},{2}}, {Code::Return,{2}}};
+        foldMoves(f);
+        expect(code.size() == 4 && code[2].uses.front() == 1, "read through a redefinition");
+    }
+    f.types.assign(4,T::I32);
+    f.transforms.clear();
+    code = {{Code::Movi,{},{0},imm(3)}, {Code::Call,{0},{1}},
+            {Code::Addi,{1,0},{2}}, {Code::Return,{2}}};
+    foldMoves(f);
+    expect(code.size() == 4 && code[2].uses.size() == 1 && code[2].operand == imm(3) &&
+           f.transforms.at("dvm-move").applied == 1, "lost a partially folded constant");
+    code = {{Code::Movi,{},{0},imm(3)}, {Code::ParallelCopy,{1},{0}},
+            {Code::Addi,{1,0},{2}}, {Code::Return,{2}}};
+    foldMoves(f);
+    expect(code[2].uses.size() == 2, "propagated a literal through an edge definition");
+}
+
+void testBranchUses() {
+    Module m;
+    auto& f = m.define(m.declareFunction("choose.iii", {T::I32,{T::I32,T::I32}}));
+    IRBuilder b(m,f);
+    auto yes = b.block(), no = b.block();
+    auto cond = b.compare(Predicate::Lt,f.params[0],f.params[1]);
+    b.branch(cond,yes,no);
+    b.at(yes); b.ret(f.params[0]);
+    b.at(no); b.ret(f.params[1]);
+    auto mf = selectInstructions(f);
+    int entry = mf.order.front();
+    auto test = mf;
+    combineBranches(test);
+    const auto& last = test.blocks[entry].instructions.back();
+    expect(last.code == Code::CompareBranch && last.pred == Predicate::Lt &&
+           last.yes == yes.index && last.no == no.index && last.defs.empty() &&
+           last.uses == std::vector<int>({f.params[0].index,f.params[1].index}), "direct branch");
+    allocate(test,true,true,0,{true,true});
+    expect(!test.intervals[cond.index].end, "branch still allocates a boolean");
+    test = mf;
+    test.blocks[yes.index].instructions.back().uses = {cond.index};
+    combineBranches(test);
+    expect(test.blocks[entry].instructions.back().code == Code::Branch, "lost second use");
+    test = mf;
+    auto& code = test.blocks[entry].instructions;
+    MachineInstr copy{Code::ParallelCopy};
+    copy.uses = {f.params[1].index};
+    copy.defs = {f.params[0].index};
+    code.insert(code.end()-1,copy);
+    combineBranches(test);
+    expect(code.back().code == Code::Branch, "moved a comparison across an edge copy");
+    test = mf;
+    copy.defs = {cond.index};
+    test.blocks[no.index].instructions.insert(test.blocks[no.index].instructions.begin(),copy);
+    combineBranches(test);
+    expect(test.blocks[entry].instructions.back().code == Code::Branch, "ignored another definition");
+}
+
+// Run identical hand-built IR with and without the DVM transforms. The VM's
+// floating flags encode equality and greater-than, including for unordered inputs.
+void branchFixtures(const std::string& prefix) {
+    Module m;
+    auto fmt = m.declareData("format");
+    m.data.push_back({fmt,{std::string("%d")}});
+    auto print = m.declareFunction("printf.vsi", {T::Void,{T::Ptr,T::I32}});
+    auto& f = m.define(m.declareFunction("main.i", {T::I32,{}}));
+    IRBuilder b(m,f);
+    auto output = [&](ValueId lhs, ValueId rhs) {
+        for (auto pred : {Predicate::Eq, Predicate::Ne, Predicate::Lt,
+                          Predicate::Le, Predicate::Gt, Predicate::Ge}) {
+            auto yes = b.block(), no = b.block(), join = b.block();
+            b.branch(b.compare(pred,lhs,rhs),yes,no);
+            b.at(yes); b.call(print,{b.address(fmt),b.integer(1)}); b.jump(join);
+            b.at(no); b.call(print,{b.address(fmt),b.integer(0)}); b.jump(join);
+            b.at(join);
+        }
+    };
+    output(b.integer(INT_MIN), b.integer(INT_MAX));
+    output(b.integer(INT_MAX), b.integer(INT_MIN));
+    output(b.floating(-0.0f), b.floating(0.0f));
+    output(b.floating(std::numeric_limits<float>::infinity()), b.floating(1.0f));
+    output(b.floating(std::numeric_limits<float>::quiet_NaN()), b.floating(1.0f));
+    b.ret(b.integer(0));
+    verify(m);
+    for (bool linear : {false,true}) {
+        std::ostringstream stats, machine;
+        auto vm = emitDvm(m,false,linear,2,&stats,&machine);
+        expect(stats.str().find("dvm-branch candidates=30 applied=30") != std::string::npos,
+               "missed comparison");
+        expect(machine.str().find("compare-branch.jge") != std::string::npos, "missing predicate");
+        if (!prefix.empty()) {
+            std::ofstream file(prefix+(linear ? "branch-linear.vm" : "branch-stack.vm"));
+            file << vm;
+        }
+    }
+    if (!prefix.empty()) {
+        std::ofstream file(prefix+"branch-reference.vm");
+        file << emitDvm(m,false,false,0,nullptr);
+    }
 }
 
 void objectFrames(const std::string& prefix) {
@@ -206,6 +324,8 @@ void testFlow() {
     allocate(mf,true,false);
     expect(mf.blocks[body.index].liveOut.count(x.index) == 1, "back edge liveness");
     expect(mf.blocks[left.index].liveOut == mf.blocks[right.index].liveOut, "diamond liveness");
+    allocate(mf,true,true,1,{true,true});
+    expect(mf.spills && mf.blocks[body.index].liveOut.count(x.index), "loop spill");
     f.get(header).phis.push_back({});
     rejects([&] { selectInstructions(f); }, "unresolved Phi accepted");
     f.get(header).phis.clear();
@@ -259,6 +379,12 @@ void testOutput(const std::string& prefix) {
     std::ostringstream alloc, machine;
     auto stack = emitDvm(module,false,false,0,&alloc,&machine);
     auto linear = emitDvm(module,false,true,2,nullptr);
+    for (auto& function : module.functions) {
+        auto mf = selectInstructions(function);
+        combineBranches(mf);
+        foldMoves(mf);
+        for (int limit : {0,1,2}) allocate(mf,true,true,limit,{true,true});
+    }
     expect(stack == emitDvm(module,false,false,0,nullptr), "nondeterministic output");
     expect(stack.find("call (%eax)") != std::string::npos, "indirect address lost");
     expect(stack.find("modi ") != std::string::npos && stack.find("\n\trem ") != std::string::npos,
@@ -301,6 +427,9 @@ int main(int argc, char** argv) {
         testCopies();
         testAbi();
         testAllocation();
+        testFoldMoves();
+        testBranchUses();
+        branchFixtures(argc > 1 ? argv[1] : "");
         objectFrames(argc > 1 ? argv[1] : "");
         testFlow();
         testOutput(argc > 1 ? argv[1] : "");

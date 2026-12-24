@@ -8,7 +8,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from test_core import compiler, driver as driver_path
+from test_core import compiler, driver as driver_path, player
 
 BIN = ROOT / "x64Debug"
 
@@ -50,6 +50,47 @@ class BackendOptions(unittest.TestCase):
         self.invoke("-d", success=False)
         self.assertEqual(self.output.read_bytes(), b"prior")
         self.assertEqual(set(self.folder.iterdir()), {self.output, self.debug})
+
+    def test_machine_passes(self):
+        self.source = self.folder / "calls.dum"
+        self.source.write_text("""
+void printf(string fmt, int x);
+int fib(int n) {
+    if (n < 2) return n;
+    return fib(n-1)+fib(n-2);
+}
+int main() {
+    int s=0;
+    for (int i=0; i<10; i++) s+=fib(i);
+    printf("%d",s);
+    return 0;
+}""")
+        passes = ["dvm-branch", "dvm-move", "dvm-regalloc", "dvm-call"]
+        for name in passes:
+            option = "--disable-pass=" + name
+            for driver in (True, False):
+                self.invoke(option, driver=driver, success=False)
+                self.invoke("--opt=2", option, option, driver=driver, success=False)
+                for target in ("wasm", "native-c", "spirv"):
+                    error = self.invoke("--opt=2", option, "--backend=" + target,
+                                        driver=driver, success=False)
+                    self.assertIn(b"requires --backend=dvm", error.stdout + error.stderr)
+        for alloc in ("linear", "stack"):
+            for mask in range(1 << len(passes)):
+                disabled = [p for i,p in enumerate(passes) if mask & (1 << i)]
+                flags = ["--opt=2", "--regalloc=" + alloc, *("--disable-pass=" + p for p in disabled)]
+                folder = self.folder / f"{alloc}-{mask}"
+                self.invoke(*flags, "--verify-ir", "--dump-ir=" + str(folder))
+                vm = self.output.read_bytes()
+                self.invoke(*flags, driver=False)
+                self.assertEqual(vm, self.output.read_bytes())
+                self.assertEqual(subprocess.check_output([player(BIN), self.output], timeout=10), b"88")
+                stats = (folder/"allocated.txt").read_text()
+                for p in passes:
+                    enabled = p not in disabled and (alloc == "linear" or p != "dvm-regalloc")
+                    self.assertEqual(("pass " + p + " ") in stats, enabled, (p, flags))
+                self.assertEqual("compare-branch." in (folder/"machine.txt").read_text(),
+                                 "dvm-branch" not in disabled)
 
     def test_dumps(self):
         for mode in ("0", "1", "2"):

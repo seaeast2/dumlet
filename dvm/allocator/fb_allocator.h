@@ -43,7 +43,7 @@ typedef struct
     const size_t objectSize;
     const size_t blockSize;
     const UINT32 maxBlocks;
-    ALLOC_Block* pHead;
+    void* pHead;  /* Pools can start at a guest word boundary (4 bytes). */
     UINT16 poolIndex;
     UINT16 blocksInUse;
     UINT16 maxBlocksInUse;

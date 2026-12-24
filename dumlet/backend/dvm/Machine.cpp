@@ -268,6 +268,98 @@ MachineFunction selectInstructions(const Function& function) {
 }
 
 namespace {
+// Include definitions on predecessor edges after SSA destruction.
+struct References { int uses = 0, defs = 0; };
+std::vector<References> references(const MachineFunction& mf) {
+    std::vector<References> refs(mf.types.size());
+    for (int id : mf.order)
+        for (const auto& ins : mf.blocks[id].instructions) {
+            for (int v : ins.uses) ++refs.at(v).uses;
+            for (int v : ins.defs) ++refs.at(v).defs;
+        }
+    return refs;
+}
+}
+
+void combineBranches(MachineFunction& mf) {
+    const auto refs = references(mf);
+    auto& stats = mf.transforms["dvm-branch"];
+    for (int id : mf.order) {
+        auto& code = mf.blocks[id].instructions;
+        if (code.empty() || code.back().code != Code::Branch) continue;
+        auto& branch = code.back();
+        if (code.size() < 2 || code[code.size()-2].code != Code::Compare) {
+            ++stats.rejected["not-adjacent"];
+            continue;
+        }
+        auto& cmp = code[code.size()-2];
+        int result = cmp.defs.at(0);
+        if (branch.uses.at(0) != result || refs[result].uses != 1 || refs[result].defs != 1) {
+            ++stats.rejected["value-needed"];
+            continue;
+        }
+        cmp.code = Code::CompareBranch;
+        cmp.defs.clear();
+        cmp.yes = branch.yes;
+        cmp.no = branch.no;
+        mf.blocks[id].branchSpan = branch.span;
+        code.pop_back();
+        ++stats.applied;
+    }
+}
+
+void foldMoves(MachineFunction& mf) {
+    auto& stats = mf.transforms["dvm-move"];
+    auto refs = references(mf);
+    std::vector<Operand> constants(mf.types.size());
+    for (int id : mf.order) {
+        auto& code = mf.blocks[id].instructions;
+        for (size_t n = 0; n < code.size(); ++n) {
+            auto& ins = code[n];
+            if (ins.code != Code::Movi && ins.code != Code::Movf) continue;
+            int v = ins.defs.front();
+            if (refs[v].defs != 1) continue;
+            if (ins.operand.kind == Kind::Immediate) {
+                constants[v] = ins.operand;
+            } else if (n + 1 < code.size() && code[n+1].code == ins.code &&
+                       code[n+1].uses == ins.defs && refs[v].uses == 1 &&
+                       mf.types[v] == mf.types[ins.uses.front()] &&
+                       mf.types[v] == mf.types[code[n+1].defs.front()]) {
+                code[n+1].uses = ins.uses;
+                refs[v].uses = 0;
+            }
+        }
+    }
+    // Only immutable, single-definition literals can cross blocks or
+    // calls. Keep the definition when an edge copy or call still uses it.
+    for (int id : mf.order)
+        for (auto& ins : mf.blocks[id].instructions) {
+            if (ins.uses.size() != 2 || ins.operand.kind != Kind::None) continue;
+            if (ins.code != Code::Compare && ins.code != Code::CompareBranch &&
+                !(ins.code >= Code::Addi && ins.code <= Code::Shr)) continue;
+            int right = ins.uses.back();
+            if (constants[right].kind != Kind::Immediate) continue;
+            ins.operand = constants[right];
+            ins.uses.pop_back();
+            --refs[right].uses;
+            ++stats.applied; // Operand substitution, independent of dead moves.
+        }
+    for (int id : mf.order) {
+        auto& code = mf.blocks[id].instructions;
+        code.erase(std::remove_if(code.begin(), code.end(), [&](const MachineInstr& ins) {
+            if (ins.code != Code::Movi && ins.code != Code::Movf) return false;
+            const auto& ref = refs[ins.defs.front()];
+            if (ref.uses || ref.defs != 1) {
+                ++stats.rejected[ref.defs == 1 ? "value-needed" : "multiple-definitions"];
+                return false;
+            }
+            ++stats.applied;
+            return true;
+        }), code.end());
+    }
+}
+
+namespace {
 using Live = std::set<int>;
 
 void liveness(MachineFunction& mf) {
@@ -362,9 +454,92 @@ void scan(MachineFunction& mf, const std::vector<int>& sorted, int limit) {
         if (current.home.kind == Kind::Register) active.push_back(v);
     }
 }
+
+// Linear scan uses a contiguous interval even for a value carried on a
+// backedge. Look for holes where an instruction can overwrite its last
+// input in place. The live sets, not the linear positions, decide safety.
+void improveAssignments(MachineFunction& mf, AllocationOptions options, int limit) {
+    std::vector<std::vector<int>> conflicts(mf.types.size());
+    for (int id : mf.order) {
+        const auto& block = mf.blocks[id];
+        Live live = block.liveOut;
+        for (auto it = block.instructions.rbegin(); it != block.instructions.rend(); ++it) {
+            // All destinations of a parallel copy must be distinct, even
+            // if one result is dead. Bound work on very wide instructions.
+            if (live.size() + it->defs.size() > 128) {
+                if (options.reuseOperands) ++mf.transforms["dvm-regalloc"].rejected["pressure"];
+                if (options.preferAbi) ++mf.transforms["dvm-call"].rejected["pressure"];
+                return;
+            }
+            for (int v : it->defs) {
+                for (int w : live) if (w != v) {
+                    conflicts[v].push_back(w);
+                    conflicts[w].push_back(v);
+                }
+                live.insert(v);
+            }
+            for (int v : it->defs) live.erase(v);
+            live.insert(it->uses.begin(), it->uses.end());
+        }
+    }
+
+    auto prefer = [&](int dst, Operand target, TransformStats& stats) {
+        auto& value = mf.intervals[dst];
+        if (target == value.home) return;
+        if (target.kind != Kind::Register || value.home.kind != Kind::Register ||
+            (value.crossesCall && !DvmAbi::preserved(target.reg))) {
+            ++stats.rejected["ineligible"];
+            return;
+        }
+        for (int other : conflicts[dst]) {
+            if (mf.intervals[other].home == target) {
+                ++stats.rejected["interference"];
+                return;
+            }
+        }
+        value.home = target;
+        ++stats.applied;
+    };
+    if (options.reuseOperands) {
+        auto& stats = mf.transforms["dvm-regalloc"];
+        auto reuse = [&](int dst, int src) {
+            if (mf.types[src] == mf.types[dst]) prefer(dst, mf.intervals[src].home, stats);
+        };
+        for (int id : mf.order) {
+            for (const auto& ins : mf.blocks[id].instructions) {
+                if (ins.code == Code::ParallelCopy) {
+                    for (size_t i = 0; i < ins.defs.size(); ++i)
+                        reuse(ins.defs[i], ins.uses[i]);
+                } else if ((ins.code >= Code::Neg && ins.code <= Code::Shr) ||
+                           ((ins.code == Code::Movi || ins.code == Code::Movf) && !ins.uses.empty())) {
+                    reuse(ins.defs.front(), ins.uses.front());
+                }
+            }
+        }
+    }
+    if (!options.preferAbi) return;
+    auto& stats = mf.transforms["dvm-call"];
+    for (int id : mf.order) {
+        for (const auto& ins : mf.blocks[id].instructions) {
+            bool incoming = ins.code == Code::Parameters;
+            if (!incoming && ins.code != Code::Call) continue;
+            auto values = incoming ? ins.defs : callArgs(ins);
+            DvmAbi abi(mf.types, values, incoming);
+            for (size_t i = 0; i < values.size(); ++i) {
+                // ECX and XMM0/1 are ABI registers but reserved by the rewriter.
+                const auto& regs = pool(mf.types[values[i]]);
+                auto end = regs.begin() + std::min(limit, int(regs.size()));
+                if (std::find(regs.begin(), end, abi.args[i].reg) != end)
+                    prefer(values[i], abi.args[i], stats);
+                else ++stats.rejected["stack-or-reserved"];
+            }
+        }
+    }
+}
 } // namespace
 
-void allocate(MachineFunction& mf, bool linear, bool reuseSlots, int registerLimit) {
+void allocate(MachineFunction& mf, bool linear, bool reuseSlots, int registerLimit, AllocationOptions options) {
+    registerLimit = std::max(registerLimit, 0);
     mf.spills = mf.reloads = mf.peakLive = mf.frame.spillWords = 0;
     mf.frame.saved.clear();
     liveness(mf);
@@ -377,6 +552,8 @@ void allocate(MachineFunction& mf, bool linear, bool reuseSlots, int registerLim
         return std::tie(x.begin, x.end, a) < std::tie(y.begin, y.end, b);
     });
     if (linear) scan(mf, sorted, registerLimit);
+    if (linear && (options.reuseOperands || options.preferAbi))
+        improveAssignments(mf, options, registerLimit);
 
     std::vector<int> slotEnds;
     std::set<Reg> saved;

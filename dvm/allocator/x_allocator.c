@@ -13,39 +13,12 @@ static ALLOC_Allocator* XALLOC_GetAllocator(XAllocData* self, size_t size);
 //----------------------------------------------------------------------------
 static void* XALLOC_PutAllocatorPtrInBlock(void* block, ALLOC_Allocator* allocator)
 {
-    ALLOC_Allocator** pAllocatorInBlock;
-
     ASSERT_TRUE(block);
     ASSERT_TRUE(allocator);
 
-    // Cast raw block memory to ALLOC_Allocator**
-    pAllocatorInBlock = (ALLOC_Allocator**)(block);
-
-    // Store the allocator pointer in the memory block 
-    *pAllocatorInBlock = allocator;
-
-    // Advance the pointer past the ALLOC_Allocator* and return a
-    // pointer to the client's memory region
-    return ++pAllocatorInBlock;
-}
-
-//----------------------------------------------------------------------------
-// XALLOC_GetAllocatorPtrFromBlock
-//----------------------------------------------------------------------------
-static ALLOC_Allocator* XALLOC_GetAllocatorPtrFromBlock(void* block)
-{
-    ALLOC_Allocator** pAllocatorInBlock;
-
-    ASSERT_TRUE(block);
-
-    // Cast raw memory block to ALLOC_Allocator**
-    pAllocatorInBlock = (ALLOC_Allocator**)(block);
-
-    // Backup one ALLOC_Allocator* position to get the stored allocator instance
-    pAllocatorInBlock--;
-
-    // Return the allocator instance stored within the memory block
-    return *pAllocatorInBlock;
+    // Guest data can leave this header only 4-byte aligned on a 64-bit host.
+    memcpy(block, &allocator, sizeof allocator);
+    return (char*)block + sizeof allocator;
 }
 
 //----------------------------------------------------------------------------
@@ -53,15 +26,18 @@ static ALLOC_Allocator* XALLOC_GetAllocatorPtrFromBlock(void* block)
 //----------------------------------------------------------------------------
 static void* XALLOC_GetBlockPtr(void* block)
 {
-    ALLOC_Allocator** pAllocatorInBlock;
-
     ASSERT_TRUE(block);
+    return (char*)block - XALLOC_BLOCK_META_DATA_SIZE;
+}
 
-    // Cast the client memory to ALLOC_Allocator* 
-    pAllocatorInBlock = (ALLOC_Allocator**)(block);
-
-    // Back up one ALLOC_Allocator* position and return raw memory block pointer
-    return --pAllocatorInBlock;
+//----------------------------------------------------------------------------
+// XALLOC_GetAllocatorPtrFromBlock
+//----------------------------------------------------------------------------
+static ALLOC_Allocator* XALLOC_GetAllocatorPtrFromBlock(void* block)
+{
+    ALLOC_Allocator* allocator;
+    memcpy(&allocator, XALLOC_GetBlockPtr(block), sizeof allocator);
+    return allocator;
 }
 
 //----------------------------------------------------------------------------

@@ -96,6 +96,9 @@ class LinuxTests(unittest.TestCase):
                            cwd=ROOT, check=True, timeout=180)
 
     def test_suites(self):
+        subprocess.run([sys.executable, TESTS / "backend/machine_smoke.py", "--bin", BUILD,
+                        "--tests", BUILD / "machine-tests", "--heap-boundary", BUILD / "arc-probe"],
+                       cwd=ROOT, check=True, timeout=60)
         for script in ("grammar/run", "frontend/lexer_test", "frontend/parser_test",
                        "frontend/execution_test", "frontend/driver_test",
                        "backend/runner_test", "backend/acceptance_tests", "backend/options_test",

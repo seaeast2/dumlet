@@ -38,7 +38,8 @@ struct CompileOptions {
         else if (key == "--dump-ir" && !value.empty()) dump = value;
         else if (key == "--disable-pass") {
             static const std::set<std::string> names = {
-                "ssa-opt", "ptr-ssa", "inline", "memory-ssa", "load-cse", "arc-opt", "stack-objects", "unroll"
+                "ssa-opt", "ptr-ssa", "inline", "memory-ssa", "load-cse", "arc-opt", "stack-objects", "unroll",
+                "dvm-branch", "dvm-move", "dvm-regalloc", "dvm-call"
             };
             if (!names.count(value)) throw std::invalid_argument("unknown pass " + value);
             disabled.insert(value);
@@ -58,6 +59,9 @@ struct CompileOptions {
         forwarded.push_back(arg);
     }
     void validate() const {
+        for (const auto& pass : disabled)
+            if (target != TargetKind::Dvm && pass.compare(0, 4, "dvm-") == 0)
+                throw std::invalid_argument(pass + " requires --backend=dvm");
         if (debug && target != TargetKind::Dvm)
             throw std::invalid_argument("-d requires --backend=dvm");
         if (level != 2 && (!disabled.empty() || unrollFactor != 1))

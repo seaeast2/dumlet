@@ -1,0 +1,15 @@
+int calc(int n) {
+    float x=19.625f;
+    float y=64.0f;
+    float vx=0.3125f;
+    float vy=0.75f;
+    for(int i=0;i<n;i++) {
+        x+=vx;
+        vy-=0.03125f;
+        y+=vy;
+        if(x<0.0f || x>256.0f) vx=-vx;
+        if(y<0.0f) { y=-y; vy=-vy; }
+    }
+    return (int)(x*65536.0f)+(int)(y*32.0f);
+}
+int main() { return calc(80000); }

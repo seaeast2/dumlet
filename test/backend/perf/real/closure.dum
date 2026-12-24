@@ -1,0 +1,16 @@
+void printf(string fmt, int n);
+class Int { int v_; Int(int v) { v_ = v; } }
+
+int main() {
+    Int visits = new Int(0);
+    (int)->int tick = (int delta)->int {
+        visits.v_ += delta;
+        return visits.v_;
+    };
+    int value = 0;
+    for (int i = 0; i < 4096; i++) value += tick(i & 7);
+    printf("%d", value);
+    delete tick;
+    delete visits;
+    return 0;
+}
