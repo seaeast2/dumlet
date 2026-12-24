@@ -186,6 +186,8 @@ python3 test/async/run.py --target dvm --all-modes --out out/async
 - DVM에서는 정수·부동소수점·불리언·문자열과 ARC 객체·배열 결과를 지원합니다. 객체를 대기 중 보존하는 예제는 `-I test/lib -r`로 컴파일하세요. `await 1`, `await delay(-1)`, `int n = await nextFrame()`은 거부됩니다.
 - 네이티브 C와 Wasm은 스칼라 값과 직접 호출을 지원합니다. Vulkan의 `@compute` 및 `@computeFrames`는 별도의 계산 셰이더 진입점입니다. [구현 범위와 대상별 재현 방법](docs/2026-12-24_Dumlet_async_await_개발계획_completed.md#12-진행-기록과-완료-판정)을 참고하세요.
 
+[Tidal Halo](samples/spirv/README.md)는 픽셀마다 `await nextFrame()`으로 유성의 잔광을 보존하는 SPIR-V 예제입니다. Vulkan을 지원하는 Linux 데스크톱에서 `./samples/spirv/run.sh`로 실행하세요.
+
 ### 변수와 배열
 
 `타입 이름` 순서로 선언합니다. 기본 타입에는 `bool`, `int`, `float`, `string`, 객체 참조를 다루는 `object`, 타입 정보를 담는 `type`이 있습니다. 반환값이 없을 때는 `void`를 씁니다. 한 줄 주석은 `//`, 여러 줄 주석은 `/* ... */`로 표시합니다.

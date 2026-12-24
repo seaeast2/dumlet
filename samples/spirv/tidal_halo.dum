@@ -1,0 +1,378 @@
+// TIDAL HALO  |  one Dumlet coroutine per pixel.
+// All distances are fractions of the image height, measured up from the sea.
+// The host supplies [width, height, elapsed ms, palette, mouse x, mouse y].
+
+// Repeated branches in these tiny helpers become nested switch loops in
+// the generated compute shader. Select between finite values arithmetically.
+float flag(bool b) { return (float)(int)b; }
+float choose(bool test, float x, float y) {
+    float a = flag(test);
+    return x*a + y*(1.0-a);
+}
+float mag(float x) { return x*(1.0-2.0*flag(x<0.0)); }
+float lo(float x, float y) { return choose(x<y, x, y); }
+float hi(float x, float y) { return choose(x>y, x, y); }
+float unit(float x) { return lo(1.0, hi(0.0, x)); }
+float sq(float x) { return x * x; }
+float blend(float a, float b, float t) { return a + (b - a) * t; }
+float ease(float t) { return t * t * (3.0 - 2.0 * t); }
+float ramp(float a, float b, float x) { return ease(unit((x-a)/(b-a))); }
+float fract(float a) {
+    float b = a - (float)((int)a);
+    return b + flag(b<0.0);
+}
+
+// A corrected parabolic sine. No platform math library is needed.
+float wave(float a) {
+    float x = 2.0 * fract(a * 0.15915494 + 0.5) - 1.0;
+    float y = 4.0 * x * (1.0 - mag(x));
+    return y * (0.775 + 0.225 * mag(y));
+}
+
+// The shader only needs square roots on a small, non-negative interval.
+float root(float n) {
+    float a = 0.35 + n * 0.45;
+    a = 0.5 * (a + n/a);
+    a = 0.5 * (a + n/a);
+    a = 0.5 * (a + n/a);
+    a = 0.5 * (a + n/a);
+    return 0.5 * (a + n/a);
+}
+
+float random(int cell) {
+    int k = cell * 1664525 + 1013904223;
+    k = (k ^ (k >> 15)) * 747796405;
+    k = (k ^ (k >> 13)) * 1597334677;
+    return (float)((k ^ (k >> 16)) & 65535) / 65535.0;
+}
+
+float noise(float x, float y) {
+    float u = fract(x);
+    float v = fract(y);
+    int seed = (int)(x-u) + 1777 * (int)(y-v);
+    float a = blend(random(seed), random(seed+1), ease(u));
+    float b = blend(random(seed+1777), random(seed+1778), ease(u));
+    return blend(a, b, ease(v));
+}
+
+float vapor(float x, float y) {
+    float a = noise(x,y);
+    float b = noise(x*1.74-y*1.1, y*1.74+x*1.1);
+    float c = noise(x*4.3+11.0, y*4.3);
+    float d = noise(x*8.7, y*8.7+17.0);
+    float e = noise(x*17.8, y*17.8);
+    return a*0.48 + b*0.26 + c*0.14 + d*0.08 + e*0.04;
+}
+
+float stars(float u, float v, float time, float scale) {
+    float x = (u+2.0)*scale;
+    float y = (v+2.0)*scale;
+    int seed = (int)x + (int)y*1319;
+    float k = random(seed);
+    float dx = mag(fract(x)-0.12-random(seed+101)*0.76);
+    float dy = mag(fract(y)-0.12-random(seed+215)*0.76);
+    float flicker = 0.78 + 0.22*wave(time*2.5+k*1550.0);
+    float d = dx*dx + dy*dy;
+    float p = 0.00084/(d+0.00065);
+    float rays = 1.0/(1.0+dx*150.0+dy*9.0) + 1.0/(1.0+dy*140.0+dx*12.0);
+    p += flag(k>0.994)*rays*1.35*ramp(0.23,0.04,dx+dy);
+    return p*flicker*sq(hi(0.0,k-0.76)/0.24)*ramp(0.22,0.07,d);
+}
+
+float meteor(float x, float y, float t, float seed) {
+    float k = t*0.23 + seed;
+    float f = fract(k);
+    float start = random((int)k+7);
+    float dx = x - (start*1.72 - 0.55 - f*1.24);
+    float dy = y - (0.64 - start*0.11 - f*0.55) - dx*0.44355;
+    float length = unit(1.0-dx*4.6);
+    float fade = ramp(0.0,0.04,f)*ramp(0.49,0.17,f);
+    float tail = sq(length)*ramp(-0.004,0.001,dx)/(1.0+sq(dy*970.0));
+    float core = 1.0/(1.0+sq(dx*345.0)+sq(dy*345.0));
+    return fade*(1.9*tail + 3.5*core);
+}
+
+float ridge(float x, int seed) {
+    float y = (float)seed;
+    float a = noise(x*4.1,y);
+    float b = noise(x*9.5,y);
+    float c = noise(x*22.7,y);
+    float d = noise(x*51.1,y);
+    float e = noise(x*122.0,y);
+    float f = noise(x*277.7,y);
+    return a*0.45 + b*0.25 + c*0.16 + d*0.08 + e*0.04 + f*0.02;
+}
+
+// Archipelago silhouettes, including the serrated outline of a pine forest.
+float forest(float x, float zoom) {
+    float u = (x+2.0)*zoom;
+    float seed = random((int)u+3);
+    float d = mag(fract(u)-0.5)*2.0;
+    return (0.15+0.85*sq(seed))*unit(1.0-d*1.28)/zoom*3.4;
+}
+
+// Bright drifting embers near the camera. The two depth layers have
+// independent phase, speed and focus.
+float fireflies(float x, float y, float t, float cells, float offset) {
+    float u = (x+2.0)*cells + offset;
+    float v = (y+1.0)*cells;
+    int id = (int)u + 239*(int)v;
+    float j = random(id);
+    float a = j*417.0 + t*0.69;
+    float dx = fract(u)-0.5-0.34*wave(a);
+    float dy = fract(v)-0.5-0.32*wave(a*0.71);
+    float d = (dx*dx+dy*dy)*930.0;
+    float blink = sq(unit(0.52+0.49*wave(a*1.41)));
+    return flag(j>=0.69)*blink*ramp(21.0,0.4,d)*(0.22/(1.0+d)+1.4/(1.0+8.0*d));
+}
+
+float pine(float x, float y, float cx, float floorY, float size, float seed) {
+    float py = (y-floorY)/size;
+    float dx = (x-cx)/size;
+    float inside = flag(py<=1.0)*flag(mag(dx)<=0.30);
+    float side = 0.2*flag(dx>0.0);
+    float k = hi(0.0,1.0-py);
+    float branches = fract(k*10.0 + 0.30*noise(py*18.0,seed) + side);
+    float ragged = noise(py*104.0,seed+side*34.0);
+    float spread = (0.037+0.171*k)*(0.25+0.96*branches)*(0.55+ragged);
+    spread *= ramp(0.0,0.13,py)*ramp(1.0,0.87,py);
+    float trunk = 0.01*k;
+    return inside*ramp(-0.002,0.002,(hi(trunk,spread)-mag(dx))*size);
+}
+
+int channel(float x, float grain) {
+    // Compress the additive highlights while retaining the night sky.
+    float y = hi(0.0,x-0.72);
+    return (int)(unit(x-y+y/(1.0+y*3.56)+grain)*255.0);
+}
+
+int scene(float u, float v, float t, float pan, float tilt, float trail, int palette, float pixel) {
+    float x = u;
+    float y = v;
+    float sea = hi(0.0,-v);
+    float surf = 0.0;
+    float glint = 0.0;
+    // Reflect the same sky and mountains in animated, foreshortened ripples.
+    if (v < 0.0) {
+        float z = 1.0/(sea+0.16);
+        float wind = noise(u*8.0+0.3*t,z*7.3-t*0.79);
+        float a = noise(u*z*6.1+t*0.31,z*18.5+t*1.3+wind);
+        float b = noise(u*z*15.5-t*0.5,z*39.6-t*2.1+wind);
+        float c = noise(u*z*34.7+t*0.3,z*80.0+t*1.1);
+        surf = a*0.45 + b*0.35 + c*0.20;
+        glint = ramp(0.62,0.92,surf);
+        x = u + (b-0.5)*(0.010+0.18*sea);
+        y = mag(sea*(1.0 + 0.66*(surf-0.5)) + (a-0.5)*0.025);
+    }
+    float sx = x - 0.257 - pan*0.023;
+    float sy = y - 0.077;
+    float sunD = sx*sx + sy*sy;
+    float sun = ramp(0.00212,0.00192,sunD);
+    float glow = 1.0/(1.0+sunD*35.0);
+    float dusk = 1.0/(1.0+sq(y*6.2));
+    float fuchsia = sq(unit(1.0-mag(y-0.19)*3.0));
+    float red = 0.020 + 0.60*dusk + 0.18*fuchsia + 0.75*glow;
+    float green = 0.028 + 0.19*dusk + 0.026*fuchsia + 0.30*glow;
+    float blue = 0.108 + 0.265*dusk + 0.23*fuchsia + 0.18*glow;
+
+    // Layered stellar dust. The color of the sky changes across the arc.
+    float ax = x-pan*0.014;
+    float ay = y-tilt*0.017;
+    float neb = vapor(ax*4.4+t*0.008,ay*5.4);
+    float lane = ax*0.36 + 0.38 - ay + 0.29*(neb-0.5);
+    float galaxy = sq(neb+0.08)*ramp(0.10,0.38,y)/(1.0+lane*lane*92.0);
+    float dust = vapor(ax*17.1+t*0.025,ay*19.7);
+    galaxy *= 0.5+dust*1.5;
+    red += galaxy*0.38 + neb*0.024;
+    green += galaxy*0.21 + neb*0.027;
+    blue += galaxy*0.64 + neb*0.086;
+
+    // Curtains of fine green light wave above the horizon.
+    float bend = wave(ax*4.8 + t*0.23) + 0.31*wave(ax*11.4-t*0.31);
+    float base = 0.395 + 0.116*bend + 0.034*wave(ax*23.0+t*0.47);
+    float ribbon = ay-base + 0.013*wave(ax*32.0+ay*7.1+t*0.6);
+    float filaments = noise((ax-ay*0.34)*86.0+t*1.4,ay*3.0+t*0.19);
+    float aurora = ramp(-0.018,0.012,ribbon)/(1.0+sq(ribbon*9.5));
+    aurora *= (0.16+filaments*0.30+0.10*wave(ax*49.0+ay*4.6+t))*ramp(0.10,0.35,ay);
+    aurora *= 0.65+0.35*wave(4.0*ax+0.5*t);
+    float veil = 0.11/(1.0+sq(ribbon*29.0));
+    red += aurora*0.05;
+    green += aurora*1.38 + veil*0.61;
+    blue += aurora + veil;
+    float starsA = stars(ax,ay,t,43.0);
+    float starsB = stars(ax,ay,t,126.0);
+    float sparks = (starsA + 0.83*starsB + trail)*ramp(0.08,0.27,y);
+    red += sparks*0.93;
+    green += sparks;
+    blue += sparks*1.3;
+
+    // Small crescent moon and its cobalt atmosphere.
+    float mx = ax-0.533;
+    float my = ay-0.386;
+    float moon = mx*mx+my*my;
+    float disc = ramp(0.00171,0.00155,moon);
+    float lit = ramp(0.00107,0.0020,sq(mx-0.011)+sq(my-0.009));
+    float halo = 0.24/(1.0+sq((moon-0.0016)*750.0));
+    red = blend(red,0.11+lit*0.95,disc)+halo*0.41;
+    green = blend(green,0.09+lit*0.56,disc)+halo*0.31;
+    blue = blend(blue,0.25+lit*0.38,disc)+halo*0.68;
+
+    // The gas giant. Work in a rotated frame shared with its rings.
+    float px = x+0.125 - pan*0.092 - 0.034*wave(t*0.18);
+    float py = y-0.319 - tilt*0.043 - 0.009*wave(t*0.27);
+    float rot = 0.292 + 0.069*wave(t*0.26);
+    float cs = 1.0 - rot*rot*0.51;
+    float rx = px*cs+py*rot;
+    float ry = py*cs-px*rot;
+    float radius = 0.227;
+    float d = root(rx*rx+ry*ry);
+    float edge = d-radius;
+    float rim = 1.0/(1.0+sq(edge*40.0));
+    float shade = unit(0.5 + (px-py)*1.55);
+    red += rim*shade*0.51;
+    green += rim*(0.3+shade*0.13);
+    blue += rim*(1.1-shade*0.69);
+    float planet = ramp(0.0011,-0.0011,edge);
+    if (planet > 0.0) {
+        float pz = root(hi(0.0,radius*radius-d*d));
+        float swirl = noise(rx*16.0 + t*0.35,ry*22.0 - pz*16.0);
+        float band = ry*49.0 + pz*3.2 + 0.18*wave(rx*26.0+t*0.70) + swirl*0.42;
+        float vortex = vapor(rx*7.0+t*0.052,band);
+        float belts = noise(band*3.2+vortex*2.2,1.2+t*0.06);
+        float streak = noise(band*11.0+vortex*7.0,rx*6.0+0.08*t);
+        float clouds = vortex*0.57+belts*0.30+streak*0.13;
+        float light = unit((px*0.83-py*0.58-pz*0.275)*4.4);
+        float ice = ramp(0.6,0.94,clouds);
+        float haze = sq(unit(1.0-pz*4.4));
+        float line = 1.0/(1.0+sq(edge*136.0));
+        float r = 0.016 + clouds*0.102 + light*(0.74*clouds+ice*0.5);
+        float g = 0.013 + clouds*0.090 + light*(0.23*clouds+ice*0.17);
+        float b = 0.075 + clouds*0.235 + light*(0.28*clouds+ice*0.32);
+        r += haze*(0.06+shade*0.64)+line*(0.09+shade*0.92);
+        g += haze*0.13+line*(0.34+shade*0.14);
+        b += haze*0.21+line*(0.95-shade*0.27);
+        red = blend(red,r,planet);
+        green = blend(green,g,planet);
+        blue = blend(blue,b,planet);
+    }
+    float ring = root(rx*rx+sq(ry*5.25));
+    float front = 1.0-flag(ry>=0.0)*planet;
+    float material = ramp(0.282,0.326,ring)*ramp(0.566,0.49,ring);
+    float gaps = ramp(0.004,0.009,mag(ring-0.42))*ramp(0.001,0.004,mag(ring-0.386));
+    float grain = noise(ring*148.0,t*0.08+rx*1.1);
+    // Filter out bands that would be narrower than a pixel on this arc.
+    float spacing = pixel*(1.0+4.25*mag(ry)*5.25/ring);
+    float threads = 0.56+0.27*wave(ring*732.0)*ramp(0.005,0.002,spacing);
+    threads += 0.17*wave(ring*308.0)*ramp(0.010,0.004,spacing);
+    float thin = 0.7/(1.0+sq((ring-0.567)*325.0)) + 0.58/(1.0+sq((ring-0.265)*260.0));
+    thin += 0.26/(1.0+sq((ring-0.624)*430.0)) + 0.9/(1.0+sq((ring-0.444)*370.0));
+    float rings = front*(thin+material*gaps*(0.22+0.34*threads+grain*0.48));
+    float hot = unit(0.47+rx*1.18-ry*3.8);
+    float shimmer = front*0.17/(1.0+sq((ring-0.432)*8.7));
+    red = red*(1.0-rings*0.34) + rings*(0.35+hot*0.76)+shimmer*hot;
+    green = green*(1.0-rings*0.34) + rings*(0.49+0.24*hot)+shimmer*0.6;
+    blue = blue*(1.0-rings*0.34) + rings*(1.1-0.59*hot)+shimmer;
+
+    float flare = 0.19/(1.0+mag(sy)*520.0+sx*sx*10.0);
+    float sunlight = 0.59/(1.0+sunD*230.0) + 0.4/(1.0+sq((sunD-0.002)*770.0));
+    red += sun*3.0 + sunlight*1.35 + flare;
+    green += sun*1.8 + sunlight*0.87 + flare;
+    blue += sun*0.67 + sunlight*0.15 + flare;
+
+    // Backlit ridges and pine-covered headlands.
+    float bank = unit(mag(sx)*1.27);
+    float hill = 0.016 + 0.245*ridge(x*1.4,18)*(0.13+bank);
+    float back = ramp(-0.001,0.001,hill-y);
+    float mist = unit(1.0-y*7.7);
+    red = blend(red,0.29 + 0.18*mist+glow*0.57,back);
+    green = blend(green,0.12 + 0.10*mist+glow*0.24,back);
+    blue = blend(blue,0.37 + 0.12*mist+glow*0.018,back);
+    float hill2 = 0.002 + 0.195*ridge(x+0.63+pan*0.013,31)*bank;
+    float middle = ramp(-0.001,0.001,hill2-y);
+    red = blend(red,0.09 + 0.12*mist + glow*0.46,middle);
+    green = blend(green,0.058 + 0.052*mist + glow*0.10,middle);
+    blue = blend(blue,0.213 + 0.11*mist + glow*0.03,middle);
+    float land = 0.147*ridge(x*1.41-pan*0.034,49)*ramp(0.13,0.80,mag(sx)) - 0.006;
+    land += forest(x-pan*0.034,188.0)*ramp(0.21,0.39,mag(sx));
+    float near = ramp(-0.001,0.001,land-y);
+    red = blend(red,0.016+glow*0.18,near);
+    green = blend(green,0.020+glow*0.043,near);
+    blue = blend(blue,0.092+glow*0.07,near);
+
+    if (v < 0.0) {
+        float path = 1.0/(1.0+sq(sx/(0.019+sea*0.37)));
+        float reflection = (0.85 - sea*1.24)*(0.6+0.72*surf);
+        float gold = path*(glint*3.6+0.09+0.34*surf);
+        float silver = glint * (0.09+sea*0.58);
+        red = red*reflection + gold*1.7 + silver;
+        green = green*reflection + gold*0.78 + silver*1.86;
+        blue = blue*(reflection+0.12) + gold*0.24 + silver*2.9 + 0.021;
+    }
+
+    // Framing silhouettes stand on the viewer's side of the lake.
+    if (v<0.10 && mag(u)>0.42) {
+        float xx = u+pan*0.12;
+        float shore = -0.42 + 0.30*ramp(0.49,1.07,mag(xx));
+        shore += 0.058*ridge(xx*2.0,69);
+        float mask = ramp(0.002,-0.002,v-shore-forest(xx,133.0)*0.64);
+        float position = 30.0*(xx+2.0);
+        float tree = random((int)position+424);
+        float distance = (fract(position)-0.5)/30.0;
+        float crown = 0.024+0.058*tree;
+        mask = hi(mask,pine(distance,v,0.0,shore-0.012,crown,tree*9.0));
+        mask = hi(mask,pine(xx,v,-0.848,-0.255,0.318,4.0));
+        mask = hi(mask,pine(xx,v,-0.762,-0.291,0.207,18.0));
+        mask = hi(mask,pine(xx,v,-0.691,-0.35,0.145,6.0));
+        mask = hi(mask,pine(xx,v,0.789,-0.275,0.18,67.0));
+        mask = hi(mask,pine(xx,v,0.866,-0.235,0.235,23.0));
+        red = blend(red,0.008,mask);
+        green = blend(green,0.009,mask);
+        blue = blend(blue,0.046,mask);
+    }
+    if (v<0.21) {
+        float motes = fireflies(u,v,t,13.0,0.0) + 0.75*fireflies(u,v,t*1.23,23.0,9.0);
+        motes *= ramp(0.21,-0.04,v);
+        red += motes*1.52;
+        green += motes*0.85;
+        blue += motes*0.48;
+    }
+
+    float tint = red;
+    if (palette == 1) {
+        red = red*1.18+0.11*blue;
+        green = green*0.66 + tint*0.25;
+        blue = blue*0.53 + green*0.12;
+    }
+    if (palette == 2) {
+        red = blue*0.53 + red*0.086;
+        blue = green*0.84 + tint*0.58;
+        green = tint*0.79 + green*0.28;
+    }
+    float vignette = 1.0 - 0.27*sq(u) - 0.28*sq(v-0.1);
+    float dither = (random((int)((u+2.0)*2048.0)+1543*(int)((v+2.0)*2048.0))-0.5)*0.018;
+    int ir = channel(red*vignette,dither);
+    int ig = channel(green*vignette,dither);
+    int ib = channel(blue*vignette,dither);
+    return (ir << 16) | (ig << 8) | ib;
+}
+
+@computeFrames async Task draw(int[] src, int[] dst, int index, int count) {
+    int w = src[0];
+    int h = src[1];
+    float x = ((float)(index%w) + 0.5 - 0.5*(float)w)/(float)h;
+    float y = 0.64 - ((float)(index/w)+0.5)/(float)h;
+    float trail = 0.0;
+    float lastTime = 0.0;
+    while (true) {
+        float time = (float)src[2]*0.001;
+        float pan = (float)src[4]/(float)w-0.5;
+        float tilt = 0.5-(float)src[5]/(float)h;
+        float flash = meteor(x,y,time,1.04)+meteor(x,y,time,4.61);
+        // Decay using elapsed time so captured and interactive trails agree.
+        float decay = 1.0/(1.0+hi(0.0,time-lastTime)*12.0);
+        trail = hi(flash,trail*decay);
+        lastTime = time;
+        dst[index] = scene(x,y,time,pan,tilt,trail,src[3],1.0/(float)h);
+        await nextFrame();
+    }
+}
