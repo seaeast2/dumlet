@@ -1,0 +1,2 @@
+// ASYNC_RETURN
+async Task<int> f(){return true;} async Task main(){}

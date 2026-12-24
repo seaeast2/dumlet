@@ -6,6 +6,11 @@ def operators(spellings):
 
 
 CASES = [
+    dict(name="await_precedence", rules="unaryExpression",
+         source="async Task main(){Task<int> a = f(); int n = await a + 1; await a;}",
+         ast=['"kind":"AwaitNode"', '"op":"+"']),
+    dict(name="sync_await_call", rules="unaryExpression", source="void f(){ await foo(); }",
+         error="ASYNC_CONTEXT"),
     dict(name="control_flow", file="expressions/control.dum",
          rules="block blockStatement localVariableDeclarationStatement localVariableDeclaration "
                "variableModifiers statement parExpression forControl forInit forUpdate "

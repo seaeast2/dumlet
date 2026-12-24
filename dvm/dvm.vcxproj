@@ -26,6 +26,7 @@
     <ClCompile Include="allocator\x_allocator.c" />
     <ClCompile Include="dvm_debug.c" />
     <ClCompile Include="dvm_ffi.c" />
+    <ClCompile Include="dvm_task.c" />
     <ClCompile Include="dvm_lexer.c" />
     <ClCompile Include="dvm_parser.c" />
     <ClCompile Include="dvm.c" />
@@ -45,6 +46,8 @@
     <ClInclude Include="allocator\LockGuard.h" />
     <ClInclude Include="allocator\x_allocator.h" />
     <ClInclude Include="include\dvm.h" />
+    <ClInclude Include="dvm_task.h" />
+    <ClInclude Include="dumlet_native.h" />
     <ClInclude Include="include\dvm_ffi.h" />
   </ItemGroup>
   <PropertyGroup Label="Globals">

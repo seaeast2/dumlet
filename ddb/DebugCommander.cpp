@@ -5,6 +5,7 @@
 #include "Utils.h"
 #include "ObjDatabase.h"
 #include "DebugCommander.h"
+#include "../dvm/dvm_task.h"
 #include "rapidjson/document.h"
 
 // DebugCommander =======================================
@@ -36,6 +37,11 @@ void DebugCommander::Execute(std::string command)
         return;
     }
     
+    if (vm_->tasks && (dc.kind == EDebugCommand::RUN || dc.kind == EDebugCommand::CONTINUE ||
+        dc.kind == EDebugCommand::STEP_INTO || dc.kind == EDebugCommand::STEP_OVER)) {
+        AsyncRun(dc.kind);
+        return;
+    }
     switch (dc.kind)
     {
     case EDebugCommand::LIST:
@@ -62,7 +68,7 @@ void DebugCommander::Execute(std::string command)
         break;
 
     case EDebugCommand::PRINT:
-        Print();
+        Print(dc.var_name);
         break;
 
     case EDebugCommand::STEP_INTO:
@@ -138,8 +144,8 @@ DebugCommand DebugCommander::Parse(std::string command)
         std::vector<std::string> tokens = Split(command);
 
         dc.kind = EDebugCommand::PRINT;
-        if (tokens.size() == 2)
-            dc.var_name = tokens[1];
+        if (tokens.size() == 2) dc.var_name = tokens[1];
+        if (tokens.size() == 3 && vm_->tasks) dc.var_name = tokens[1] + " " + tokens[2];
     }
     else if (command.front() == 's')
     { // step into
@@ -203,8 +209,74 @@ void DebugCommander::StepInto()
     PrintBreakPoints(hit_loc_info);
 }
 
-void DebugCommander::Print()
+void DebugCommander::AsyncRun(EDebugCommand command) {
+    auto& ip = vm_->mem->registers[EIP].i32;
+    const auto mode = command == EDebugCommand::STEP_OVER ? DEBUG_RUN_STEP_OVER :
+                      command == EDebugCommand::STEP_INTO ? DEBUG_RUN_STEP_INTO : DEBUG_RUN_NORMAL;
+    const int depth = vm_->debug->call_stack->top;
+    vm_->step_task = da_current(vm_->tasks);
+    bool begin = command == EDebugCommand::RUN;
+    if (begin) {
+        da_free(vm_->tasks);
+        vm_->tasks = da_new(1,nullptr);
+        clock_.close();
+        clock_.clear();
+        if (!clock_path_.empty()) clock_.open(clock_path_);
+        frame_ = 0;
+    } else ++ip;
+    for (;;) {
+        if (begin) {
+            uint64_t frame = frame_++, ms = frame * 16;
+            if ((!clock_path_.empty() && !(clock_ >> frame >> ms)) ||
+                !da_begin(vm_->tasks,frame,ms)) {
+                std::cerr << "Invalid or exhausted async clock\n";
+                break;
+            }
+            vm_->remaining = 10000000;
+            dvm_reset_stack(vm_);
+            ip = vm_->prog->start;
+            vm_->debug->call_stack->top = -1;
+            istack_push(vm_->debug->call_stack,ip);
+        }
+        auto loc = last_hit_loc_info_;
+        last_inst_ptr = dvm_debug_run(vm_,&loc,mode,depth);
+        if (da_error(vm_->tasks) || !vm_->remaining) {
+            std::cerr << (da_error(vm_->tasks) ? da_error(vm_->tasks) : "async instruction limit") << '\n';
+            break;
+        }
+        if (vm_->prog->instr[ip] != -1) {
+            std::cout << "task " << da_current(vm_->tasks) << "\n";
+            PrintBreakPoints(loc);
+            return;
+        }
+        int status = da_end(vm_->tasks);
+        if (status < 0) std::cerr << da_error(vm_->tasks) << '\n';
+        if (status) break;
+        if (da_has_events(vm_->tasks)) {
+            std::cerr << "Async event requires an embedded host\n";
+            break;
+        }
+        begin = true;
+    }
+    last_hit_loc_info_ = {};
+}
+
+void DebugCommander::Print(const std::string& name)
 {
+    if (vm_->tasks && name.find(' ') != std::string::npos) {
+        std::istringstream input(name);
+        uint32_t h, pc, kind, value;
+        std::string var;
+        if (input >> h >> var && da_snapshot(vm_->tasks,h,&kind,&pc,0,nullptr)) {
+            int field = obj_db_->FrameField(kind,pc,var);
+            if (field >= 0 && da_snapshot(vm_->tasks,h,&kind,&pc,unsigned(field),&value)) {
+                std::cout << "task " << h << " saved " << var << " = " << int32_t(value) << '\n';
+                return;
+            }
+        }
+        std::cout << "No saved value for " << name << '\n';
+        return;
+    }
     if (!last_hit_loc_info_.file_id)
         return;
     auto* info = dvm_debug_get_func_info(vm_->debug, last_hit_loc_info_.func_id);
@@ -215,8 +287,10 @@ void DebugCommander::Print()
     auto local_vars = obj_db_->GetLocalVars();
     for (auto local_var : local_vars)
     {
+        if (!name.empty() && name != local_var.name_) continue;
         int offset_addr = vm_->mem->registers[EBP].i32 - local_var.offset_;
-        int value = *(int*)((uint8_t*)vm_->mem->mem_space + offset_addr);
+        int value;
+        std::memcpy(&value, (uint8_t*)vm_->mem->mem_space + offset_addr, sizeof value);
         std::cout << "지역변수 " << local_var.type_ << " " << local_var.name_ << " offset : " << local_var.offset_ << " value : " << value << std::endl;
     }
 
@@ -224,8 +298,10 @@ void DebugCommander::Print()
     auto param_vars = obj_db_->GetParamVars();
     for (auto param_var : param_vars)
     {
+        if (!name.empty() && name != param_var.name_) continue;
         int offset_addr = vm_->mem->registers[EBP].i32 - param_var.offset_;
-        int value = *(int*)((uint8_t*)vm_->mem->mem_space + offset_addr);
+        int value;
+        std::memcpy(&value, (uint8_t*)vm_->mem->mem_space + offset_addr, sizeof value);
         std::cout << "파라미터 변수 " << param_var.type_ << " " << param_var.name_ << " offset : " << param_var.offset_ << " value : " << value << std::endl;
     }
 

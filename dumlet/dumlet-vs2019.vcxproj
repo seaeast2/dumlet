@@ -175,6 +175,10 @@
     <ClInclude Include="backend\dvm\Machine.h" />
     <ClInclude Include="backend\ir\IR.h" />
     <ClInclude Include="backend\lowering\AstLowerer.h" />
+    <ClInclude Include="backend\native\Native.h" />
+    <ClInclude Include="backend\wasm\Wasm.h" />
+    <ClInclude Include="backend\spirv\Compute.h" />
+    <ClInclude Include="backend\Tools.h" />
     <ClInclude Include="backend\lowering\DebugInfo.h" />
     <ClInclude Include="backend\passes\Passes.h" />
     <ClInclude Include="backend\ir\FrameObjects.h" />
@@ -213,6 +217,10 @@
     <ClCompile Include="backend\ir\IR.cpp" />
     <ClCompile Include="backend\ir\Verify.cpp" />
     <ClCompile Include="backend\lowering\AstLowerer.cpp" />
+    <ClCompile Include="backend\lowering\Async.cpp" />
+    <ClCompile Include="backend\native\Native.cpp" />
+    <ClCompile Include="backend\wasm\Wasm.cpp" />
+    <ClCompile Include="backend\spirv\Compute.cpp" />
     <ClCompile Include="backend\passes\Loops.cpp" />
     <ClCompile Include="backend\passes\Inline.cpp" />
     <ClCompile Include="backend\passes\MemorySSA.cpp" />

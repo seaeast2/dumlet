@@ -1,0 +1,2 @@
+int value() { return -1; }
+async Task main() { await delay(value()); }

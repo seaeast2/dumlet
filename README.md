@@ -95,7 +95,7 @@ msbuild dumlet.sln /m /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=
 
 ## 백엔드 선택과 진단
 
-기본 설정은 `--opt=0 --regalloc=stack`입니다. `dl.exe`에는 `-o x64Debug\out`처럼 확장자를 뺀 이름을, `dumlet.exe`에는 `-o x64Debug\out.vm`처럼 전체 파일명을 지정합니다. 두 도구 모두 `--backend=dvm`을 허용합니다. 컴파일에 실패하면 드라이버는 0이 아닌 값을 반환합니다. 기존 출력 파일이 남아 있을 수 있으므로 성공 여부를 먼저 확인하세요.
+기본 설정은 `--opt=0 --regalloc=stack`입니다. `dl.exe`에는 `-o x64Debug\out`처럼 확장자를 뺀 이름을, `dumlet.exe`에는 `-o x64Debug\out.vm`처럼 전체 파일명을 지정합니다. 두 도구의 기본 대상은 `--backend=dvm`입니다. `--backend=native-c`, `--backend=wasm`, `--backend=spirv`도 선택할 수 있습니다. `dl`은 대상에 따라 `.vm`, `.c`, `.wasm`, `.spv`를 붙입니다. 컴파일에 실패하면 드라이버는 0이 아닌 값을 반환합니다. 기존 출력 파일이 남아 있을 수 있으므로 성공 여부를 먼저 확인하세요.
 
 * `--ssa-roundtrip`은 O0에서 SSA 변환과 제거를 검사합니다. 디버그 옵션 `-d`와 함께 사용할 수 없습니다.
 * `--opt=1`은 SSA 변환, 상수 전파, 분기·중복식·죽은 코드 정리를 수행합니다.
@@ -148,6 +148,43 @@ int main() {
 ```
 
 `printf`는 DVM이 제공하는 외부 함수입니다. 호출에 맞춰 인자의 타입과 개수를 선언하세요. [내장 출력 함수](dvm/dvm_ffi.c)는 정수 `%d`, 실수 `%f`, 문자 `%c`, 문자열 `%s`를 처리합니다. C의 가변 인자 선언이나 폭·정밀도 지정은 지원하지 않습니다.
+
+### 비동기 함수와 프레임 실행
+
+`async Task main()`을 진입점으로 사용합니다. 비동기 함수를 호출하면 작업이 준비 큐에 등록됩니다. `await`는 결과가 준비돼 있으면 바로 읽습니다. 기다려야 하면 현재 함수의 재개 위치와 필요한 값만 저장하고 다른 작업에 실행 기회를 줍니다.
+
+```dum
+void printf(string format, int value);
+
+async Task<int> attack(int damage) {
+    await delay(1000);
+    damage += 50;
+    await delay(500);
+    return damage;
+}
+
+async Task main() {
+    Task<int> a = attack(100);
+    Task<int> b = attack(20);
+    int first = await a;
+    int second = await b;
+    await nextFrame();
+    printf("%d", first + second);
+}
+```
+
+```bash
+out/dumletc --verify-ir -d -o out/attack.vm test/async/ok/attack_pair.dum
+out/dvm --async-clock=test/async/traces/attack_pair.clock out/attack.vm
+python3 test/async/run.py --target dvm --all-modes --out out/async
+```
+
+두 작업은 같은 프레임에 시작해 1,500 ms에 각각 150과 70을 반환합니다. 시계 파일에 4번 프레임이 두 번 있어도 출력은 5번 프레임의 `220` 한 번입니다. 시계 파일을 생략하면 단조 시계를 쓰며 기본 프레임 간격은 16 ms입니다. `--async-trace`로 작업 생성을 비롯한 실행 순서를 표준 오류에서 확인할 수 있습니다.
+
+- `Task`는 값 없는 완료를, `Task<T>`는 T 결과를 나타냅니다. 여러 소비자가 같은 결과를 읽을 수 있습니다. 핸들을 버린 작업도 실행되고, 마지막 작업이 끝나야 프로그램이 종료됩니다.
+- `delay(0)`은 `nextFrame()`과 같습니다. `waitKey(int)`, `waitAnimation(int)`은 [내장 호스트](embed/README.md)가 신호를 전달해야 합니다. `cancel(t)`는 아직 종료되지 않은 다른 작업을 취소하면 참을 돌려줍니다. 취소된 작업에 대기하면 인스턴스가 오류로 종료됩니다.
+- DVM에서는 정수·부동소수점·불리언·문자열과 ARC 객체·배열 결과를 지원합니다. 객체를 대기 중 보존하는 예제는 `-I test/lib -r`로 컴파일하세요. `await 1`, `await delay(-1)`, `int n = await nextFrame()`은 거부됩니다.
+- 네이티브 C와 Wasm은 스칼라 값과 직접 호출을 지원합니다. Vulkan의 `@compute` 및 `@computeFrames`는 별도의 계산 셰이더 진입점입니다. [구현 범위와 대상별 재현 방법](docs/2026-12-24_Dumlet_async_await_개발계획_completed.md#12-진행-기록과-완료-판정)을 참고하세요.
 
 ### 변수와 배열
 

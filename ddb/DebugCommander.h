@@ -1,6 +1,7 @@
 #pragma once
 
 #include <iostream>
+#include <fstream>
 #include <vector>
 #include "SourceListing.h"
 #include <string>
@@ -36,6 +37,10 @@ struct DebugCommand {
 class DebugCommander
 {
 	dvm_ctx* vm_ = nullptr;
+    std::string clock_path_;
+    std::ifstream clock_;
+    uint64_t frame_ = 0;
+    void AsyncRun(EDebugCommand command);
 	int last_inst_ptr = -1;
 	ObjDatabase* obj_db_;
 	SourceListing listing_;
@@ -44,6 +49,7 @@ class DebugCommander
 
 public:
 	DebugCommander(dvm_ctx* vm, ObjDatabase* obj_db, SourceListing listing);
+    void SetClock(const std::string& path) { clock_path_ = path; }
 	~DebugCommander() = default;
 
 	void set_obj_db(ObjDatabase* obj_db);
@@ -59,7 +65,7 @@ private:
 	void StepOver(); // n
 	void StepInto(); // s
 
-	void Print();
+    void Print(const std::string& name);
 
 	void SetBreakPoint(DebugCommand& dc);
 

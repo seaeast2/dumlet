@@ -15,7 +15,7 @@ namespace dumlet
 	{
 	private:
 		Sema* sema_;
-		FunctionDecl* cur_func_;
+		FunctionDecl* cur_func_ = nullptr;
 		bool has_error_;
 
 	public:
@@ -71,6 +71,7 @@ namespace dumlet
 		virtual std::any Visit(ClosureNode* node) override;
 		virtual std::any Visit(IsNode* node) override;
 		virtual std::any Visit(TypeOfNode* node) override;
+		virtual std::any Visit(AwaitNode* node) override;
 
 
 		// StmtNode

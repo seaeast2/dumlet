@@ -151,7 +151,15 @@ bool Parser::ScanType(size_t& offset) const {
     return true;
 }
 
+bool Parser::IsAsyncModifier() const {
+    size_t next = 1;
+    if (!Check(K::Identifier) || Peek().text != "async") return false;
+    if (Check(K::LT, next) && !ScanTypeArguments(next)) return false;
+    return ScanType(next) && Check(K::Identifier, next) && Check(K::LPAREN, next + 1);
+}
+
 bool Parser::IsLocalDeclaration(bool inFor) const {
+    if (asyncBody_ && Peek().text == "await") return false;
     size_t next = 0;
     while (Check(K::CONST, next) || Check(K::LOCAL, next)) ++next;
     if (!ScanType(next) || !Check(K::Identifier, next++)) return false;
@@ -159,9 +167,9 @@ bool Parser::IsLocalDeclaration(bool inFor) const {
         || (inFor && Check(K::COLON, next));
 }
 
-bool Parser::IsClosure() const {
-    if (!Check(K::LPAREN)) return false;
-    size_t next = 1;
+bool Parser::IsClosure(size_t offset) const {
+    if (!Check(K::LPAREN,offset)) return false;
+    size_t next = offset+1;
     if (!Check(K::RPAREN, next)) {
         do {
             while (Check(K::CONST, next) || Check(K::LOCAL, next)) ++next;

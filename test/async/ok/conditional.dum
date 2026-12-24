@@ -1,0 +1,15 @@
+void printf(string format, int value);
+async Task<int> choose(int n) {
+    if (n == 0) { return 1; }
+    await nextFrame();
+    return n * 2;
+}
+async Task main() {
+    int sum = 0;
+    for (int i = 0; i < 6; i++) {
+        if (i == 3) continue;
+        int n = i < 5 ? await choose(i) : 10;
+        sum += n;
+    }
+    printf("%d", sum);
+}

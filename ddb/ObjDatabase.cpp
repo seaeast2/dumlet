@@ -255,3 +255,16 @@ std::vector<int> ObjDatabase::GetLines()
 
     return vec_lines;
 }
+
+int ObjDatabase::FrameField(unsigned kind, unsigned pc, const std::string& name) const {
+    if (!doc_ || !doc_->HasMember("async_v1")) return -1;
+    for (const auto& fn : (*doc_)["async_v1"].GetArray()) {
+        if (fn["functionId"].GetUint() != kind) continue;
+        for (const auto& state : fn["states"].GetArray()) {
+            if (state["pc"].GetUint() != pc) continue;
+            for (const auto& var : state["fields"].GetArray())
+                if (name == var["name"].GetString()) return var["field"].GetInt();
+        }
+    }
+    return -1;
+}

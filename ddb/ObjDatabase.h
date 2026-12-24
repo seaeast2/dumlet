@@ -30,6 +30,7 @@ public:
 	std::string cur_func();
 
 	bool Load(std::string obj_filename);
+    int FrameField(unsigned kind, unsigned pc, const std::string& name) const;
 	void Print();
 
 	VarInfo GetLocalVar(std::string local_var);

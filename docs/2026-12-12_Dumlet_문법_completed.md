@@ -22,7 +22,7 @@ globalStatement
       | typeDeclaration
       | ';'
 globalVariableDeclaration ::= type variableDeclarators ';'
-globalMethodDeclaration ::= type (methodDeclaration | operatorMethodDeclaration)
+globalMethodDeclaration ::= ('@' ('compute' | 'computeFrames'))? 'async'? type methodDeclaration | type operatorMethodDeclaration
 globalGenericMethodOrConstructorDecl ::= genericMethodOrConstructorDecl
 typeDeclaration ::= classOrInterfaceDeclaration
 classOrInterfaceDeclaration ::= classDeclaration | interfaceDeclaration
@@ -74,8 +74,8 @@ memberDecl
       | 'void' Identifier voidMethodDeclaratorRest
       | Identifier constructorDeclaratorRest
       | '~' Identifier destructorDeclaratorRest
-memberDeclaration ::= type (methodDeclaration | operatorMethodDeclaration | fieldDeclaration)
-genericMethodOrConstructorDecl ::= typeParameters genericMethodOrConstructorRest
+memberDeclaration ::= 'async'? type methodDeclaration | type (operatorMethodDeclaration | fieldDeclaration)
+genericMethodOrConstructorDecl ::= 'async'? typeParameters genericMethodOrConstructorRest
 genericMethodOrConstructorRest
     ::= (type | 'void') (methodDeclaration | operatorMethodDeclaration)
       | Identifier constructorDeclaratorRest
@@ -83,7 +83,7 @@ methodDeclaration ::= Identifier methodDeclaratorRest
 operatorMethodDeclaration ::= 'operator' operatorOp methodDeclaratorRest
 operatorOp ::= '+' | '-' | '*' | '/' | '&&' | '||' | '==' | '!=' | '+=' | '-=' | '*=' | '/=' | '[' ']'
              | '&' | '|' | '^' | '~' | '<<' | '>>' | '&=' | '|=' | '^=' | '<<=' | '>>='
-closureDeclaration ::= closureParameters methodBody
+closureDeclaration ::= 'async'? closureParameters methodBody
 fieldDeclaration ::= variableDeclarators ';'
 interfaceBodyDeclaration ::= modifiers interfaceMemberDecl | ';'
 interfaceMemberDecl
@@ -258,7 +258,7 @@ additiveExpression ::= multiplicativeExpression (additiveOp multiplicativeExpres
 additiveOp ::= '+' | '-'
 multiplicativeExpression ::= unaryExpression (multiplicativeOp unaryExpression)*
 multiplicativeOp ::= '*' | '/' | '%'
-unaryExpression ::= '+' unaryExpression | '-' unaryExpression | unaryExpressionNotPlusMinus
+unaryExpression ::= 'await' unaryExpression | '+' unaryExpression | '-' unaryExpression | unaryExpressionNotPlusMinus
 unaryExpressionNotPlusMinus ::= '~' unaryExpression | '!' unaryExpression | castExpression | primary selector* ('++' | '--')?
 castExpression ::= '(' Identifier ')' unaryExpressionNotPlusMinus
                  | '(' (primitiveType | functionType | Identifier typeArguments) ('[' ']')* ')' unaryExpression
@@ -333,6 +333,12 @@ arguments ::= '(' expressionList? ')'
 - `[...]`는 문자 집합, `~[...]`는 그 집합에 없는 문자 하나, `.`은 임의의 문자 하나다. `!`는 뒤의 패턴이 없는지 입력을 소비하지 않고 확인한다.
 - 입력은 UTF-8이며 파일 맨 앞의 BOM은 건너뛴다. [SourceManager.cpp](../dumlet/frontend/SourceManager.cpp)는 원본 바이트 구간을 시작 포함, 끝 제외로 저장한다. 줄 번호는 1부터, 열 번호는 0부터 시작한다. LF에서 줄을 바꾸고 열은 탭을 포함해 코드 포인트 단위로 센다.
 - `test_source_positions`와 `test_recovery`가 빈 파일, BOM, 여러 바이트로 인코딩되는 문자, 줄바꿈, 잘못된 UTF-8 및 오류 위치를 검사한다.
+
+### 문맥 키워드
+
+`async`는 반환 타입과 함수 이름, 여는 괄호가 이어지는 선언이나 클로저를 수식한다. 제네릭 함수에서는 `async <T> Task<T> f(T x)`처럼 타입 매개변수 앞에 쓴다. `await`는 해당 비동기 본문에서 호출·멤버·인덱스 다음으로 강하게 결합한다. 동기 함수의 기존 식별자와 `obj.await()`는 유지된다. 중첩 클로저의 문맥은 새로 시작한다.
+
+비동기 진입점은 `async Task main()`이다. `Task` 본문은 값을 반환하지 않고 `Task<T>` 본문은 T를 반환한다. `await delay(0)`과 `await nextFrame()`은 다음 프레임까지 기다린다. 생성·취소·결과 수명과 컴퓨트 진입점의 제약은 [비동기 구현 문서](2026-12-24_Dumlet_async_await_개발계획_completed.md)에 정리한다.
 
 ### 예약어
 

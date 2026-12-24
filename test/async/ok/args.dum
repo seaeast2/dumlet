@@ -1,0 +1,6 @@
+void printf(string format, int value);
+int combine(int a, int b, int c) { return a*100+b*10+c; }
+async Task<int> value(int v) { await nextFrame(); return v; }
+async Task main() {
+    printf("%d", combine(await value(2), await value(3), await value(4)));
+}

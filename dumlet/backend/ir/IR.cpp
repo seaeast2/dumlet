@@ -9,6 +9,7 @@ using T = ValueType;
 
 Effects Instruction::effects() const {
     switch (op) {
+    case Op::TaskCreate: case Op::Await: case Op::TaskComplete:
     case Op::Call: case Op::CallIndirect: return {true,true,true,true};
     case Op::Load: return {true,false,true,false};
     case Op::Store: return {false,true,true,true};
@@ -98,7 +99,7 @@ Instruction IRBuilder::make(Op op, T t, std::vector<ValueId> args) {
     return i;
 }
 ValueId IRBuilder::emit(Op op, T t, std::vector<ValueId> args) {
-    if (op == Op::Invalid || op >= Op::Jump) throw std::logic_error("expected ordinary instruction");
+    if (op == Op::Invalid || terminator(op)) throw std::logic_error("expected ordinary instruction");
     return f.get(insertion).instructions.emplace_back(make(op,t,std::move(args))).result;
 }
 ValueId IRBuilder::integer(int32_t bits) {

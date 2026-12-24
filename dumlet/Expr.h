@@ -672,6 +672,16 @@ namespace dumlet
 		virtual ASTNode* Clone() override;
 	};
 
+	class AwaitNode : public ExprNode
+	{
+		ExprNode* operand_;
+	public:
+		explicit AwaitNode(ExprNode* operand);
+		ExprNode* GetExpr() const { return operand_; }
+		std::string toString() override;
+		ASTNode* Clone() override;
+	};
+
 	class TypeOfNode : public ExprNode
 	{
 		TypeNode* type_node_;

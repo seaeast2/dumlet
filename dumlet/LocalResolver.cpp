@@ -497,6 +497,17 @@ std::any dumlet::LocalResolver::Visit(FuncCallNode* node)
             if (isTextReceiver(sema_->context_, operand))
                 throw DumletSemaException(operand->GetToken(), "cannot delete a string");
         }
+        if (func_name == "cancel" && sema_->context_->asyncRoot && node->GetArgs() &&
+            node->GetArgs()->GetExprs().size() == 1) {
+            auto* arg = TypeEvaluator(sema_->context_).Evaluate(node->GetArgs()->GetExprs()[0]);
+            if (arg && arg->IsTaskTy()) {
+                if (cur_fd_stack_.empty() || !cur_fd_stack_.top()->IsAsync())
+                    throw DumletSemaException(vn->GetToken(), "ASYNC_CONTEXT: cancel outside async");
+                node->builtinSymbol = "da_cancel";
+                node->builtinResult = sema_->context_->GetBoolTy();
+                return {};
+            }
+        }
         if (func_name == "ToString" && !vn->GetExplicitTypeArgs() &&
             !ss_->Top()->FindVarDecl(func_name) && ss_->Top()->FindFuncDecls(func_name).empty()) {
             bindText(sema_->context_, node, func_name, node->GetArgs()->GetExprs());
@@ -1268,7 +1279,7 @@ void dumlet::LocalResolver::AppendFunctionCleanup(std::vector<StmtNode*>& action
 				actions.push_back(new ExprStmtNode(CreateAssignNull(field, true)));
 		}
 	}
-	if (!fd->GetMotherClass() && fd->GetName() == "main")
+	if (!fd->IsAsync() && !fd->GetMotherClass() && fd->GetName() == "main")
 		actions.push_back(new ExprStmtNode(CreateClearMemCall()));
 }
 

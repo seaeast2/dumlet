@@ -1,0 +1,2 @@
+// ASYNC_CONTEXT
+void f(){ await nextFrame(); } async Task main(){}

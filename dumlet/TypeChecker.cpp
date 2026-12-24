@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "ValueEvaluator.h"
 
 #include "ASTContext.h"
 #include "Sema.h"
@@ -72,6 +73,12 @@ bool dumlet::TypeChecker::Check()
 
 std::any dumlet::TypeChecker::Visit(VarDecl* node)
 {
+    if (node->GetType() && node->GetType()->IsTaskTy()) {
+        if (!cur_func_ || !cur_func_->IsAsync())
+            throw DumletSemaException(node->GetToken(), "ASYNC_LIFETIME: Task requires an async local or parameter");
+        if (!node->IsParam() && !node->hadInitializer && !node->GetInitializer())
+            throw DumletSemaException(node->GetToken(), "ASYNC_TYPE: Task requires an initializer");
+    }
 	std::any result;
 
 	if (!node->GetInitializer())
@@ -87,7 +94,9 @@ std::any dumlet::TypeChecker::Visit(VarDecl* node)
 	}
 
 	Type* varty = node->GetTypeNode()->GetType();
-	if (varty != initty && (varty->IsStringTy() || initty->IsStringTy()))
+	if (varty != initty && (varty->IsTaskTy() || initty->IsTaskTy() || (sema_->context_->asyncRoot && initty->IsVoidTy())))
+        throw DumletSemaException(node->GetToken(), "ASYNC_TYPE: invalid task initializer");
+    if (varty != initty && (varty->IsStringTy() || initty->IsStringTy()))
         throw DumletSemaException(node->GetToken(), "invalid string initializer; use ToString");
     if (varty != initty)
 	{
@@ -108,6 +117,8 @@ std::any dumlet::TypeChecker::Visit(VarDecl* node)
 std::any dumlet::TypeChecker::Visit(FunctionDecl* node)
 {
 	cur_func_ = node;
+    if (node->GetReturnType()->IsTaskTy() && !node->IsAsync() && !node->IsIntrinsic())
+        throw DumletSemaException(node->GetToken(), "ASYNC_DECL: only async functions can return Task");
 
 	Visitor::Visit(node);
 
@@ -123,6 +134,20 @@ std::any dumlet::TypeChecker::Visit(ExprNode* node)
 std::any dumlet::TypeChecker::Visit(ReturnNode* node)
 {
     Visitor::Visit(node);
+    if (cur_func_ && cur_func_->IsAsync()) {
+        auto* expected = cur_func_->BodyResult();
+        auto* expr = node->GetExpr();
+        auto* actual = expr ? TypeEvaluator(sema_->context_).Evaluate(expr) : nullptr;
+        bool same = actual == expected;
+        if (actual && actual->IsArrayTy() && expected->IsArrayTy()) {
+            auto* a = static_cast<ArrayType*>(actual);
+            auto* b = static_cast<ArrayType*>(expected);
+            same = a->GetDimension() == b->GetDimension() && a->GetOriginTy() == b->GetOriginTy();
+        }
+        if (expr ? expected->IsVoidTy() || !same : !expected->IsVoidTy())
+            throw DumletSemaException(node->GetToken(), "ASYNC_RETURN: expected " + expected->GetName());
+        return {};
+    }
     // Lowering uses I32 for Type. Reject forged IDs before representation erases the distinction.
     if (auto* expr = node->GetExpr()) {
         if (cur_func_ && (sema_->context_->reflection || cur_func_->GetReturnType()->IsReflectionTy())) {
@@ -138,6 +163,14 @@ std::any dumlet::TypeChecker::Visit(IsNode* node)
 {
     node->GetExpr()->Accept(this);
     return sema_->context_->GetBoolTy();
+}
+
+std::any dumlet::TypeChecker::Visit(AwaitNode* node)
+{
+    if (!cur_func_ || !cur_func_->IsAsync())
+        throw DumletSemaException(node->GetToken(), "ASYNC_CONTEXT: await outside async");
+    node->GetExpr()->Accept(this);
+    return TypeEvaluator(sema_->context_).Evaluate(node);
 }
 
 std::any dumlet::TypeChecker::Visit(TypeOfNode*) { return sema_->context_->GetReflectionTy(); }
@@ -175,7 +208,9 @@ std::any dumlet::TypeChecker::Visit(AssignNode* node)
 	}
 
 	result = rhsty;
-	if (lhsty != rhsty && (lhsty->IsStringTy() || rhsty->IsStringTy()))
+	if (lhsty != rhsty && (lhsty->IsTaskTy() || rhsty->IsTaskTy() || (sema_->context_->asyncRoot && rhsty->IsVoidTy())))
+        throw DumletSemaException(node->GetToken(), "ASYNC_TYPE: invalid task assignment");
+    if (lhsty != rhsty && (lhsty->IsStringTy() || rhsty->IsStringTy()))
         throw DumletSemaException(node->GetToken(), "invalid string assignment; use ToString");
     if (lhsty != rhsty)
 	{
@@ -287,6 +322,8 @@ std::any dumlet::TypeChecker::Visit(OpAssignNode* node)
 	Type* rhsty = result.has_value() ? std::any_cast<Type*>(result) : nullptr;
 
 	result.reset();
+    if ((lhsty && lhsty->IsTaskTy()) || (rhsty && rhsty->IsTaskTy()))
+        throw DumletSemaException(node->GetToken(), "ASYNC_TYPE: invalid operator on a Task");
 	if (!lhsty || !rhsty)
 	{
 		std::string err;
@@ -351,7 +388,9 @@ std::any dumlet::TypeChecker::Visit(CastNode* node)
 	Type* from_ty = result.has_value() ? std::any_cast<Type*>(result) : nullptr;
 
 	result.reset();
-	if (!to_ty || !from_ty)
+	if ((to_ty && to_ty->IsTaskTy()) || (from_ty && from_ty->IsTaskTy()))
+        throw DumletSemaException(node->GetToken(), "ASYNC_TYPE: Tasks cannot be cast");
+    if (!to_ty || !from_ty)
 	{
 		std::string err;
 		if (!to_ty)
@@ -385,6 +424,8 @@ std::any dumlet::TypeChecker::Visit(BinaryOpNode* node)
 	Type* rhsty = result.has_value() ? std::any_cast<Type*>(result) : nullptr;
 
 	result.reset();
+    if ((lhsty && lhsty->IsTaskTy()) || (rhsty && rhsty->IsTaskTy()))
+        throw DumletSemaException(node->GetToken(), "ASYNC_TYPE: invalid operator on a Task");
 	if (!lhsty || !rhsty)
 	{
 		std::string err;
@@ -512,7 +553,9 @@ std::any dumlet::TypeChecker::Visit(CondExprNode* node)
 	// cond 는 bool 로 변환 가능해야 함.
 	result = node->GetCond()->Accept(this);
 	Type* condty = result.has_value() ? std::any_cast<Type*>(result) : nullptr;
-	if (!condty || !condty->IsBoolTy())
+	if (condty && condty->IsTaskTy())
+        throw DumletSemaException(node->GetToken(), "ASYNC_TYPE: condition requires a bool");
+    if (!condty || !condty->IsBoolTy())
 		throw DumletSemaException(node->GetCond()->GetToken(), "The conditional operator requires a bool condition.");
 
 	result = node->GetThenExpr()->Accept(this);
@@ -562,6 +605,15 @@ std::any dumlet::TypeChecker::Visit(FuncCallNode* node)
 	std::any result;
 	
 	FunctionDecl* fd = node->GetFuncDecl();
+    if (fd && fd->GetReturnType()->IsTaskTy()) {
+        if (!cur_func_ || !cur_func_->IsAsync() || fd->GetName() == "main")
+            throw DumletSemaException(node->GetToken(), "ASYNC_CONTEXT: illegal async call");
+        if (fd->IsIntrinsic() && fd->GetName() == "delay" && !node->GetArgs()->GetExprs().empty()) {
+            int ms;
+            if (ValueEvaluator().EvaluateInt(node->GetArgs()->GetExprs()[0], ms) == EResult::eSuccess && ms < 0)
+                throw DumletSemaException(node->GetToken(), "ASYNC_TYPE: negative delay");
+        }
+    }
 	if (fd)
 	{ // 함수 정의가 있을 경우
 		// For member operators the left operand is the receiver, outside
@@ -773,6 +825,8 @@ std::any dumlet::TypeChecker::Visit(UnaryOpNode* node)
 	Type* type = result.has_value() ? std::any_cast<Type*>(result) : nullptr;
 	if (!type)
 		throw DumletSemaException(node->GetToken(), "Missing operand type for unary operator.");
+    if (type->IsTaskTy())
+        throw DumletSemaException(node->GetToken(), "ASYNC_TYPE: invalid unary operator on Task");
 	switch (node->GetOp())
 	{
 	case EBinOpKind::eLogicalNot:
@@ -794,7 +848,9 @@ std::any dumlet::TypeChecker::Visit(SuffixOpNode* node)
 {
 	auto result = node->GetExpr()->Accept(this);
 	Type* type = result.has_value() ? std::any_cast<Type*>(result) : nullptr;
-	if (!type || !type->IsIntTy() || !node->GetExpr()->IsLHS())
+	if (type && type->IsTaskTy())
+        throw DumletSemaException(node->GetToken(), "ASYNC_TYPE: cannot increment a Task");
+    if (!type || !type->IsIntTy() || !node->GetExpr()->IsLHS())
 		throw DumletSemaException(node->GetToken(), "Increment and decrement require a writable int operand.");
 	return result;
 }
@@ -805,7 +861,9 @@ std::any dumlet::TypeChecker::Visit(NewOpNode* node)
 
 	result = Visit(node->GetTypeExpr());
 	Type* typeexprty = result.has_value() ? std::any_cast<Type*>(result) : nullptr;
-	result = typeexprty;
+	if (typeexprty && typeexprty->IsTaskTy())
+        throw DumletSemaException(node->GetToken(), "ASYNC_TYPE: Task is produced by an async call");
+    result = typeexprty;
 
 	return result;
 }
@@ -891,7 +949,9 @@ std::any dumlet::TypeChecker::Visit(ForNode* node)
 	{
 		result = node->GetCond()->Accept(this);
 		Type* condty = result.has_value() ? std::any_cast<Type*>(result) : nullptr;
-		if (!condty || !condty->IsBoolTy()) // 비교 부분은 bool 타입 이어야 함
+		if (condty && condty->IsTaskTy())
+            throw DumletSemaException(node->GetToken(), "ASYNC_TYPE: condition requires a bool");
+        if (!condty || !condty->IsBoolTy()) // 비교 부분은 bool 타입 이어야 함
 		{
 			std::string err = "타입 오류 : for 문의 비교문은 bool 타입으로 평가 될수 있어야 합니다.";
 			throw DumletSemaException(cur_func_->source_file(), node->GetCond()->GetToken(), err);
@@ -913,7 +973,9 @@ std::any dumlet::TypeChecker::Visit(IfNode* node)
 
 	result = node->GetCond()->Accept(this);
 	Type* condty = result.has_value() ? std::any_cast<Type*>(result) : nullptr;
-	if (!condty || !condty->IsBoolTy()) // 비교 부분은 bool 타입 이어야 함
+	if (condty && condty->IsTaskTy())
+        throw DumletSemaException(node->GetToken(), "ASYNC_TYPE: condition requires a bool");
+    if (!condty || !condty->IsBoolTy()) // 비교 부분은 bool 타입 이어야 함
 	{
 		std::string err = "타입 오류 : if 문의 비교문은 bool 타입으로 평가 될수 있어야 합니다.";
 		throw DumletSemaException(cur_func_->source_file(), node->GetCond()->GetToken(), err);
@@ -933,7 +995,9 @@ std::any dumlet::TypeChecker::Visit(WhileNode* node)
 
 	result = node->GetCond()->Accept(this);
 	Type* condty = result.has_value() ? std::any_cast<Type*>(result) : nullptr;
-	if (!condty || !condty->IsBoolTy()) // 비교 부분은 bool 타입 이어야 함
+	if (condty && condty->IsTaskTy())
+        throw DumletSemaException(node->GetToken(), "ASYNC_TYPE: condition requires a bool");
+    if (!condty || !condty->IsBoolTy()) // 비교 부분은 bool 타입 이어야 함
 	{
 		std::string err = "타입 오류 : while 문의 비교문은 bool 타입으로 평가 될수 있어야 합니다.";
 		throw DumletSemaException(cur_func_->source_file(), node->GetCond()->GetToken(), err);
@@ -954,7 +1018,9 @@ std::any dumlet::TypeChecker::Visit(DoWhileNode* node)
 
 	result = node->GetCond()->Accept(this);
 	Type* condty = result.has_value() ? std::any_cast<Type*>(result) : nullptr;
-	if (!condty || !condty->IsBoolTy()) // 비교 부분은 bool 타입 이어야 함
+	if (condty && condty->IsTaskTy())
+        throw DumletSemaException(node->GetToken(), "ASYNC_TYPE: condition requires a bool");
+    if (!condty || !condty->IsBoolTy()) // 비교 부분은 bool 타입 이어야 함
 	{
 		std::string err = "타입 오류 : do-while 문의 비교문은 bool 타입으로 평가 될수 있어야 합니다.";
 		throw DumletSemaException(cur_func_->source_file(), node->GetCond()->GetToken(), err);

@@ -1,0 +1,2 @@
+// ASYNC_TYPE
+async Task main(){ int i = (int)nextFrame(); }

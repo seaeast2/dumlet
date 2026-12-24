@@ -1,0 +1,9 @@
+@computeFrames async Task animate(int[] src, int[] dst, int index, int count) {
+    int value = src[index] + 1;
+    dst[index] = value;
+    await nextFrame();
+    value += 10;
+    dst[index] = value;
+    await nextFrame();
+    dst[index] = value + 100;
+}

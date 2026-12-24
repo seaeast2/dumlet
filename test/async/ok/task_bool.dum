@@ -1,0 +1,3 @@
+void printf(string format, int value);
+async Task<bool> valid() { await nextFrame(); return true; }
+async Task main() { if (await valid()) printf("%d", 3); }

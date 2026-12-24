@@ -1,0 +1,13 @@
+void printf(string format, string value);
+async Task<string> get() {
+    string label = "value" + 42;
+    await nextFrame();
+    return label;
+}
+async Task main() {
+    Task<string> t = get();
+    string x = await t;
+    await nextFrame();
+    printf("%s", x);
+    printf("%s", await t);
+}

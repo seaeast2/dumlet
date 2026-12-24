@@ -1,6 +1,13 @@
 """Compilation units, declarations, types, parameters and literal grammar."""
 
 CASES = [
+    dict(name="async_method", rules="globalMethodDeclaration methodDeclaration",
+         source="async Task<int> get(int x){return x;} async Task main(){await get(7);}",
+         ast=['"async":true', '"kind":"AwaitNode"']),
+    dict(name="contextual_async_names", rules="globalMethodDeclaration methodDeclaration",
+         source="class async {} class await {} async f(){return new async();} "
+                "void g(){ await a; int async = 2; int await = async; }",
+         ast=['"name":"async"', '"name":"await"']),
     dict(name="empty_unit", rules="compilationUnit", source="",
          ast=['"variables":[]', '"functions":[]', '"classes":[]', '"enums":[]']),
     dict(name="globals_and_imports", file="declarations/modules.dum",

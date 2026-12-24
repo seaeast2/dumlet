@@ -50,6 +50,8 @@ bool dumlet::ClosureResolver::Resolve()
 
 std::any dumlet::ClosureResolver::Visit(VarDecl* node)
 {
+    if (node->IsCaptured() && node->GetType()->IsTaskTy())
+        throw DumletSemaException(node->GetToken(), "ASYNC_LIFETIME: pass Task as an explicit parameter");
 	// TODO : 캡쳐 표시 변수의 타입이 int, float, bool, string 일 경우 타입을 Int, Float, Bool, String 로 변경
 	if (node->IsCaptured() && !node->IsCapturedClass())
 	{ // primitive type 포획의 경우

@@ -1,0 +1,2 @@
+// ASYNC_TYPE
+async Task<void> f(){} async Task main(){}

@@ -37,6 +37,9 @@ namespace dumlet
         void SetGenericOriginTy(Type* ty);
         Type* GetGenericOriginTy();
 
+        // Only canonical task types owned by ASTContext carry a result.
+        Type* taskResult = nullptr;
+        bool IsTaskTy() const { return taskResult != nullptr; }
         bool IsVoidTy() const;
         bool IsBoolTy() const;
         bool IsIntTy() const;

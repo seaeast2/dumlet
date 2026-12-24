@@ -1,0 +1,8 @@
+void printf(string format, int value);
+int counter;
+async Task work(int n) {
+    int saved = counter++;
+    await nextFrame();
+    printf("%d", n * 100 + saved * 10 + counter);
+}
+async Task main() { work(1); work(2); }

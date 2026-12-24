@@ -1,0 +1,13 @@
+void printf(string format, int value);
+async Task child() {
+    await delay(90000);
+    printf("%d", 999);
+}
+async Task main() {
+    Task skip = child();
+    cancel(skip);
+    Task running = child();
+    await nextFrame();
+    if (cancel(running)) printf("%d", 1);
+    if (!cancel(running)) printf("%d", 2);
+}

@@ -78,7 +78,7 @@ ExprNode* Parser::ParseExpressionOrAssignment()
 
 ExprNode* Parser::ParseExpressionImpl(bool allowAssignment)
 {
-    if (Check(K::LPAREN) && IsClosure())
+    if ((Check(K::LPAREN) && IsClosure()) || (Peek().text == "async" && IsClosure(1)))
         return ParseClosure();
 
     // assignmentStatement takes a conditionalExpression on its left, and a
@@ -249,6 +249,16 @@ ExprNode* Parser::ParseCast()
 ExprNode* Parser::ParseUnary()
 {
     Depth depth(*this);
+    if (Check(K::Identifier) && Peek().text == "await") {
+        if (asyncBody_) {
+            auto span = Advance().span;
+            auto* expr = Make<AwaitNode>(ParseUnary());
+            expr->SetToken(span);
+            return expr;
+        }
+        if (Check(K::Identifier, 1) && Check(K::LPAREN, 2))
+            Error(Peek(), "ASYNC_CONTEXT: await requires an async function");
+    }
     Op op;
     switch (Peek().kind) {
     case K::ADD:    op = Op::ePlus;       break;

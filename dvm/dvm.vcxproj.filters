@@ -49,6 +49,9 @@
     <ClCompile Include="dvm_ffi.c">
       <Filter>src</Filter>
     </ClCompile>
+    <ClCompile Include="dvm_task.c">
+      <Filter>src</Filter>
+    </ClCompile>
     <ClCompile Include="allocator\bm_allocator.c">
       <Filter>allocator</Filter>
     </ClCompile>
@@ -88,6 +91,12 @@
       <Filter>allocator</Filter>
     </ClInclude>
     <ClInclude Include="include\dvm.h">
+      <Filter>include</Filter>
+    </ClInclude>
+    <ClInclude Include="dvm_task.h">
+      <Filter>include</Filter>
+    </ClInclude>
+    <ClInclude Include="dumlet_native.h">
       <Filter>include</Filter>
     </ClInclude>
     <ClInclude Include="include\dvm_ffi.h">

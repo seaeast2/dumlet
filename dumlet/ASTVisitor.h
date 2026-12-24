@@ -13,6 +13,7 @@ namespace dumlet
 		
 	// ExprNode
 	class ExprNode;
+	class AwaitNode;
 	class TypeNode;
 	class AbstractAssignNode;
 	class AssignNode;
@@ -114,6 +115,7 @@ namespace dumlet
 		virtual std::any Visit(ClosureNode* node) = 0;
 		virtual std::any Visit(IsNode* node) = 0;
 		virtual std::any Visit(TypeOfNode* node) = 0;
+		virtual std::any Visit(AwaitNode* node) = 0;
 		
 
 		// StmtNode

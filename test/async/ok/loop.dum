@@ -1,0 +1,9 @@
+void printf(string format, int value);
+async Task main() {
+    int i = 0;
+    while (i < 30) {
+        i++;
+        await nextFrame();
+    }
+    printf("%d", i);
+}

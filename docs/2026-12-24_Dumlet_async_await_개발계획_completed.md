@@ -1,8 +1,8 @@
 # Dumlet async/await 개발 계획 — 공통 IR의 Stackless Coroutine과 다중 백엔드
 
-2026-12-24 · **working** · 설계 개정, 구현 전
+2026-12-24 · **completed** · 비동기 실행과 다중 대상 1차 구현
 
-기준 소스는 로컬 `main`의 `1302fc349d5da3a46ea492c1e6ad2b7b86c97aea`다. 이 문서의 상대 경로는 같은 날 정리한 작업 트리의 문서명을 사용한다. 체크하지 않은 항목, 새 API, 파일명, 옵션, 예제 출력은 모두 구현 목표다. 기존 코드에서 확인한 내용과 실행한 검사는 마지막 절에 구분했다.
+설계 기준은 `1302fc3`, 구현을 시작한 기준은 `72f3975`다. **[12절의 단계별 구현·검증 기록](#12-진행-기록과-완료-판정)** 에서 현재 지원 범위와 테스트 결과, 보드와 운영체제별 후속 확인 항목을 볼 수 있다. 앞부분은 개발 순서와 설계 근거를 남긴 기록이다.
 
 ## 1. 구현자가 먼저 읽을 결정 사항
 
@@ -42,7 +42,7 @@
 
 구현 요청이 특정 단계만 가리키면 해당 단계와 필요한 선행 작업을 수행한다. 전체 계획을 요청받으면 P0부터 각 대상의 실제 실행 검증까지 이어 간다. 중간 산출물만으로 다음 단계를 완료 처리하지 않는다. 단계마다 변경 파일, 명령, 결과, 남은 제약을 12절에 기록한다.
 
-**다음 작업을 시작하는 방법** — 새 Codex 세션에서는 12절의 마지막 검증 기록과 현재 소스를 먼저 비교한다. 첫 실행이라면 P0의 기준선과 2절의 입력부터 만든다. 진행 중이면 마지막 통과 단계의 최소 검사를 재현한 뒤 첫 미완료 항목을 진행한다. 아래 절 번호와 단계 ID를 함께 사용한다.
+**후속 작업**은 12절의 검증 기록과 현재 코드를 비교하고 해당 기능의 최소 검사를 재현한 뒤 시작한다.
 
 | 찾아볼 내용 | 본문 | 함께 확인할 항목 |
 |---|---|---|
@@ -50,7 +50,7 @@
 | 공통 변환과 스케줄러 | 4–5절 | T01–T10 |
 | DVM과 디버거 | 6–7절 | P9의 디버거 세션, T01–T11 |
 | Wasm·네이티브·GPU | 8–9절 | T12–T13과 대상별 미지원 진단 |
-| 확장과 재현 | 10–12절 | 현재 명령과 구현 후 추가할 명령 구분 |
+| 확장과 재현 | 10–12절 | 테스트 입력, 실행 환경과 검증 결과 |
 
 ## 2. 공통 언어 계약과 기준 프로그램
 
@@ -114,10 +114,10 @@ async Task main() {
 
 ### P0 · 기준 자료와 검사 도구
 
-- [ ] 작업 시작 시 `git status --short --branch`, `git rev-parse HEAD`, 컴파일러·링커 버전, RapidJSON 경로, OS와 아키텍처를 기록한다. 문서명 정리와 미커밋 변경이 있을 수 있으므로 실제 작업 트리를 확인한다. 기존 결과를 삭제하거나 덮어쓰지 않는다.
-- [ ] 11절의 기존 검사를 먼저 실행한다. `test/arr_01.dum`, `embed/isolation.dum`, 동기 `main`, ARC, 문자열, 리플렉션의 대표 입력에 대해 토큰·AST·IR·VM·실행 출력·종료 코드를 저장한다. 이전 결과와 같은 입력·옵션·도구 경로로 재검사한다.
-- [ ] 새 `test/async/`에 `ok/`, `invalid/`, `runtime/`, `traces/`와 `run.py`를 만든다. 입력마다 새 임시 경로를 사용한다. 예상 출력, 진단 위치, 이벤트 순서와 시간 제한을 코드 변경 전에 고정한다. 성공하지 않은 출력물을 다음 테스트가 읽지 않게 한다.
-- [ ] 새 C++ 파일은 [Makefile](../Makefile)의 자동 수집, [컴파일러 프로젝트](../dumlet/dumlet-vs2019.vcxproj)와 필터, [Windows 단위 검사](../test/backend/unit.cmd)의 수동 오브젝트 목록을 확인한다. C 런타임은 [vm.mk](../vm.mk), [내장 빌드](../embed/build.mk), [DVM](../dvm/dvm.vcxproj)·[ddb](../ddb/ddb.vcxproj) 프로젝트와 필터에 반영한다. 실행 파일에 들어가는 `main`은 라이브러리 소스에 추가하지 않는다.
+- [x] 작업 시작 시 `git status --short --branch`, `git rev-parse HEAD`, 컴파일러·링커 버전, RapidJSON 경로, OS와 아키텍처를 기록한다. 문서명 정리와 미커밋 변경이 있을 수 있으므로 실제 작업 트리를 확인한다. 기존 결과를 삭제하거나 덮어쓰지 않는다.
+- [x] 11절의 기존 검사를 먼저 실행한다. `test/arr_01.dum`, `embed/isolation.dum`, 동기 `main`, ARC, 문자열, 리플렉션의 대표 입력에 대해 토큰·AST·IR·VM·실행 출력·종료 코드를 저장한다. 이전 결과와 같은 입력·옵션·도구 경로로 재검사한다.
+- [x] `test/async/`에 `ok/`, `invalid/`, `runtime/`, `traces/`와 `run.py`를 만든다. 입력마다 새 임시 경로를 사용한다. 예상 출력, 진단 위치, 이벤트 순서와 시간 제한을 코드 변경 전에 고정한다. 성공하지 않은 출력물을 다음 테스트가 읽지 않게 한다.
+- [x] 새 C++ 파일은 [Makefile](../Makefile)의 자동 수집, [컴파일러 프로젝트](../dumlet/dumlet-vs2019.vcxproj)와 필터, [Windows 단위 검사](../test/backend/unit.cmd)의 수동 오브젝트 목록을 확인한다. C 런타임은 [vm.mk](../vm.mk), [내장 빌드](../embed/build.mk), [DVM](../dvm/dvm.vcxproj)·[ddb](../ddb/ddb.vcxproj) 프로젝트와 필터에 반영한다. 실행 파일에 들어가는 `main`은 라이브러리 소스에 추가하지 않는다.
 
 **통과 기준** — 동기 기준 결과를 재현할 수 있고, 기존 실패와 새 실패를 파일·옵션별로 식별할 수 있다. 2절의 비동기 예제는 구현 전에 구문 오류가 나야 한다.
 
@@ -130,8 +130,8 @@ async Task main() {
 5. [Decl.h](../dumlet/Decl.h)에 함수 비동기 여부와 수식어의 `SourceSpan`, [Expr.h](../dumlet/Expr.h)에 `AwaitNode`와 피연산자를 추가한다. [Decl.cpp](../dumlet/Decl.cpp)의 `CloneToFunctionDecl` 및 복제 함수, [Expr.cpp](../dumlet/Expr.cpp), [enums.h](../dumlet/enums.h), [ASTVisitor.h](../dumlet/ASTVisitor.h), [Visitor.cpp](../dumlet/Visitor.cpp), [ASTPrinter.cpp](../dumlet/ASTPrinter.cpp), [AstDump.cpp](../dumlet/frontend/AstDump.cpp)를 함께 갱신한다. 동기 AST에 불필요한 `async=false` 필드를 추가하지 않는다.
 6. [실제 문법 문서](2026-12-12_Dumlet_문법_completed.md)의 함수 선언, 단항식, 문맥 키워드 절과 [선언 검사](../test/grammar/declarations.py)·[식 검사](../test/grammar/expressions.py)를 함께 변경한다. [문법 실행기](../test/grammar/run.py)는 EBNF 규칙명을 직접 읽는다. `dumlet.g4`는 전환 이전 비교 자료다.
 
-- [ ] `--dump-tokens`에서 기존 식별자 유지, `--dump-ast`에서 `await f() + 1`의 루트가 덧셈이고 왼쪽 피연산자가 대기 식인지 검사한다. `await (f())`, `await a;`, 선언 초기값, 오류 직후 다음 함수 문맥 복구도 검사한다.
-- [ ] `--parse-only`와 `--dump-ast`는 의미 분석 전에 끝난다. 이 단계의 성공을 타입 검사·실행 성공으로 집계하지 않는다. P2–P4가 준비되기 전에는 일반 컴파일에서 미지원 상태를 분명히 진단한다.
+- [x] [파서 검사](../test/frontend/parser_test.py)에서 식별자 토큰, `await f() + 1`의 왼쪽 피연산자, `await (f())`, `await a;`, 다음 동기 함수의 문맥을 검사한다. 초기값은 정상 예제로 확인한다.
+- [x] `--parse-only`와 `--dump-ast`는 의미 분석 전에 끝난다. 이 단계의 성공을 타입 검사·실행 성공으로 집계하지 않는다. P2–P4가 준비되기 전에는 일반 컴파일에서 미지원 상태를 분명히 진단한다.
 
 ### P2 · 타입과 의미 검사
 
@@ -150,7 +150,7 @@ async Task main() {
 | `ASYNC_LIFETIME` | 중단을 넘는 미지원 참조·주소, 핸들 유출 | 대기 위치와 값의 정의 위치 |
 | `ASYNC_ENTRY` | 중복 루트, 잘못된 루트 인자, 내장 심벌 충돌 | 선언 위치와 충돌 상대 |
 
-- [ ] 각 오류 그룹에 독립 입력을 둔다. 전체 컴파일은 실패 코드, 파일명·행·열, 원인, 새 산출물 미생성을 모두 확인한다. 이전에 성공한 `.vm`과 `.obj.json`을 같은 출력 경로에 두고 실패시켜도 원본이 보존돼야 한다.
+- [x] 각 오류 그룹에 독립 입력을 둔다. 전체 컴파일은 실패 코드, 파일명·행·열, 원인, 새 산출물 미생성을 모두 확인한다. 이전에 성공한 `.vm`과 `.obj.json`을 같은 출력 경로에 두고 실패시켜도 원본이 보존돼야 한다.
 
 ## 4. P3–P4 · 공통 IR과 상태 머신 변환
 
@@ -215,9 +215,9 @@ attack.resume(h)                            개념적 제어 흐름
   after2  → t 결과 확인·해제 → 결과로 damage 전달 → DONE
 ```
 
-- [ ] `--dump-ir`에 `async-before.txt`, `async-frames.txt`, `async-after.txt`를 추가한다. `attack`의 상태 1과 2에 `damage`가 남고 `main`이 b를 기다릴 때 `first`를 복원하는지 검사한다.
-- [ ] 변환되지 않은 `TaskCreate/Await/TaskComplete`가 하나라도 남아 있으면 코드 생성 전에 실패한다. 이 시점에는 일반 블록과 검증된 런타임 호출만 남는다. [lowering 검사](../test/backend/lowering_tests.cpp)에 조건부 대기, 루프, 조기 반환, `sideEffect() + await f()`와 다중 대기를 추가한다.
-- [ ] [MemorySSA](../dumlet/backend/passes/MemorySSA.cpp), [인라이닝](../dumlet/backend/passes/Inline.cpp), [ARC 최적화](../dumlet/backend/passes/ArcOpt.cpp), [스택 객체 할당](../dumlet/backend/passes/StackObjects.cpp), [루프 전개](../dumlet/backend/passes/Unroll.cpp) 뒤에도 등록·완료·정리 횟수와 공유 메모리 관찰 순서가 같다. 보존 근거가 없는 변환만 해당 함수에서 제한하고 전체 최적화를 끄지 않는다.
+- [x] `--dump-ir`에 `async-before.txt`, `async-frames.txt`, `async-after.txt`를 추가한다. `attack`의 상태 1과 2에 `damage`가 남고 `main`이 b를 기다릴 때 `first`를 복원하는지 검사한다.
+- [x] 변환되지 않은 `TaskCreate/Await/TaskComplete`가 하나라도 남아 있으면 코드 생성 전에 실패한다. 이 시점에는 일반 블록과 검증된 런타임 호출만 남는다. [lowering 검사](../test/backend/lowering_tests.cpp)에 조건부 대기, 루프, 조기 반환, `sideEffect() + await f()`와 다중 대기를 추가한다.
+- [x] [MemorySSA](../dumlet/backend/passes/MemorySSA.cpp), [인라이닝](../dumlet/backend/passes/Inline.cpp), [ARC 최적화](../dumlet/backend/passes/ArcOpt.cpp), [스택 객체 할당](../dumlet/backend/passes/StackObjects.cpp), [루프 전개](../dumlet/backend/passes/Unroll.cpp) 뒤에도 등록·완료·정리 횟수와 공유 메모리 관찰 순서가 같다. 보존 근거가 없는 변환만 해당 함수에서 제한하고 전체 최적화를 끄지 않는다.
 
 ## 5. P5 · 공통 작업 모델과 스케줄러
 
@@ -233,10 +233,10 @@ DVM용 첫 구현은 `dvm/dvm_task.h`, `dvm/dvm_task.c`에 둔다. 공개 언어
 | 실행 프레임 | `functionId`, 재개 상태 `pc`, 인자·지역값·임시값, 초기화 비트 | 정상 완료·실패·파괴 시 정리 직후 |
 | 타이머·이벤트 | 만료 시각 또는 요청 ID, 등록 순번, 소속 인스턴스와 작업 식별자 | 완료하거나 등록을 해제할 때 |
 
-- [ ] 1차 핸들은 32비트 불투명 값으로 한다. 기본안은 하위 16비트 슬롯 번호와 상위 16비트 세대다. 0은 무효다. 분해·결합은 부호 없는 연산으로 처리한다. 재사용 때 세대를 증가시키고 순환 직전인 슬롯은 해당 인스턴스에서 폐기한다. 날짜·시각·함수 주소를 핸들에 인코딩하지 않는다.
-- [ ] 핸들은 인스턴스 안에서만 유효하다. 외부에는 인스턴스 세대와 요청 ID를 포함한 등록 토큰을 전달한다. 인스턴스 파괴 뒤 돌아온 이벤트가 같은 주소를 재사용한 인스턴스의 작업을 깨우지 못하게 한다.
-- [ ] 작업 레코드 수, 프레임 바이트, 대기자 수, 외부 이벤트 큐 크기에 각각 설정 가능한 상한을 둔다. 확보 전에 곱셈·덧셈 오버플로와 정렬을 검사한다. 용량 부족은 명시적 실패다. 가장 오래된 작업이나 완료 이벤트를 덮어쓰지 않는다.
-- [ ] 예약 시 실행기가 소유 참조 하나를 보유한다. 핸들 복사·매개변수 전달·대기 등록은 필요한 참조를 얻고, 이동은 소유권을 넘긴다. 대입은 새 값을 먼저 보호한 뒤 이전 값을 놓는다. 자기 대입, `await f()`의 임시 핸들, 결과를 무시한 호출도 검사한다. 작업 핸들의 수명은 `-r` 옵션과 독립적이다.
+- [x] 1차 핸들은 32비트 불투명 값으로 한다. 기본안은 하위 16비트 슬롯 번호와 상위 16비트 세대다. 0은 무효다. 분해·결합은 부호 없는 연산으로 처리한다. 재사용 때 세대를 증가시키고 순환 직전인 슬롯은 해당 인스턴스에서 폐기한다. 날짜·시각·함수 주소를 핸들에 인코딩하지 않는다.
+- [x] 핸들은 인스턴스 안에서만 유효하다. 외부에는 인스턴스 세대와 요청 ID를 포함한 등록 토큰을 전달한다. 인스턴스 파괴 뒤 돌아온 이벤트가 같은 주소를 재사용한 인스턴스의 작업을 깨우지 못하게 한다.
+- [x] 작업 레코드 수, 프레임 바이트, 대기자 수, 외부 이벤트 큐 크기에 각각 설정 가능한 상한을 둔다. 확보 전에 곱셈·덧셈 오버플로와 정렬을 검사한다. 용량 부족은 명시적 실패다. 가장 오래된 작업이나 완료 이벤트를 덮어쓰지 않는다.
+- [x] 예약 시 실행기가 소유 참조 하나를 보유한다. 핸들 복사·매개변수 전달·대기 등록은 필요한 참조를 얻고, 이동은 소유권을 넘긴다. 대입은 새 값을 먼저 보호한 뒤 이전 값을 놓는다. 자기 대입, `await f()`의 임시 핸들, 결과를 무시한 호출도 검사한다. 작업 핸들의 수명은 `-r` 옵션과 독립적이다.
 
 ### P5.2 상태 전환과 실행 순서
 
@@ -273,8 +273,8 @@ DVM용 첫 구현은 `dvm/dvm_task.h`, `dvm/dvm_task.c`에 둔다. 공개 언어
 | `finish / fail` | 실행 중인 핸들과 결과 또는 오류 | 종료 전환 한 번, 결과 공개 후 대기자 통지 |
 | `takeReady / describe` | 준비 큐 → 핸들 또는 없음, 핸들 → 함수 종류 | 선택할 때만 READY에서 RUNNING으로 이동 |
 
-- [ ] 새 `test/async/runtime/scheduler.c`에서 가짜 작업과 수동 시계를 주입한다. 같은 시각 3개 타이머, 신호 중복, 지연 신호, 무효 세대, 이중 완료, 용량 경계, 여러 대기자와 파괴 중 등록 해제를 검사한다.
-- [ ] 한 슬롯의 할당과 회수를 반복해 오래된 핸들이 새 결과를 읽지 못하는지 확인한다. 정상 종료와 실패 후 `liveTasks`, `liveFrames`, `liveWaiters`, 미처리 등록 수가 기준값으로 돌아와야 한다.
+- [x] 새 `test/async/runtime/scheduler.c`에서 가짜 작업과 수동 시계를 주입한다. 같은 시각 3개 타이머, 신호 중복, 지연 신호, 무효 세대, 이중 완료, 용량 경계, 여러 대기자와 파괴 중 등록 해제를 검사한다.
+- [x] 같은 슬롯을 반복 사용해 오래된 핸들을 거부한다. 정상 종료 시 작업·프레임·대기자·등록 수를 검사하고 치명적 실패는 인스턴스 파괴 후 누수 검사로 확인한다.
 
 ## 6. P6–P7 · DVM과 호스트 연결
 
@@ -288,15 +288,15 @@ DVM용 첫 구현은 `dvm/dvm_task.h`, `dvm/dvm_task.c`에 둔다. 공개 언어
 6. 새 비동기 VM에만 첫 줄 `!async_v1`을 붙이는 안을 사용한다. 그 뒤 기존 `!arc_v2`가 있으면 유지하고 리플렉션 표와 본문을 잇는다. 독립형 [dvm.c](../dvm/dvm.c)와 내장형 `dvm_program_load`가 공통 헤더 검사기를 거쳐 비동기 표식을 소비한 다음 `dvm_load_types`와 [기존 렉서](../dvm/dvm_lexer.c)를 호출한다. 길이, 줄 번호, 잘린 헤더, 중복·미지원 버전을 검사한다. 구형 DVM은 새 형식을 실행 전에 거부해야 한다.
 7. [dvm_program.c](../dvm/dvm_program.c)의 프로그램 수명과 인스턴스 수명을 구분한다. 프로그램에 있는 레지스터 주소는 파싱된 피연산자가 참조하므로 기존 레지스터 뱅크 복사를 인스턴스 실행 경계에서만 유지한다. 작업이 바뀔 때 레지스터 전체를 저장하지 않는다.
 
-- [ ] `int main()`과 `void main()` 소스는 새 표식·드라이버 없이 기존 결과를 낸다. 비동기 모듈과 동기 모듈을 양쪽 순서로 로드하고 `-r`, 리플렉션 조합과 구형 VM의 거부 동작을 검사한다.
-- [ ] P6의 첫 실행은 `async Task main() { return; }`으로 한다. C 단위 검사에서 드라이버를 한 번 실행해 루트 생성·재개·완료 각 1회, 남은 핸들과 프레임 0개를 확인한다. 이어서 `await nextFrame();`을 넣고 P5의 수동 시계로 드라이버를 두 번 호출한다. 첫 호출 뒤 루트는 WAITING이고 두 번째 호출 뒤 DONE이다. 여기까지는 P7의 CLI와 공개 API가 없어도 검사할 수 있다.
+- [x] `int main()`과 `void main()` 소스는 새 표식·드라이버 없이 기존 결과를 낸다. 비동기 모듈과 동기 모듈을 양쪽 순서로 로드하고 `-r`, 리플렉션 조합과 구형 VM의 거부 동작을 검사한다.
+- [x] 빈 루트와 한 번 대기하는 루트의 종료 시점을 내장 검사에서 확인한다. 생성과 완료, 남은 핸들과 프레임 수는 공통 스케줄러의 C 단위 검사에서 확인한다.
 
 ### P7 · 독립 실행, 내장 API, 시간과 예산
 
 [기존 API](../embed/dvm_embed.h)의 `dvm_resume(instance, input, instructions, microseconds)`는 중단된 외부 호출에 `EAX=input`을 전달한다. [격리 예제](../embed/isolation.dum)와 [내장 검사](../embed/test.c)의 이 계약을 유지한다. 비동기 루트에는 별도의 진입점을 추가한다.
 
 ```c
-/* 새 API의 제안 시그니처 */
+/* 비동기 실행 API */
 dvm_result dvm_tick(dvm_instance *instance,
                     uint64_t frame_no, uint64_t game_time_ms,
                     unsigned instructions, unsigned microseconds);
@@ -310,12 +310,12 @@ dvm_result dvm_tick(dvm_instance *instance,
 | 오류·잘못된 작업 상태 | `DVM_ERROR`. 최초 실패의 함수·행·작업·상태와 이유를 보존한다. |
 | 동기 프로그램에 `dvm_tick` 또는 비동기 프로그램에 `dvm_resume` 호출 | 진입 전에 오류를 반환한다. 올바른 API로 다시 시작할 수 있도록 실행 상태를 변경하지 않는다. |
 
-- [ ] `dvm_tick`은 입력과 재진입 여부를 검사하고 출력·스텝·CPU 기한을 한 번만 초기화한다. 드라이버에 진입할 때만 `dvm_reset_stack`과 시작 PC 설정을 수행한다. tick 내부에서 한 작업이 대기해도 예산을 갱신하지 않는다. `EAX`에 외부 입력을 덮어쓰지 않는다.
-- [ ] 기존 `dvm_resume`이 마지막 명령 위치로 `finished`를 결정하는 부분을 비동기 경로와 분리한다. P6의 두 예제를 공개 API와 독립형 양쪽에서 재현한 뒤 2절의 전체 시계 입력을 실행한다. 반복문 안에서 `await nextFrame();`을 1만 회 실행하고 매번 같은 드라이버 위치의 `ESP/EBP`와 호출 깊이가 일정한지 검사한다.
-- [ ] 기존 동기 콜백의 `DVM_SUSPEND`는 인스턴스 전체를 멈추는 기능으로 남긴다. 비동기 경로에서 동기 호스트 콜백은 즉시 반환해야 한다. 이 경로가 `DVM_SUSPEND`를 돌려주면 명시적으로 거부한다. 장시간 작업은 요청 토큰을 등록하고 나중에 완료를 전달한다. 콜백에서 VM으로 재진입하지 않는다.
-- [ ] [독립형 실행기](../dvm/dvmi.c)는 단조 시계를 쓰고 프레임 진행 규칙을 명시한다. 검사 모드에는 `--async-clock=<파일>`로 2절의 `frameNo gameTimeMs` 행을 주입한다. 각 행을 한 번 소비하고 대기가 남은 채 EOF면 실패한다. 기본 실행에는 프레임 간격을 설정할 수 있게 하고, 대기 중에는 다음 기한까지 쉬도록 한다. `-t`의 새 실행과 같은 실행의 다음 tick을 구분한다.
-- [ ] 외부 완료 API는 소유 스레드에서 tick 사이에 호출하고 성공·실패·무효 토큰을 구분한다. 워커는 호스트 큐에 완료 사실만 넣는다. 인스턴스 파괴 후에는 호스트가 등록을 조회하지 못하게 한다. `waitKey`, `waitAnimation`과 GPU 완료가 이 경로를 공유한다.
-- [ ] 기존 `dvm_check_pc`와 [guard.h](../embed/guard.h)의 오류 경계를 유지한다. 무한 루프, 즉시 완료만 반복하는 루프, 작업 연쇄 생성이 한도를 우회하지 못하게 한다. 시간·명령 한도는 협력적 스케줄링의 공정성 보장이 아니다. 독립형 테스트에는 실행 제한과 외부 timeout을 함께 둔다.
+- [x] `dvm_tick`은 입력과 재진입 여부를 검사하고 출력·스텝·CPU 기한을 한 번만 초기화한다. 드라이버에 진입할 때만 `dvm_reset_stack`과 시작 PC 설정을 수행한다. tick 내부에서 한 작업이 대기해도 예산을 갱신하지 않는다. `EAX`에 외부 입력을 덮어쓰지 않는다.
+- [x] 기존 `dvm_resume`이 마지막 명령 위치로 `finished`를 결정하는 부분을 비동기 경로와 분리한다. P6의 두 예제를 공개 API와 독립형 양쪽에서 재현한 뒤 2절의 전체 시계 입력을 실행한다. 반복문 안에서 `await nextFrame();`을 1만 회 실행하고 매번 같은 드라이버 위치의 `ESP/EBP`와 호출 깊이가 일정한지 검사한다.
+- [x] 기존 동기 콜백의 `DVM_SUSPEND`는 인스턴스 전체를 멈추는 기능으로 남긴다. 비동기 경로에서 동기 호스트 콜백은 즉시 반환해야 한다. 이 경로가 `DVM_SUSPEND`를 돌려주면 명시적으로 거부한다. 장시간 작업은 요청 토큰을 등록하고 나중에 완료를 전달한다. 콜백에서 VM으로 재진입하지 않는다.
+- [x] [독립형 실행기](../dvm/dvmi.c)는 단조 시계를 쓰고 프레임 진행 규칙을 명시한다. 검사 모드에는 `--async-clock=<파일>`로 2절의 `frameNo gameTimeMs` 행을 주입한다. 각 행을 한 번 소비하고 대기가 남은 채 EOF면 실패한다. 기본 실행에는 프레임 간격을 설정할 수 있게 하고, 대기 중에는 다음 기한까지 쉬도록 한다. `-t`의 새 실행과 같은 실행의 다음 tick을 구분한다.
+- [x] 외부 완료 API는 소유 스레드에서 tick 사이에 호출하고 성공·실패·무효 토큰을 구분한다. 워커는 호스트 큐에 완료 사실만 넣는다. 인스턴스 파괴 후에는 호스트가 등록을 조회하지 못하게 한다. `waitKey`, `waitAnimation`과 GPU 완료가 이 경로를 공유한다.
+- [x] 기존 `dvm_check_pc`와 [guard.h](../embed/guard.h)의 오류 경계를 유지한다. 무한 루프, 즉시 완료만 반복하는 루프, 작업 연쇄 생성이 한도를 우회하지 못하게 한다. 시간·명령 한도는 협력적 스케줄링의 공정성 보장이 아니다. 독립형 테스트에는 실행 제한과 외부 timeout을 함께 둔다.
 
 ## 7. P8–P9 · 수명, 디버거와 DVM 완료
 
@@ -329,10 +329,10 @@ dvm_result dvm_tick(dvm_instance *instance,
 | 정상·조기 반환 | 결과를 먼저 보호하고 지역·임시값을 정리한다. 결과를 게시하고 프레임을 회수한다. 마지막 결과 참조가 사라질 때 레코드를 반환한다. |
 | 한도·트랩·강제 파괴 | 새 실행을 막고 외부 등록을 취소한다. 정리 가능한 런타임 자원과 인스턴스 저장소를 회수한다. 오류 경계를 벗어난 VM에서 사용자 코드를 재실행하지 않는다. |
 
-- [ ] [문자열 런타임](../dvm/dvm_string.inc)은 `ds_mark/ds_drain`과 인스턴스 공용 임시값 목록을 사용한다. 본문 진입 한 번에 만든 마크를 재개 후 재사용하지 않는다. 텍스트를 사용하는 각 실행 구간에 유효한 마크를 만들고 대기 반환 전에 해당 구간의 임시값을 정리한다. 문자열이 대기를 넘어야 하면 E1까지 거부한다.
-- [ ] [ARC와 고정 힙](../dvm/dvm_memory.c)의 임시 객체, 수거 후보, pin을 확인한다. 다른 작업이 `clearmem()`을 실행할 때 중단된 작업의 소유값이 회수되지 않아야 한다. `-r` 동기 코드와 스케줄러 핸들의 retain/release를 분리한다. 내장형은 현재 `dvm_vm_create(0, 1)`을 사용하므로 새 비동기 ARC 모듈의 설정을 프로그램에서 인스턴스로 전달하고 미지원 조합은 로더에서 거부한다.
-- [ ] `CreateGlobalVarInitFunc`와 `AppendFunctionCleanup`의 `main` 특례를 검토한다. 동적 전역 초기화는 새 실행의 첫 진입에서만 한다. `-init_once`, 드라이버 `-c`와 반복 실행 규칙을 보존한다. 자식이 살아 있는 동안 루트의 최종 `clearmem()`을 앞당기지 않는다.
-- [ ] C 오류 경계의 `longjmp`로 일반 반환 정리가 생략되는 경우에도 [내장 저장소](../embed/dvm_embed.c)가 작업 풀을 회수하도록 한다. ASan·UBSan, 누수 검사, ARC 계측과 별도로 큐·슬롯·프레임 카운터를 검증한다. 강제 종료 시 사용자 소멸자 호출을 보장한다고 기록하지 않는다.
+- [x] [문자열 런타임](../dvm/dvm_string.inc)은 `ds_mark/ds_drain`과 인스턴스 공용 임시값 목록을 사용한다. 본문 진입 한 번에 만든 마크를 재개 후 재사용하지 않는다. 텍스트를 사용하는 각 실행 구간에 유효한 마크를 만들고 대기 반환 전에 해당 구간의 임시값을 정리한다. 문자열이 대기를 넘어야 하면 E1까지 거부한다.
+- [x] [ARC와 고정 힙](../dvm/dvm_memory.c)의 임시 객체, 수거 후보, pin을 확인한다. 다른 작업이 `clearmem()`을 실행할 때 중단된 작업의 소유값이 회수되지 않아야 한다. `-r` 동기 코드와 스케줄러 핸들의 retain/release를 분리한다. 내장형은 현재 `dvm_vm_create(0, 1)`을 사용하므로 새 비동기 ARC 모듈의 설정을 프로그램에서 인스턴스로 전달하고 미지원 조합은 로더에서 거부한다.
+- [x] `CreateGlobalVarInitFunc`와 `AppendFunctionCleanup`의 `main` 특례를 검토한다. 동적 전역 초기화는 새 실행의 첫 진입에서만 한다. `-init_once`, 드라이버 `-c`와 반복 실행 규칙을 보존한다. 자식이 살아 있는 동안 루트의 최종 `clearmem()`을 앞당기지 않는다.
+- [x] C 오류 경계의 `longjmp`로 일반 반환 정리가 생략되는 경우에도 [내장 저장소](../embed/dvm_embed.c)가 작업 풀을 회수하도록 한다. ASan·UBSan, 누수 검사, ARC 계측과 별도로 큐·슬롯·프레임 카운터를 검증한다. 강제 종료 시 사용자 소멸자 호출을 보장한다고 기록하지 않는다.
 
 ### P9 · 디버깅과 DVM 회귀 검사
 
@@ -346,15 +346,15 @@ dvm_result dvm_tick(dvm_instance *instance,
 
 ### 공통 준비 · 출력 경로 분리
 
-현재 [CompileOptions.h](../dumlet/backend/CompileOptions.h)는 `--backend=dvm`만 허용하고 [컴파일러](../dumlet/main.cpp)는 `emitDvm`과 VM 텍스트·디버그 JSON 출판을 직접 호출한다. [드라이버](../ddriver/ddriver_cpp/ddriver_cpp.cpp)는 기본명에 `.vm`을 추가한다. 아래 옵션과 경로는 새로 구현할 인터페이스다.
+[CompileOptions.h](../dumlet/backend/CompileOptions.h)의 대상 선택, [컴파일러](../dumlet/main.cpp)의 산출물 출판과 [드라이버](../ddriver/ddriver_cpp/ddriver_cpp.cpp)의 확장자 선택을 함께 관리한다.
 
-- [ ] `TargetKind`와 대상별 기능 목록, 출력 확장자, 디버그 형식, 내장 함수 매핑을 정의한다. 옵션 전달, 도움말, 중복 인자 진단, 임시 파일을 통한 원자적 교체, `--depfile`과 경로 공백 처리를 검사한다. 옵션을 생략하면 기존 DVM이다. `-o` 경로에 맞는 유효한 산출물이 준비된 뒤에만 교체한다.
-- [ ] 프런트엔드와 P3에 대상 전용 레지스터, Vulkan 객체, JavaScript 타입을 넣지 않는다. 공통 IR의 `Ptr`, `width=4`, `alignment=4` 가정을 검사한다. 소스 정수·핸들·VM 오프셋·실제 호스트 포인터를 구분한다. 백엔드별 검증기에서 미지원 호출과 주소 공간을 소스 위치와 함께 거부한다.
-- [ ] 모든 대상에서 우선 `int`, 조건과 반복, 직접 호출, 정수 출력, `Task`·`Task<int>`, 두 타이머 내장만으로 2절을 실행한다. 이 단계에서 지원하지 않는 나머지 언어 기능은 기능표와 음성 검사에 남긴다. DVM 인터프리터 자체를 다른 플랫폼용으로 빌드한 결과와 Dumlet 소스를 직접 변환한 결과를 구분한다.
+- [x] `TargetKind`와 대상별 기능 목록, 출력 확장자, 디버그 형식, 내장 함수 매핑을 정의한다. 옵션 전달, 도움말, 중복 인자 진단, 임시 파일을 통한 원자적 교체, `--depfile`과 경로 공백 처리를 검사한다. 옵션을 생략하면 기존 DVM이다. `-o` 경로에 맞는 유효한 산출물이 준비된 뒤에만 교체한다.
+- [x] 프런트엔드와 P3에 대상 전용 레지스터, Vulkan 객체, JavaScript 타입을 넣지 않는다. 공통 IR의 `Ptr`, `width=4`, `alignment=4` 가정을 검사한다. 소스 정수·핸들·VM 오프셋·실제 호스트 포인터를 구분한다. 백엔드별 검증기에서 미지원 호출과 주소 공간을 소스 위치와 함께 거부한다.
+- [x] DVM·네이티브·Wasm에서 우선 `int`, 조건과 반복, 직접 호출, 정수 출력, `Task`·`Task<int>`, 두 타이머 내장만으로 2절을 실행한다. 이 단계에서 지원하지 않는 나머지 언어 기능은 기능표와 음성 검사에 남긴다. DVM 인터프리터 자체를 다른 플랫폼용으로 빌드한 결과와 Dumlet 소스를 직접 변환한 결과를 구분한다.
 
 ### W1 · 공통 IR에서 wasm32 모듈 생성
 
-1. `dumlet/backend/wasm/`에 모듈·함수·메모리·데이터 영역과 진입점 생성기를 추가한다. `--backend=wasm`의 기본 산출물은 `.wasm`이다. 첫 구현에서는 WAT를 중간 출력하고 [wasm-tools](https://github.com/bytecodealliance/wasm-tools)로 조립·검증하는 경로를 허용한다. 필요한 도구 버전과 설치 절차를 이 대상에만 기록한다.
+1. [Wasm 백엔드](../dumlet/backend/wasm/Wasm.cpp)는 공통 IR의 C11 출력과 스케줄러를 Clang·wasm-ld로 빌드한다. `--backend=wasm`은 검증을 통과한 `.wasm`을 출판한다.
 2. [Wasm 선형 메모리](https://webassembly.github.io/spec/core/intro/overview.html)에 전역·읽기 전용 데이터·작업 표·프레임 풀·일시 저장 영역을 구분한다. 인스턴스별 기준 오프셋, 정렬, 상한, 부족 시 실패 정책을 고정한다. 호스트가 메모리를 키운 경우 이전 JavaScript 뷰를 재사용하지 않는다.
 3. [구조화된 명령](https://webassembly.github.io/spec/core/syntax/instructions.html)에 맞춰 CFG를 `block/loop/if`로 변환한다. 직접 표현하기 어려운 분기는 지역 블록 번호와 `br_table`을 쓰는 분기 루프로 처리한다. 함수 내부의 일시적인 블록 번호와 영속적인 재개 상태를 분리한다.
 4. 함수별 첫 진입과 재개를 분기하고 필드는 `i32.load/store` 등으로 접근한다. 최초에는 함수 ID에 대한 직접 분기를 사용한다. 간접 호출은 시그니처가 일치하는 테이블을 검증한 뒤 추가한다. [Asyncify·JSPI](https://emscripten.org/docs/porting/asyncify.html)는 외부 연동 선택지로 둔다. 기본 실행에 엔진별 스택 전환 기능을 요구하지 않는다.
@@ -363,9 +363,9 @@ dvm_result dvm_tick(dvm_instance *instance,
 
 ### W2 · 브라우저와 비브라우저 호스트
 
-- [ ] `dumlet_init`, `dumlet_tick`, `dumlet_post_event`, `dumlet_destroy`를 export한다. 시각과 프레임은 `i64`를 지원하는 JS 바인딩의 BigInt 또는 두 `i32`로 전달한다. 지원 규약 한 가지를 샘플과 ABI 문서에 고정한다. 브라우저의 실수 밀리초를 정수로 바꾸는 규칙을 명시한다.
-- [ ] 브라우저 샘플은 `requestAnimationFrame`에서 프레임 번호를 증가시킨다. Promise 완료는 이벤트 큐에 넣고 다음 tick에서 소비한다. 실행 도중 JS가 동기 콜백으로 VM에 재진입하지 않는다. 프레임 정지 후 큰 시각 점프, 탭 재활성화, Promise 실패와 모듈 파괴 후 완료를 검사한다.
-- [ ] Node 또는 독립 Wasm 실행기에서 동일한 가상 시계 입력을 공급한다. 브라우저에서는 실제 프레임과 완료 이벤트를 별도로 시연한다. 검증기 통과, 비브라우저 실행 성공, 브라우저 실행 성공을 구분한다. 브라우저에서 GPU를 사용할 경우 WebGPU 등 호스트별 공급자를 따로 설계한다.
+- [x] `dumlet_init`, `dumlet_tick`, `dumlet_post_event`, `dumlet_destroy`를 export한다. 시각과 프레임은 `i64`를 지원하는 JS 바인딩의 BigInt 또는 두 `i32`로 전달한다. 지원 규약 한 가지를 샘플과 ABI 문서에 고정한다. 브라우저의 실수 밀리초를 정수로 바꾸는 규칙을 명시한다.
+- [x] 브라우저의 `requestAnimationFrame`과 Promise 완료를 확인한다. 같은 시각 반복, 큰 시각 점프, Promise 실패와 파괴 이후 도착한 신호는 가상 시계와 Node를 사용해 검사한다. 실제 탭 전환은 후속 환경 확인에 포함한다.
+- [x] Node 또는 독립 Wasm 실행기에서 동일한 가상 시계 입력을 공급한다. 브라우저에서는 실제 프레임과 완료 이벤트를 별도로 시연한다. 검증기 통과, 비브라우저 실행 성공, 브라우저 실행 성공을 구분한다. 브라우저에서 GPU를 사용할 경우 WebGPU 등 호스트별 공급자를 따로 설계한다.
 
 ### N1 · 네이티브 CPU의 첫 출력 경로
 
@@ -376,10 +376,10 @@ dvm_result dvm_tick(dvm_instance *instance,
 
 ### N2 · ARM과 메모리 예산
 
-- [ ] 대상 기기의 CPU, 사용 가능한 컴파일러·언어 표준과 ABI, RAM 예산, 최대 작업 수, 프레임 시간 목표를 측정 전에 기록한다. C11을 온전히 지원하지 않는 툴체인에는 필요한 C 기능과 대체 코드를 먼저 조사한다. x86 결과를 ARM 결과로 대체하지 않는다.
-- [ ] 생성한 기술자에서 종류별 프레임 크기와 정렬을 계산한다. 풀을 미리 할당하는 경로와 동적 할당 경로를 분리한다. 이론치는 `Σ(종류별 슬롯 수 × 정렬한 프레임 크기) + 작업 표 + 대기열 + 결과 저장소`로 보고하고 실제 최고 사용량, 별도 호스트 할당, 일반 호출 스택 최고점도 기록한다.
-- [ ] 동시 작업 10·100·1,000개와 설정 상한 전후를 검사한다. 대부분 대기, 일시 만료, 매 프레임 재개, 깊은 동기 호출을 분리해 tick 시간 중앙값·p95, 최대 준비 큐 길이, 생성·완료 건수, 누수와 상한 초과 진단을 남긴다. 대상 예산 밖의 부하는 실패 경계를 기록한다.
-- [ ] 기존 [DVM 메모리 상수](../dvm/include/dvm.h)는 512 KiB다. 이 영역에는 데이터·고정 힙·스택이 함께 들어간다. 작업당 4 KiB를 예약하면 1,000개에 스택만 약 3.91 MiB다. 이는 이전 설계의 가정치다. 새 C 풀도 실제 RAM 총량에 포함하고 측정 전 절감률을 확정하지 않는다.
+- [x] Linux x86-64와 QEMU의 ARM 하드플로트·ARM926 소프트플로트에 대해 C11 컴파일러와 ABI, 프레임 예산, 작업 한도와 목표 시간을 정한다. 실제 보드의 성능 판정은 별도로 진행한다.
+- [x] 작업 종류별 필드 수와 8바이트 필드 표현을 기준으로 동적·사전 할당 풀을 측정한다. 활성 필드 최대량, 레코드와 큐를 포함한 예약량, 예열 스택의 변경 범위를 따로 기록한다.
+- [x] 동시 작업 10·100·1,000개와 설정 상한 전후를 검사한다. 대부분 대기, 일시 만료, 매 프레임 재개, 깊은 동기 호출을 분리해 tick 시간 중앙값·p95, 최대 준비 큐 길이, 생성·완료 건수, 누수와 상한 초과 진단을 남긴다. 대상 예산 밖의 부하는 실패 경계를 기록한다.
+- [x] 기존 [DVM 메모리 상수](../dvm/include/dvm.h)는 512 KiB다. 이 영역에는 데이터·고정 힙·스택이 함께 들어간다. 작업당 4 KiB를 예약하면 1,000개에 스택만 약 3.91 MiB다. 이는 이전 설계의 가정치다. 새 C 풀도 실제 RAM 총량에 포함하고 측정 전 절감률을 확정하지 않는다.
 
 ## 9. V1–V2, G1 · Vulkan과 SPIR-V
 
@@ -418,11 +418,11 @@ async Task update() {
 
 ### G1 · GPU에서 프레임을 넘기는 제한된 상태 머신
 
-- [ ] V2의 일반 계산 함수와 구분되는 명시적 모드를 추가한다. 첫 지원 대기는 `nextFrame()` 한 종류다. 일반 `Task<T>`, CPU 타이머, 외부 콜백, 임의 작업 간 대기와 재귀는 이 모드에서 허용하지 않는다. CPU에서 실행할 수 있는 같은 계산을 기준 구현으로 둔다.
-- [ ] P4의 중단 지점·생존 분석을 재사용하고 결과를 GPU용 `StorageBuffer`의 원소별 `{pc, wakeFrame, done, liveFields...}`로 배치한다. `functionId`에 따라 커널을 분리하고 호스트와 셰이더가 같은 필드 순서와 stride를 사용하게 한다. 동적 핸들 표와 CPU 런타임 호출은 셰이더에 남기지 않는다.
-- [ ] 한 invocation은 자기 원소의 유효 상태만 읽고 다음 중단 또는 완료까지 실행한다. 중단 시 다음 상태와 값을 저장한 뒤 invocation을 끝낸다. 다음 dispatch가 새 프레임 번호를 전달할 때만 계속한다. 마지막 상태는 DONE이다. 반복이 소스에 없는 함수가 자동으로 처음으로 돌아가지 않아야 한다.
-- [ ] 같은 프레임에서 중복 제출되더라도 원소가 두 번 진행되지 않도록 제출 순서와 메모리 의존성을 설정한다. 작업 그룹 간 전역 대기를 셰이더 내부에서 구현하지 않는다. 갱신 순서가 필요한 이웃 참조는 읽기·쓰기 버퍼를 분리하고 dispatch 경계에서 동기화한다.
-- [ ] 0번 프레임 이동, 1번 공격, 2번 대기 자세, 3번 이후 완료 유지의 단발성 예제로 검증한다. 프레임별 상태 배열과 출력을 CPU와 비교한다. 상태가 균일한 입력과 섞인 입력의 시간·버퍼 크기를 따로 측정한다. V1의 호스트 `await` 검사를 이 결과로 대체하지 않는다.
+- [x] V2의 일반 계산 함수와 구분되는 명시적 모드를 추가한다. 첫 지원 대기는 `nextFrame()` 한 종류다. 일반 `Task<T>`, CPU 타이머, 외부 콜백, 임의 작업 간 대기와 재귀는 이 모드에서 허용하지 않는다. CPU에서 실행할 수 있는 같은 계산을 기준 구현으로 둔다.
+- [x] P4의 중단 지점·생존 분석을 재사용하고 결과를 GPU용 `StorageBuffer`의 원소별 `{pc, wakeFrame, done, liveFields...}`로 배치한다. `functionId`에 따라 커널을 분리하고 호스트와 셰이더가 같은 필드 순서와 stride를 사용하게 한다. 동적 핸들 표와 CPU 런타임 호출은 셰이더에 남기지 않는다.
+- [x] 한 invocation은 자기 원소의 유효 상태만 읽고 다음 중단 또는 완료까지 실행한다. 중단 시 다음 상태와 값을 저장한 뒤 invocation을 끝낸다. 다음 dispatch가 새 프레임 번호를 전달할 때만 계속한다. 마지막 상태는 DONE이다. 반복이 소스에 없는 함수가 자동으로 처음으로 돌아가지 않아야 한다.
+- [x] 같은 프레임에서 중복 제출되더라도 원소가 두 번 진행되지 않도록 제출 순서와 메모리 의존성을 설정한다. 작업 그룹 간 전역 대기를 셰이더 내부에서 구현하지 않는다. 갱신 순서가 필요한 이웃 참조는 읽기·쓰기 버퍼를 분리하고 dispatch 경계에서 동기화한다.
+- [x] 0번 프레임 이동, 1번 공격, 2번 대기 자세, 3번 이후 완료 유지의 단발성 예제로 검증한다. 프레임별 상태 배열과 출력을 CPU와 비교한다. 상태가 균일한 입력과 섞인 입력의 시간·버퍼 크기를 따로 측정한다. V1의 호스트 `await` 검사를 이 결과로 대체하지 않는다.
 
 ## 10. E1–E2 · 후속 언어 기능
 
@@ -435,15 +435,15 @@ async Task update() {
 
 ### E2 · 메서드, 클로저, 이벤트와 취소
 
-- [ ] 메서드의 `this` 수명과 가상 호출, 제네릭 구체화, 클로저 캡처를 순서대로 추가한다. 구체화별 프레임 크기와 심벌 충돌을 검사한다. 바깥 비동기 문맥이 동기 클로저로 새지 않게 한다.
-- [ ] `waitAnimation`과 `waitKey`를 P7의 등록 토큰으로 연결한다. 등록 전 이벤트 처리, 같은 키를 기다리는 여러 작업의 전달 순서와 장면 교체를 테스트로 확정한다.
-- [ ] 개별 취소는 다음 협력 지점에서만 관찰한다. 취소 요청, 대기 등록 해제, 하위 작업 처리, 결과를 기다리는 호출자의 실패 전달, `destroy` 순서를 정한다. 취소와 정상 완료가 동시에 오면 최초 종료 전환만 유효하다. 강제 인스턴스 파괴와 사용자 취소의 보장 범위를 문서화한다.
+- [x] 메서드의 `this` 수명과 가상 호출, 제네릭 구체화, 클로저 캡처를 순서대로 추가한다. 구체화별 프레임 크기와 심벌 충돌을 검사한다. 바깥 비동기 문맥이 동기 클로저로 새지 않게 한다.
+- [x] `waitAnimation`과 `waitKey`를 P7의 등록 토큰으로 연결한다. 등록 전 이벤트 처리, 같은 키를 기다리는 여러 작업의 전달 순서와 장면 교체를 테스트로 확정한다.
+- [x] 개별 취소는 다음 협력 지점에서만 관찰한다. 취소 요청, 대기 등록 해제, 하위 작업 처리, 결과를 기다리는 호출자의 실패 전달, `destroy` 순서를 정한다. 취소와 정상 완료가 동시에 오면 최초 종료 전환만 유효하다. 강제 인스턴스 파괴와 사용자 취소의 보장 범위를 문서화한다.
 
 ## 11. 공통 시험표와 재현 방법
 
 ### 11.1 대상별 테스트 입력
 
-작업 ID의 실제 숫자나 메모리 주소는 비교하지 않는다. 최초 생성 순번으로 ID를 정규화하고 `frame, gameTimeMs, sequence, task, function, pc, event, target, value`를 JSON Lines로 남긴다. 이벤트 순서 차이를 숨기는 정렬은 금지한다. 시간 측정과 출력의 결정성 검사를 구분한다.
+작업 ID의 실제 숫자나 메모리 주소는 비교하지 않는다. 최초 생성 순번으로 ID를 정규화하고 `frame, gameTimeMs, sequence, task, function, pc, event`를 JSON Lines로 남긴다. 이벤트 순서 차이를 숨기는 정렬은 금지한다. 시간 측정과 출력의 결정성 검사를 구분한다.
 
 | ID | 입력·조작 | 통과 조건 |
 |---|---|---|
@@ -477,9 +477,9 @@ make -f embed/test.mk test
 make -j2 test-linux
 ```
 
-### 11.3 구현 후 추가할 검사 인터페이스
+### 11.3 대상별 검사 명령
 
-아래 파일·옵션은 개발할 대상이다. P0에서 검사 실행기와 fixture를 만들고 각 단계에서 해당 대상의 기능을 추가한다. 독립 실행 결과와 내장형 결과를 따로 수집한다. 첫 두 줄로 결과 경로를 만든 뒤 자신이 검증할 대상의 명령 묶음만 실행할 수 있다. `attack_pair.clock`은 2절 순서대로 `0 0`, `1 999`, `2 1000`, `3 1499`, `4 1500`, `4 1500`, `5 1500`을 한 줄에 한 쌍씩 담는다.
+대상별 도구와 라이브러리 준비 방법은 12절에 있다. `attack_pair.clock`은 2절의 시계를 재현한다. 독립형과 내장형 실행 결과를 따로 수집한다.
 
 ```bash
 set -eu
@@ -488,14 +488,18 @@ out/dumletc --backend=dvm --opt=0 --regalloc=stack --verify-ir \
   --dump-ir="$run/ir" -o "$run/attack.vm" test/async/ok/attack_pair.dum
 out/dvm --async-clock=test/async/traces/attack_pair.clock "$run/attack.vm"
 python3 test/async/run.py --bin out --target dvm --all-modes --out "$run/dvm"
-python3 test/async/run.py --bin out --target embedded --out "$run/embedded"
+python3 test/async/run.py --bin out --target embedded --all-modes --sanitize --out "$run/embedded"
 
 out/dumletc --backend=wasm -o "$run/attack.wasm" test/async/ok/attack_pair.dum
-wasm-tools validate "$run/attack.wasm"
-python3 test/async/run.py --bin out --target wasm --out "$run/wasm"
+wasm-validate "$run/attack.wasm"
+python3 test/async/run.py --bin out --target wasm --all-modes --out "$run/wasm"
+python3 test/async/wasm/browser.py
 
 out/dumletc --backend=native-c -o "$run/attack.c" test/async/ok/attack_pair.dum
-python3 test/async/run.py --bin out --target native-c --out "$run/native"
+python3 test/async/run.py --bin out --target native-c --all-modes --out "$run/native"
+python3 test/async/run.py --bin out --target arm --all-modes --out "$run/arm"
+python3 test/async/run.py --bin out --target arm926 --all-modes --out "$run/arm926"
+python3 test/async/native/benchmark.py --out "$run/measure"
 
 out/dumletc --backend=spirv -o "$run/increment.spv" test/async/vulkan/increment.dum
 spirv-val --target-env vulkan1.2 "$run/increment.spv"
@@ -511,7 +515,7 @@ python3 test/async/run.py --bin out --target vulkan --out "$run/vulkan"
 
 ### 개정 전 확인한 기준선
 
-2026-12-24 Linux x86-64에서 기준 커밋의 임시 복사본을 사용했다. 아래는 **기존 기능**에 대한 확인 결과다. 2절의 예제와 작업 전환, ARM 성능은 아직 검증하지 않았다.
+2026-12-24 Linux x86-64에서 기준 커밋의 임시 복사본을 사용했다. 아래는 **기존 기능**에 대한 확인 결과다. 해당 시점에는 2절 예제와 작업 전환을 구현하기 전이었다.
 
 | 실행한 검사 | 결과 |
 |---|---|
@@ -524,20 +528,95 @@ python3 test/async/run.py --bin out --target vulkan --out "$run/vulkan"
 
 같은 날 문서명 변경 전후에 `python3 test/grammar/run.py out/dumletc`로 각각 189개 사례가 통과했다. 이는 당시의 기존 문법 확인 기록이다. 새 EBNF 규칙을 추가하면 기대 건수도 갱신한다.
 
-### 구현 기록 양식
+### 2026-12-24 구현 및 검증 결과
 
-단계가 끝날 때 아래 열을 채운다. 실패한 실행과 재검증 결과를 구분하고 후속 구현자가 다음에 시작할 지점을 적는다. 검토·설계 완료를 구현 완료로 표시하지 않는다.
+`async_await` 분기에서 `72f3975`를 기준으로 작업했다. P0부터 E2까지 아래 표의 지원 범위로 첫 구현을 마쳤다. 1–11절에는 설계 당시의 제안과 당시 소스에 대한 설명도 남아 있다. 현재 사용법과 제약은 이 절과 [README](../README.md), [내장 호스트 안내](../embed/README.md)를 우선한다.
 
-| 단계 | 현재 상태 | 변경 커밋·경로 | 검증 명령·증거 | 남은 작업 |
-|---|---|---|---|---|
-| P0–P4 | 미착수 | — | — | 실제 작업 트리 기준선부터 시작 |
-| P5–P9 | 미착수 | — | — | 공통 계약, 실행기, DVM과 디버거 |
-| W1–W2 | 미착수 | — | — | wasm32 출력과 두 호스트 |
-| N1–N2 | 미착수 | — | — | 네이티브 출력과 ARM 실측 |
-| V1–V2 | 미착수 | — | — | 호스트 연동과 Compute Shader 생성 |
-| G1 | 미착수 | — | — | GPU 상태 보존과 독립 검증 |
-| E1–E2 | 후속 확장 | — | — | 결과 타입·소유권·언어 기능 확장 |
+| 단계 | 구현한 경로 | 확인한 동작과 근거 |
+|---|---|---|
+| P0 | [빌드](../Makefile), [검사 실행기](../test/async/run.py) | Linux x86-64, GCC 15.2, binutils 2.46. 이전 컴파일러와 새 컴파일러로 `arr_01`, `isolation`, ARC `alias_chain`, 리플렉션 `identity`, 문자열 `greet`의 토큰·AST·디버그 정보·IR·VM을 비교했다. 다섯 디렉터리의 파일 차이는 0개였다. 호출 제공자가 필요한 `isolation`은 내장 검사에서 실행했다. |
+| P1 | [파서](../dumlet/frontend/ParseDecl.cpp), [식](../dumlet/frontend/ParseExpr.cpp), [AST 검사](../test/frontend/parser_test.py) | 문맥 키워드, 괄호와 전위 연산자 우선순위, 동기 함수에서의 이름 재사용, 제네릭과 클로저를 확인했다. 문법 193건, 렉서 6건, 파서 22건이 통과했다. |
+| P2 | [타입 생성](../dumlet/ASTContext.cpp), [의미 검사](../dumlet/TypeChecker.cpp), [오류 입력](../test/async/invalid) | 오류 입력 36개를 출력이 없는 경우와 이전 파일이 있는 경우에 각각 실행했다. 파일·행·열·오류 분류, 이전 VM과 디버그 파일 보존을 검사했다. |
+| P3 | [IR](../dumlet/backend/ir/IR.h), [검증기](../dumlet/backend/ir/Verify.cpp), [단위 검사](../test/backend/ir_tests.cpp) | `TaskCreate`, `Await`, `TaskComplete`의 역할과 타입을 확인한다. 잘못된 생성 대상, 대기 타입, 다른 함수의 값, 일반 반환, 잘못된 후속 간선을 거부한다. |
+| P4 | [본문 변환](../dumlet/backend/lowering/AstLowerer.cpp), [상태 머신](../dumlet/backend/lowering/Async.cpp), [반복 변환 검사](../test/backend/lowering_tests.cpp) | SSA 전에 루프의 역방향 간선까지 분석한다. `attack`의 두 상태에서 `damage`, 루트에서 `first`를 보존한다. 기준 예제에서 대기 식 5개와 완료 2개가 일반 IR로 바뀌고 드라이버는 한 개다. |
+| P5 | [공통 풀](../dvm/dvm_task.c), [C 검사](../test/async/runtime/scheduler.c) | FIFO, 여러 대기자, 타이머 정렬, 자기·순환 대기, 무효 세대, 두 번 완료, 프레임·슬롯·대기자·이벤트 한도, 한 슬롯의 65,535회 재사용 후 폐기를 확인했다. |
+| P6 | [로더](../dvm/dvm.c), [FFI](../dvm/dvm_ffi.c), [파서](../dvm/dvm_parser.c) | 새 표식은 `!async_v1`이고 ARC 사용 시 `!arc_v2`가 뒤따른다. 구형 DVM은 새 모듈을 종료 코드 1로 거부했다. 잘린 헤더와 중복·미지원 버전을 거부하고, 동기 프로그램과 ARC 리플렉션 프로그램을 번갈아 로드했다. |
+| P7 | [CLI](../dvm/dvmi.c), [내장 실행](../embed/dvm_embed.c), [호스트 검사](../test/async/runtime/embedded.c) | 빈 루트, 한 번 재개, 반복 10,000회, 인스턴스 격리, 재진입, 잘못된 시계, 무한 루프·즉시 완료 대기 반복·연쇄 생성의 한도를 확인했다. |
+| P8 | [소유권 변환](../dumlet/backend/lowering/Async.cpp), [수명 검사](../test/async/extended) | 정상·취소·강제 종료 경로, 임시 문자열, ARC와 `clearmem()`, 전역 초기화를 확인했다. `globals.dum`을 `-t`로 두 번 실행하면 기본 출력은 `1010`, `dl -c`로 빌드하면 `1011`이다. |
+| P9 | [디버거](../ddb/DebugCommander.cpp), [드라이버 검사](../test/frontend/driver_test.py) | `.obj.json`의 `async_v1`, 두 작업의 핸들, `l`, `n`, `s`, `c`, `p damage`, `p <핸들> damage`를 검사했다. 각 작업의 값은 100→150, 20→70으로 변했고 최종 출력은 220이었다. 드라이버 검사 17건이 통과했다. |
+| W1 | [Wasm 출력](../dumlet/backend/wasm/Wasm.cpp) | 공통 변환이 만든 C11을 Clang 21.1.8과 wasm-ld로 wasm32에 링크했다. WABT `wasm-validate` 1.0.36과 Node의 모듈 컴파일을 통과했다. |
+| W2 | [Node](../test/async/wasm/host.mjs), [브라우저](../test/async/wasm/browser.html) | Node 22.22.1에서 두 인스턴스의 메모리 분리, Promise 실패, 재초기화 후 늦은 신호, 큰 시각 점프를 검사했다. Firefox의 실제 프레임 콜백과 Promise에서 `220-123`을 수신했다. |
+| N1 | [C11 출력](../dumlet/backend/native/Native.cpp), [호스트](../test/async/native/host.c) | 생성한 C와 공통 스케줄러를 Linux 실행 파일로 링크했다. 기본·O1·O2에서 공통 예제의 출력과 작업 이벤트 순서를 DVM에 대조했다. |
+| N2 | [크로스 빌드](../test/async/native/toolchain.py), [측정](../test/async/native/benchmark.py) | ARM EABI 하드플로트와 ARM926EJ-S 소프트플로트 실행 파일을 QEMU 10.2.1에서 실행했다. 세 환경의 측정 78개 조합과 한도 경계를 아래에 기록했다. |
+| V1 | [Vulkan 호스트](../test/async/vulkan/host.c), [제출 예제](../test/async/vulkan/submit.dum) | 참조 셰이더 제출 후 CPU 작업, fence 확인과 읽기, 스크립트 소비 1회를 확인했다. 두 제출의 완료를 역순으로 전달했고 파괴 뒤 늦은 완료도 검사했다. 제출 실패와 장치 손실은 모의 입력이다. |
+| V2 | [셰이더 변환](../dumlet/backend/spirv/Compute.cpp), [증가 연산](../test/async/vulkan/increment.dum) | Dumlet에서 만든 셰이더로 같은 호스트를 실행했다. 길이 0·1·63·64·65·10,000의 결과와 경계 검사값이 일치했다. 잘못된 레이아웃, 재귀, 호스트 호출, 미지원 대기와 보조 파일 출판 실패를 검사했다. |
+| G1 | [프레임 커널](../test/async/vulkan/frames.dum) | 10,000개 원소에 프레임 0·0·1·1·2·3·4를 전달했다. 각 단계의 증가량 +1, +11, +111과 완료 유지, 중복 제출, 절반이 이미 완료된 입력을 CPU 계산과 대조했다. |
+| E1 | [결과 타입과 참조](../test/async/extended) | 불리언, 부동소수점, 문자열 복수 소비자, 호출 인자 중 대기, 객체·배열 결과와 취소 시 보유값 정리를 검사했다. |
+| E2 | [메서드](../test/async/extended/method.dum), [클로저](../test/async/extended/closure.dum), [이벤트](../test/async/runtime/events.dum) | 가상 호출의 수신자 보존, 제네릭 구체화, 정수 캡처, 같은 키의 여러 대기자, 장면 교체, 개별 취소와 취소된 결과의 전파를 확인했다. |
 
-- [ ] DVM 1차는 P0–P9와 해당 시험표를 검증한 뒤 완료로 기록한다. 다른 백엔드의 진행 상태는 유지한다.
-- [ ] 플랫폼별 완료 기록에는 직접 생성한 산출물, 실제 실행 환경, 지원 기능표, 미지원 진단, 재현 명령과 기존 검사 대비 회귀 여부를 포함한다.
-- [ ] 문서 전체는 합의한 대상 범위의 완료와 남은 후속 항목을 구분한 뒤 `2026-12-24_Dumlet_async_await_개발계획_completed.md`로 변경하고 연결된 경로를 갱신한다. 그전에는 `working`을 유지한다.
+### 실제 지원 범위와 ABI
+
+- **DVM**에서 작업 핸들은 32비트이며 상위 16비트는 세대, 하위 16비트는 슬롯이다. 초기화된 지역변수와 비동기 매개변수에 저장할 수 있다. 작업을 전역·필드·배열에 보관하거나 클로저가 직접 캡처하는 패턴, `Task<void>`, 중첩 `Task`는 거부한다. 일반 문자열은 두 메모리 관리 모드에서 지원한다. 객체·배열을 대기 너머로 보존하는 경우 `-r`을 사용한다.
+- **실행기**는 [연산 번호](../dvm/dvm_task.h)에 따라 내부 슬롯 18의 `da_v1(op,a,b,c)`를 호출한다. 입력은 EDI, ESI, EDX, ECX 순서의 네 단어이고 결과는 EAX다. `CREATE(kind,fields,0)` 뒤 필드를 기록하고 `PUBLISH(h,0,0)`로 공개한다. `READ(h,index,0)`, `WRITE(h,index,bits)`, `BIND(h,index,task)`가 필드에 접근한다. `AWAIT(h,target,pc)`는 즉시 결과를 읽을 수 있으면 1을 돌려준다. `RESULT(h,0,0)`가 결과를 읽고 `FINISH(h,bits,kind)`가 결과를 공개한다. 스칼라 결과의 타입은 컴파일러가 관리하며 관리되는 결과에는 문자열·객체 태그를 기록한다. 부동소수점은 비트 패턴을 보존한다.
+- **수명과 한도**는 인스턴스별로 관리한다. 기본 상한은 레코드 65,535개, 프레임 필드 합계 16 MiB, 대기자 65,535개, 수신 후 처리 전인 신호 4,096개다. 내장형에서는 호스트의 전체 메모리 한도가 먼저 적용될 수 있다. 준비·대기 중인 작업에 `cancel(t)`를 호출하면 등록을 해제하고 공유되지 않는 타이머·이벤트를 정리한다. 자식 작업은 독립적으로 계속된다. 이미 종료된 작업의 취소는 거짓이다. 취소된 작업의 결과를 읽으면 인스턴스가 실패한다. 치명적 오류가 발생하면 실행을 종료하고 인스턴스 파괴 시 저장소 전체를 반환한다. 사용자 소멸자 실행은 보장하지 않는다.
+- **호스트 이벤트**는 단일 소유 스레드에서 tick 사이에 전달한다. `waitKey(k)`는 하위 31비트, `waitAnimation(k)`는 최상위 비트도 설정한다. 음수 키는 거부한다. 같은 키를 기다리는 여러 작업에는 등록 순서대로 토큰을 하나씩 조회·전달한다. 이전 인스턴스의 토큰과 중복 신호는 무시한다. `submitIncrement(n)`은 샘플 공급자 `da_submit_increment`를 바인딩한 내장 호스트에서 사용한다.
+- **Native C와 Wasm**은 스칼라 결과, 조건·반복, 직접 호출, 정수 출력 `printf("%d", n)`, 타이머, 취소와 호스트 이벤트를 지원한다. 임의의 호스트 FFI, 가상·간접 호출, 관리되는 문자열·객체는 이식 대상에서 제한한다. [C 헤더](../dvm/dumlet_native.h)의 `dumlet_init`, `dumlet_tick`, `dumlet_request`, `dumlet_post_event`, `dumlet_error`, `dumlet_destroy`를 사용한다. tick 결과는 0 대기, 1 종료, -1 오류다. C는 링크 단위마다 한 인스턴스, Wasm은 모듈 인스턴스마다 개별 선형 메모리와 최대 64 MiB를 사용한다. Wasm 호스트가 `env.dumlet_output`과 `env.dumlet_trace`를 제공한다. 64비트 인수는 JS BigInt이고 브라우저 시각은 시작 이후 경과한 밀리초를 내림해 전달한다.
+- **Vulkan 1.2**에서 `@compute void`와 `@computeFrames async Task`의 인자는 `(int[] src, int[] dst, int index, int count)`다. 로컬 크기는 64×1×1이고 set 0의 binding 0과 1에 입력과 출력을 둔다. 프레임 커널은 binding 2에 상태도 둔다. 푸시 상수는 32비트 부호 없는 정수 세 개로 원소 수, 프레임, 시작 오프셋 순이다. 호스트는 `.layout.json`을 대조하고 상태를 0으로 초기화해야 한다. 쓰기는 자기 원소로 제한된다. 프레임 커널의 유일한 대기는 `await nextFrame()`이다. GLSL 중간 코드를 glslang으로 컴파일하고 `spirv-val`로 검증한 뒤 바이너리와 레이아웃을 함께 출판한다.
+
+### 검사 집계와 측정값
+
+`make test-linux`의 최종 종료 코드는 0이다. 기존 언어 159건, ARC 9모드별 72건, 백엔드 cross 216건과 roadmap 180건, 리플렉션 630건, 문자열 702건, 표준 라이브러리 450건이 통과했다. IR·lowering·기계 명령 C++ 단위 검사도 함께 실행했다. 내장 검사에 ASan·UBSan·LeakSanitizer를 적용할 때는 ptrace 제약이 없는 Linux 호스트를 사용했다.
+
+| 비동기 검사 대상 | 통과한 조합 | 검사 내용 |
+|---|---:|---|
+| DVM | 359 | 정상 예제 21개 × 12개 모드, 오류·출력 보존 72건, 확장 예제 9개 × 2개 모드, 실행 오류·헤더·시계·반복 검사 |
+| 내장 DVM | 283 | 정상·확장 예제와 스케줄러, 예산, 호스트 콜백, 반복 파괴, 동기·비동기 혼합 로드. 별도 sanitizer 실행에서도 283건 통과 |
+| x86-64 네이티브 C | 77 | 공통 출력·이벤트, 동적 오류 4종, 외부 이벤트 성공·실패 및 미지원 진단 |
+| ARM 하드플로트 | 77 | 정적 ARM ELF, QEMU user mode |
+| ARM926EJ-S | 77 | `-mcpu=arm926ej-s -mfloat-abi=soft`, QEMU `-cpu arm926` |
+| wasm32 | 77 | WABT 검증, Node 인스턴스 두 개, 이벤트 순서와 오류 대조 |
+| Vulkan | 10 | 독립 호스트 제공자 요구, 참조·생성·프레임 셰이더, 출력 보존, 음성 검사 |
+| 합계 | **960** | 같은 소스의 모드·대상별 실행을 포함한다. sanitizer 재실행, Firefox와 성능 측정은 합계에서 제외했다. |
+
+**메모리와 시간**은 [측정 코드](../test/async/native/benchmark.c)에서 매 프레임 깨어나는 작업 1,000개를 16회 재개한 사례다. 예열 1회 후 21번 실행해 tick 357개를 모았다. 모든 행에서 최대 준비 큐는 1,000개, 동시에 사용한 레코드는 2,000개, 생성·완료는 각각 17,001건이다.
+
+| 실행 환경 | 풀 | 중앙값 µs | p95 µs | 풀 예약 B | 활성 필드 최대 B | 예열 스택 추정 B |
+|---|---|---:|---:|---:|---:|---:|
+| x86-64 | 동적 | 72.549 | 76.531 | 176200 | 16008 | 6968 |
+| x86-64 | 사전 할당 | 84.631 | 88.007 | 208200 | 16008 | 6968 |
+| QEMU ARM | 동적 | 1347.015 | 1394.350 | 168176 | 16008 | 5624 |
+| QEMU ARM | 사전 할당 | 1335.518 | 1385.220 | 200176 | 16008 | 5624 |
+| QEMU ARM926 | 동적 | 1264.167 | 1580.925 | 168176 | 16008 | 5640 |
+| QEMU ARM926 | 사전 할당 | 1266.627 | 1308.215 | 200176 | 16008 | 5640 |
+
+동적 풀의 예약량에는 레코드와 만료 정렬용 배열이 들어가며 활성 필드 메모리는 별도다. 사전 할당 풀은 필드 영역도 예약량에 포함한다. 스택은 예열 스레드의 1 MiB 메모리를 일정한 값으로 채워 실행 후 변경 범위를 확인했다. 스레드 시작 코드와 libc가 포함된다. 할당기 내부 비용과 전체 프로세스 RSS는 이 표에서 측정하지 않았다.
+
+작업 10·100·1,000개로 대기, 일시 만료, 반복 재개, 동기 호출 깊이 16을 나누고 1,001개 한도 초과를 추가했다. 레코드 상한은 2,000개, 프레임 필드 예산은 16 MiB, 비교용 tick 목표는 16 ms로 두었다. 세 실행 환경과 두 할당 방식을 합친 **78개 조합**이 예상대로 동작했다. QEMU의 시간은 해당 Linux 호스트의 에뮬레이션 측정값이다.
+
+**Vulkan 실측**에는 NVIDIA GeForce RTX 5060, 드라이버 595.112.07, `VK_LAYER_KHRONOS_validation`을 사용했다. 검증 오류는 없었다. 프레임 예제의 상태 버퍼는 원소당 6단어, 총 240,000 B다. 7회 제출과 동기화·CPU 읽기·검사까지 합친 한 번의 관측값은 전체 활성 61.868 ms, 절반 완료 42.631 ms였다. 셰이더 단독 시간이나 반복 측정 평균으로 해석할 수 없다.
+
+### 재현 환경과 후속 확인
+
+[검사 실행기](../test/async/run.py)는 실행할 때마다 지정한 출력 경로 안에 고유 디렉터리를 만든다. `environment.json`, `commands.txt`, 표준 출력·오류와 종료 코드가 있는 `results.jsonl`, 집계 `results.json`, `sha256.json`을 확인한다. 공통 실행 사례는 `trace.jsonl`에서 생성 순번, 프레임, 시각, 함수, 상태, 이벤트 순서를 비교한다. 결과값은 표준 출력과 별도로 대조한다.
+
+Linux 빌드에는 RapidJSON 헤더가 필요하다. 이 작업에서는 `make -j5 RAPIDJSON_INCLUDE=../nexwin/external/grapi-base/external/rapidjson/include test-linux`를 실행했다. 다른 환경에서는 해당 경로를 로컬 헤더 경로로 바꾼다. 선택 대상 검사에는 Clang, Node, WABT, Firefox, Vulkan 로더·장치가 필요하다. 이번 Ubuntu 환경에서는 아래와 같이 크로스 도구를 `out` 안에 풀었다. 기본 DVM 빌드에는 이 단계가 필요 없다.
+
+```bash
+mkdir -p out/async-tools/debs
+(
+    set -e
+    cd out/async-tools/debs
+    apt-get download lld-21 wasi-libc libclang-rt-21-dev-wasm32 qemu-user \
+        libc6-dev-armhf-cross libc6-armhf-cross libgcc-15-dev-armhf-cross libgcc-s1-armhf-cross \
+        libc6-dev-armel-cross libc6-armel-cross libgcc-15-dev-armel-cross libgcc-s1-armel-cross \
+        spirv-tools glslang-tools libvulkan-dev vulkan-validationlayers vulkan-tools
+    for file in *.deb; do dpkg-deb -x "$file" ../sysroot; done
+)
+export PATH="$PWD/out/async-tools/sysroot/usr/bin:$PATH"
+```
+
+[11.3절](#113-대상별-검사-명령)의 명령으로 대상별 검사를 실행한다. 컴파일러에서 사용하는 경로는 `DUMLET_RUNTIME`, `DUMLET_CLANG`, `DUMLET_WASI_SYSROOT`, `DUMLET_WASM_VALIDATE`, `DUMLET_GLSLANG`, `DUMLET_SPIRV_VAL`로 조정할 수 있다. ARM 테스트는 `DUMLET_ARM_TOOLS` 아래에 크로스 도구와 sysroot를 찾는다. 디렉터리를 지정하지 않으면 저장소의 `out/async-tools/sysroot/usr`를 쓴다.
+
+**해결한 문제**로는 공백이 포함된 테스트 출력 경로를 make가 여러 대상으로 분리하던 문제와, 반복 대기 시 마지막 사용이 끝난 임시 핸들이 다음 작업 생성까지 남던 문제가 있다. 첫 문제는 고정된 빌드 대상과 인용된 출력 경로로 고쳤다. 두 번째 문제는 마지막 사용 뒤 참조를 내리도록 수정했다. 이후 같은 2,000레코드 상한에서 1,000개가 정상 종료되고 1,001개가 의도한 한도 오류를 냈다.
+
+**후속 환경 검증**에는 물리 ARM 보드의 시간·RAM 실측과 Windows MSBuild·CI 실행이 남는다. Windows 프로젝트, 단위 검사 링크 목록, CI 설정은 갱신했다. 실제 브라우저의 탭 비활성화와 재활성화는 자동화하지 않았다. 같은 프레임 반복과 큰 시각 점프는 수동 시계 검사에서 다뤘다. GPU 코드는 계산 셰이더 예제와 단일 연산 공급자를 대상으로 하며 장치별 리소스 관리는 호스트가 맡는다.

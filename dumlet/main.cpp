@@ -6,6 +6,9 @@
 #include "backend/lowering/AstLowerer.h"
 #include "backend/passes/Passes.h"
 #include "backend/dvm/Dvm.h"
+#include "backend/native/Native.h"
+#include "backend/wasm/Wasm.h"
+#include "backend/spirv/Compute.h"
 #include <cstring>
 #include <filesystem>
 #ifdef _WIN32
@@ -31,10 +34,11 @@ static void writeFile(const fs::path& path, const std::string& text) {
 
 // Stage both files in the destination directory. If the final rename fails,
 // restore the previous debug file so that it still matches the previous VM.
-static void publish(fs::path target, const std::string& program, bool debug, const std::string& json) {
+static void publish(fs::path target, const std::string& program, bool debug, const std::string& json,
+                    const char* sidecar = ".obj.json") {
     if (program.empty() || (debug && json.empty())) throw std::runtime_error("empty compiler output");
     auto obj = target;
-    obj.replace_extension(".obj.json");
+    obj.replace_extension(sidecar);
     const auto suffix = ".tmp." + std::to_string(_getpid());
     const fs::path vmTemp = target.string()+suffix, objTemp = obj.string()+suffix;
     const fs::path backup = objTemp.string()+".bak";
@@ -92,12 +96,34 @@ static void compile(dumlet::Sema& sema, const dumlet::CompileOptions& options, c
             dump(m,text);
             save(stage,text.str());
         };
-        passes.snapshot("lowered",module);
     }
+    if (options.target == dumlet::TargetKind::Spirv) {
+        if (sema.context_->arc_enabled()) throw std::invalid_argument("compute shaders do not support ARC");
+        auto shader = emitSpirv(module);
+        if (passes.snapshot) save("compute",shader.source);
+        publish(output,shader.binary,true,shader.layout,".layout.json");
+        return;
+    }
+    if (module.kernel) throw std::invalid_argument("compute functions require --backend=spirv");
+    if (module.asyncRoot) {
+        if (passes.snapshot) passes.snapshot("async-before",module);
+        auto frames = lowerAsync(module);
+        if (passes.snapshot) {
+            save("async-frames",frames);
+            passes.snapshot("async-after",module);
+        }
+    }
+    if (passes.snapshot) passes.snapshot("lowered",module);
     optimize(module,passes);
+    if (options.target != dumlet::TargetKind::Dvm) {
+        auto program = options.target == dumlet::TargetKind::NativeC ? emitC(module) : emitWasm(module);
+        publish(output,program,false,{});
+        return;
+    }
     auto program = emitDvm(module,options.debug,options.linear,options.level,
                            passes.stats ? &allocations : nullptr, passes.stats ? &machine : nullptr);
     if (sema.context_->arc_enabled()) program.insert(0, "!arc_v2\n");
+    if (module.asyncRoot) program.insert(0, "!async_v1\n");
     if (passes.stats) {
         save("machine",machine.str());
         save("allocated",allocations.str());
@@ -119,7 +145,7 @@ int main(int argc, char** argv) try {
     for (int i = 1; i < argc; ++i) {
         const std::string arg(argv[i]);
         if (arg == "--help") {
-            std::cout << "dumlet [-I dir] [-r] [-d] [-init_once] [-v] [--backend=dvm] "
+            std::cout << "dumlet [-I dir] [-r] [-d] [-init_once] [-v] [--backend=dvm|native-c|wasm|spirv] "
                          "[--opt=0|1|2] [--regalloc=stack|linear] [--verify-ir] [--depfile path] "
                          "[--dump-ir=dir] [--disable-pass=name] [--unroll-factor=2|4] -o out.vm file.dum ...\n";
             return 0;
@@ -165,6 +191,7 @@ int main(int argc, char** argv) try {
             std::cerr << "Error: no output file specified\n";
             return 1;
         }
+        context.PrepareAsync();
         dumlet::GenericsInstantiator generics(&context);
         if (!generics.Instantiate() || context.has_error()) return 1;
         context.CreateGlobalVarInitFunc(init_once);

@@ -1,0 +1,2 @@
+// ASYNC_DECL
+async void main() {}

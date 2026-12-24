@@ -17,6 +17,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: msbuild dumlet.sln /m /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=v143 "/p:RapidJsonIncludeDir=${{ github.workspace }}\rapidjson\include"
+      - run: python test/async/run.py --bin x64Debug --target dvm --all-modes --out test/tmp/async
       - run: python test/backend/acceptance_tests.py
       - run: python test/backend/acceptance.py --bin x64Debug --group roadmap --mode 0-stack --mode 2-linear --out test/tmp/roadmap
       - name: Build the x64 heap probe

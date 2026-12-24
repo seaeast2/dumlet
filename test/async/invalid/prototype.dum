@@ -1,0 +1,2 @@
+// ASYNC_DECL
+async Task f(); async Task main(){}

@@ -36,6 +36,7 @@ std::any ASTPrinter::Visit(VarDecl* node)
 
 std::any ASTPrinter::Visit(FunctionDecl* node)
 {
+	if (node->IsAsync()) std::cout << "async ";
 	std::cout << node->toString() << std::endl;
 
 	return std::any();
@@ -43,6 +44,7 @@ std::any ASTPrinter::Visit(FunctionDecl* node)
 
 std::any ASTPrinter::Visit(GenericFunctionDecl* node)
 {
+	if (node->IsAsync()) std::cout << "async ";
 	std::cout << node->toString() << std::endl;
 
 	return std::any();

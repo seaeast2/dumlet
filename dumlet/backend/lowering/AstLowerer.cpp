@@ -5,6 +5,7 @@
 #include "../../ValueEvaluator.h"
 
 #include "AstLowerer.h"
+#include "../../../dvm/dvm_task.h"
 #include "DebugInfo.h"
 #include <algorithm>
 #include "../../../dvm/include/dvm_utf8.h"
@@ -27,7 +28,7 @@ using Kind = EAstNodeKind;
 T typeOf(Type* type, SourceSpan span) {
     if (!type) error(span, "missing type");
     if (type->IsVoidTy()) return T::Void;
-    if (type->IsIntTy() || type->IsBoolTy() || type->IsEnumTy() || type->IsReflectionTy()) return T::I32;
+    if (type->IsTaskTy() || type->IsIntTy() || type->IsBoolTy() || type->IsEnumTy() || type->IsReflectionTy()) return T::I32;
     if (type->IsFloatTy()) return T::F32;
     if (type->IsStringTy() || type->IsArrayTy() || type->IsClassTy() ||
         type->IsFunctionTy() || type->IsObjectTy()) return T::Ptr;
@@ -319,7 +320,75 @@ void Program::declare(FunctionDecl* fd) {
     // use the unique module declaration ordinal for these internal symbols.
     if (isOperator(fd) && (name.size() > 70 || name.find('[') != std::string::npos))
         name = "operator.local." + std::to_string(functions.size());
-    functions[fd] = module.declareFunction(name, signature(fd));
+    if (fd->IsAsync() && fd->GetName() == "main") name = "__async_root.v";
+    auto id = functions[fd] = module.declareFunction(name, signature(fd));
+    if (fd->kernel) {
+        auto& args = fd->GetParams();
+        auto buffer = [](Type* t) { return t->IsArrayTy() && static_cast<ArrayType*>(t)->GetBaseTy()->IsIntTy(); };
+        if (module.kernel || !fd->GetBody() || !fd->BodyResult()->IsVoidTy() ||
+            fd->IsAsync() != (fd->kernel == 2) || args.size() != 4 ||
+            !buffer(args[0]->GetType()) || !buffer(args[1]->GetType()) ||
+            !args[2]->GetType()->IsIntTy() || !args[3]->GetType()->IsIntTy())
+            error(fd->GetToken(), "COMPUTE_LAYOUT: expected one kernel (int[], int[], int, int)");
+        module.kernel = id;
+        module.frameKernel = fd->kernel == 2;
+        module.symbols[id.index].source = fd->GetToken();
+    }
+    if (context.asyncRoot && context.arc_enabled() && fd->GetName() == "clearmem" &&
+        !fd->GetMotherClass() && fd->GetParams().empty() && fd->GetReturnType()->IsVoidTy())
+        module.asyncCleanup = id;
+    if (fd->GetReturnType()->IsTaskTy()) {
+        auto result = typeOf(fd->GetReturnType()->taskResult, fd->GetToken());
+        auto sig = signature(fd);
+        sig.result = result;
+        SymbolId body;
+        if (fd->IsAsync())
+            body = module.declareFunction("__async_body." + std::to_string(id.index), sig);
+        auto& s = module.symbols[id.index];
+        s.source = fd->GetToken();
+        s.taskResult = result;
+        if (!body) {
+            if (fd->GetName() == "submitIncrement") s.role = AsyncRole::Submit;
+            else if (fd->GetName() == "waitKey") s.role = AsyncRole::WaitKey;
+            else if (fd->GetName() == "waitAnimation") s.role = AsyncRole::WaitAnimation;
+            else if (fd->GetName() != "delay" && fd->GetName() != "nextFrame")
+                error(fd->GetToken(), "ASYNC_DECL: invalid external task provider");
+            else s.role = fd->GetName() == "delay" ? AsyncRole::Delay : AsyncRole::NextFrame;
+        } else {
+            if (fd->GetName() == "main") module.asyncRoot = id;
+            s.role = AsyncRole::Factory;
+            s.body = body;
+            if (fd->kernel) module.kernel = body;
+            auto& impl = module.symbols[body.index];
+            impl.source = s.source;
+            impl.role = AsyncRole::Body;
+            impl.taskResult = result;
+            auto managed = [&](Type* type) {
+                if (type->IsStringTy()) return int(DA_STRING);
+                if (type->IsObjectTy() && !fd->kernel) {
+                    if (!context.arc_enabled())
+                        error(fd->GetToken(), "ASYNC_LIFETIME: object parameters and results require ARC");
+                    return int(DA_OBJECT);
+                }
+                return 0;
+            };
+            impl.managedResult = s.managedResult = managed(fd->BodyResult());
+            auto& factory = module.define(id);
+            IRBuilder create(module, factory);
+            create.span = s.source;
+            for (size_t n = 0; n < fd->GetParams().size(); ++n) {
+                auto* t = fd->GetParams()[n]->GetType();
+                if (int kind = managed(t)) s.managedParams[int(n)] = kind;
+                if (t->IsTaskTy())
+                    factory.tasks[factory.params[n]] = s.taskParams[int(n)] = impl.taskParams[int(n)] =
+                        typeOf(t->taskResult, s.source);
+            }
+            auto handle = create.emit(Op::TaskCreate, T::I32, factory.params);
+            create.last().symbol = body;
+            factory.tasks[handle] = result;
+            create.ret(handle);
+        }
+    }
     if (fd->GetBody() && !fd->IsIntrinsic()) bodies.push_back(fd);
 }
 
@@ -371,7 +440,7 @@ void Program::define(const Thunk& thunk) {
 }
 
 Body::Body(Program& program, FunctionDecl* fd)
-    : program(program), source(fd), function(program.module.define(program.function(fd))),
+    : program(program), source(fd), function(program.module.define(fd->IsAsync() ? program.module.get(program.function(fd)).body : program.function(fd))),
       b(program.module, function) {
     b.span = fd->GetToken();
     if (program.debug) {
@@ -397,13 +466,17 @@ Body::Body(Program& program, FunctionDecl* fd)
         if (!cfg.reachable(b.current())) {
             for (auto& block : function.blocks)
                 if (!cfg.reachable(block.id)) block.removed = true;
-        } else if (fd->GetReturnType()->IsVoidTy()) {
+        } else if (fd->BodyResult()->IsVoidTy()) {
             b.ret();
         } else {
-            error(b.span, "missing return value in " + symbolName(fd));
+            error(fd->GetToken(), (fd->IsAsync() ? "ASYNC_RETURN: missing return value in " : "missing return value in ") + symbolName(fd));
         }
     }
     finishText();
+    if (fd->IsAsync()) {
+        for (auto& block : function.blocks)
+            if (block.term.op == Op::Return) block.term.op = Op::TaskComplete;
+    }
 }
 
 // String temporaries belong to a full expression. A lazily inserted entry
@@ -507,6 +580,8 @@ ValueId Body::builtinOperation(ExprNode* node) {
     } else {
         args.push_back(value(static_cast<MemberRefNode*>(node)->GetParentExpr()));
     }
+    if (std::strcmp(node->builtinSymbol,"da_cancel") == 0)
+        return builtinCall("da_v1", T::I32, {b.integer(DA_CANCEL),args.front(),b.integer(0),b.integer(0)});
     auto result = builtinCall(node->builtinSymbol, typeOf(node->builtinResult, b.span), std::move(args));
     if (std::strcmp(node->builtinSymbol, "dr_name") == 0)
         return builtinCall("ds_take", T::Ptr, {result});
@@ -521,10 +596,17 @@ void Body::local(VarDecl* var, ValueId initial) {
     if (type == T::Ptr && program.context.arc_enabled() && var->GetType()->IsObjectTy())
         function.slots[slot.index].ownership = var->GetName() == "this" ?
             SlotOwnership::Borrowed : SlotOwnership::Owned;
+    if (source->IsAsync() && !program.context.arc_enabled() && var->GetType()->IsObjectTy())
+        function.slots[slot.index].manualObject = true;
     slots[var] = slot;
+    if (var->GetType()->IsTaskTy()) {
+        function.taskSlots[slot] = typeOf(var->GetType()->taskResult, b.span);
+        if (initial) function.tasks[initial] = function.taskSlots[slot];
+    }
     if (var->capturedStringBox && !program.context.arc_enabled()) boxedStrings.push_back(slot);
     if (var->GetType()->IsStringTy()) {
         textSlots.push_back(slot);
+        if (source->IsAsync()) function.slots[slot.index].text = true;
         if (initial) builtinCall("ds_retain", T::Void, {initial});
     }
     if (debug) {
@@ -630,14 +712,14 @@ void Body::statement(StmtNode* node) {
     } else if (auto* ret = dynamic_cast<ReturnNode*>(node)) {
         for (auto header : loopHeaders) function.get(header).forbidUnroll = true;
         auto result = ret->GetExpr() ? materialize(expression(ret->GetExpr())) : ValueId{};
-        auto expected = typeOf(source->GetReturnType(), b.span);
+        auto expected = typeOf(source->BodyResult(), b.span);
         if ((expected != T::Void) != bool(result)) {
             error(b.span, "invalid return type in " + symbolName(source) + ": expected " +
                   name(expected) + ", got " + name(result ? function.type(result) : T::Void));
         }
         if (result && (expected == T::Ptr || function.type(result) == T::Ptr)) {
             auto* actual = TypeEvaluator(&program.context).Evaluate(ret->GetExpr());
-            bool text = source->GetReturnType()->IsStringTy();
+            bool text = source->BodyResult()->IsStringTy();
             if (actual && actual->IsStringTy() != text) error(b.span, "invalid string return");
             if (text) builtinCall("ds_retain", T::Void, {result});
         }
@@ -645,7 +727,7 @@ void Body::statement(StmtNode* node) {
         if (strides.count(result)) error(b.span, "cannot return a multidimensional array without its strides");
         // Finalizers may call user code, including clearmem(). After the
         // unpin there is no collection point until the caller resumes.
-        bool protect = result && source->GetReturnType()->IsObjectTy();
+        bool protect = result && source->BodyResult()->IsObjectTy();
         if (protect) pin(result);
         finalize(ret->GetFinalizeActions());
         if (protect) unpin(result);
@@ -920,6 +1002,14 @@ ValueId Body::value(ExprNode* expr) {
     Location location(b, expr);
     auto result = materialize(expression(expr));
     if (!result) error(b.span, "void expression used as a value");
+    if (source->IsAsync() && function.type(result) == T::Ptr) {
+        auto* type = TypeEvaluator(&program.context).Evaluate(expr);
+        if (type && type->IsStringTy()) function.managedValues[result] = DA_STRING;
+        if (type && type->IsObjectTy()) {
+            if (program.context.arc_enabled()) function.managedValues[result] = DA_OBJECT;
+            else function.manualObjects.insert(result);
+        }
+    }
     return result;
 }
 
@@ -929,6 +1019,13 @@ Operand Body::expression(ExprNode* expr) {
     if (expr->builtinSymbol) return builtinOperation(expr);
     if (auto* overloaded = expr->GetOperatorCall()) return call(overloaded);
     switch (expr->GetNodeKind()) {
+    case Kind::eAwaitNode: {
+        auto* wait = static_cast<AwaitNode*>(expr);
+        auto* result = TypeEvaluator(&program.context).Evaluate(wait);
+        auto handle = value(wait->GetExpr());
+        function.tasks[handle] = typeOf(result, b.span);
+        return b.emit(Op::Await, typeOf(result, b.span), {handle});
+    }
     case Kind::eTypeOfNode:
         return b.integer(program.runtimeId(static_cast<TypeOfNode*>(expr)->GetTypeNode()->GetType()));
     case Kind::eIsNode: {
@@ -1242,6 +1339,8 @@ ValueId Body::call(FuncCallNode* node) {
     auto args = arguments(node->GetArgs(), self, target);
     auto result = indirect ? b.indirect(indirect, sig, std::move(args))
                            : b.call(program.function(target), std::move(args));
+    if (target->GetReturnType()->IsTaskTy())
+        function.tasks[result] = typeOf(target->GetReturnType()->taskResult, b.span);
     if (!indirect) {
         const auto& name = target->GetName();
         if (node->implicitArcCall && target->IsIntrinsic() && name == "incref")

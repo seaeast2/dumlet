@@ -1,0 +1,2 @@
+// ASYNC_LIFETIME
+async Task main(){ Task[] arr; }

@@ -1,0 +1,13 @@
+void printf(string format, int value);
+async Task f(int n) {
+    if (n == 0) return;
+    await delay(n);
+    printf("%d", n);
+    return;
+}
+async Task main() {
+    f(0);
+    f(50);
+    f(10);
+    f(20);
+}

@@ -56,6 +56,18 @@
     <ClInclude Include="backend\lowering\AstLowerer.h">
       <Filter>backend\lowering</Filter>
     </ClInclude>
+    <ClInclude Include="backend\native\Native.h">
+      <Filter>backend\lowering</Filter>
+    </ClInclude>
+    <ClInclude Include="backend\wasm\Wasm.h">
+      <Filter>backend\lowering</Filter>
+    </ClInclude>
+    <ClInclude Include="backend\spirv\Compute.h">
+      <Filter>backend\lowering</Filter>
+    </ClInclude>
+    <ClInclude Include="backend\Tools.h">
+      <Filter>backend\lowering</Filter>
+    </ClInclude>
     <ClInclude Include="backend\lowering\DebugInfo.h">
       <Filter>backend\lowering</Filter>
     </ClInclude>
@@ -155,6 +167,18 @@
       <Filter>backend\ir</Filter>
     </ClCompile>
     <ClCompile Include="backend\lowering\AstLowerer.cpp">
+      <Filter>backend\lowering</Filter>
+    </ClCompile>
+    <ClCompile Include="backend\lowering\Async.cpp">
+      <Filter>backend\lowering</Filter>
+    </ClCompile>
+    <ClCompile Include="backend\native\Native.cpp">
+      <Filter>backend\lowering</Filter>
+    </ClCompile>
+    <ClCompile Include="backend\wasm\Wasm.cpp">
+      <Filter>backend\lowering</Filter>
+    </ClCompile>
+    <ClCompile Include="backend\spirv\Compute.cpp">
       <Filter>backend\lowering</Filter>
     </ClCompile>
     <ClCompile Include="backend\passes\Loops.cpp">

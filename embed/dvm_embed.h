@@ -2,6 +2,7 @@
 #define DVM_EMBED_H
 #include <stddef.h>
 #include <stdint.h>
+#include "../dvm/dvm_task.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -26,6 +27,9 @@ void dvm_instance_destroy(dvm_instance *);
 /* input becomes the suspended call's return value. Limits are per resume.
  * Time is measured in microseconds of calling-thread CPU time. */
 dvm_result dvm_resume(dvm_instance *, int input, unsigned instructions, unsigned microseconds);
+dvm_result dvm_tick(dvm_instance *, uint64_t frame, uint64_t ms, unsigned instructions, unsigned microseconds);
+int dvm_request_token(const dvm_instance *, uint32_t key, da_token *);
+int dvm_post_event(dvm_instance *, da_token, int success, uint32_t result);
 const char *dvm_output(const dvm_instance *);
 unsigned dvm_steps(const dvm_instance *);
 const char *dvm_last_error(void);

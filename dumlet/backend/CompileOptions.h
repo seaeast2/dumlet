@@ -5,7 +5,17 @@
 #include <vector>
 
 namespace dumlet {
+enum class TargetKind { Dvm, NativeC, Wasm, Spirv };
 struct CompileOptions {
+    TargetKind target = TargetKind::Dvm;
+    std::string extension() const {
+        switch (target) {
+        case TargetKind::NativeC: return ".c";
+        case TargetKind::Wasm: return ".wasm";
+        case TargetKind::Spirv: return ".spv";
+        default: return ".vm";
+        }
+    }
     int level = 0;
     bool linear = false, debug = false, verify = false, roundtrip = false;
     std::string dump;
@@ -35,8 +45,11 @@ struct CompileOptions {
         } else if (key == "--unroll-factor" && (value == "2" || value == "4"))
             unrollFactor = value[0]-'0';
         else if (key == "--backend") {
-            if (value != "dvm")
-                throw std::invalid_argument("unsupported backend, use --backend=dvm");
+            if (value == "spirv") target = TargetKind::Spirv;
+            else if (value == "native-c") target = TargetKind::NativeC;
+            else if (value == "wasm") target = TargetKind::Wasm;
+            else if (value == "dvm") target = TargetKind::Dvm;
+            else throw std::invalid_argument("unsupported backend: " + value);
         } else if (key == "--regalloc" && (value == "linear" || value == "stack"))
             linear = value == "linear";
         else if (key == "--opt" && (value == "0" || value == "1" || value == "2"))
@@ -45,6 +58,8 @@ struct CompileOptions {
         forwarded.push_back(arg);
     }
     void validate() const {
+        if (debug && target != TargetKind::Dvm)
+            throw std::invalid_argument("-d requires --backend=dvm");
         if (level != 2 && (!disabled.empty() || unrollFactor != 1))
             throw std::invalid_argument("pass controls require --opt=2");
         if (debug && (level || linear || roundtrip))

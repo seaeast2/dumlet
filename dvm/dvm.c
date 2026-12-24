@@ -1,4 +1,5 @@
 #include "dvm.h"
+#include "dvm_task.h"
 
 
 
@@ -40,6 +41,22 @@ void dvm_reset_stack(dvm_ctx* vm) {
 	*((int32_t*)vm->mem->mem_space + vm->mem->registers[ESP].i32) = vm->prog->num_instr - 2;
 }
 
+int dvm_read_header(dvm_ctx *vm, char *source, int *length) {
+    static const char version[] = "!async_v1\n";
+    int bytes = (int)sizeof(version) - 1;
+    if (strncmp(source, "!async", 6)) return 1;
+    if (*length <= bytes || memcmp(source, version, bytes)) return 0;
+    memmove(source, source + bytes, *length - bytes);
+    *length -= bytes;
+    if (!strncmp(source, "!arc_v2\n", 8)) {
+        vm->mem->arc = 1;
+        source += 8;
+    }
+    if (*source == '!' || !*source) return 0;
+    vm->async_program = 1;
+    return 1;
+}
+
 int dvm_interpret(dvm_ctx* vm, char* filename)
 {
 	FILE *fp = NULL;
@@ -69,6 +86,17 @@ int dvm_interpret(dvm_ctx* vm, char* filename)
 	dvm_fcopy(source, source_length, fp);
 	fclose(fp);
 
+    if (!dvm_read_header(vm,source,&source_length)) {
+        fprintf(stderr, "invalid async header\n");
+        free(source);
+        return 1;
+    }
+    if (vm->async_program && strstr(source, "\tcall da_submit_increment\n")) {
+        fprintf(stderr, "submitIncrement requires an embedded GPU provider\n");
+        free(source);
+        return 1;
+    }
+    if (vm->async_program && !(vm->tasks = da_new(1, NULL))) { free(source); return 1; }
 	dvm_load_types(vm->mem, source, &source_length);
 	err = dvm_preprocess(&source, &source_length, vm->prog->defines);
 
@@ -162,6 +190,8 @@ static void dvm_run_loop(dvm_ctx* vm) {
     {
 #ifdef DVM_EMBEDDED
         dvm_check_pc(*inst_idx, vm->prog->num_instr, vm->mem->registers[ESP].i32);
+#else
+        if (vm->tasks && (da_error(vm->tasks) || !vm->remaining || !--vm->remaining)) return;
 #endif
         if (vm->prog->instr[*inst_idx] == -1) break;
 #ifdef DVM_TEST_STEP
@@ -1126,6 +1156,7 @@ static void dvm_debug_run_loop(dvm_ctx* vm, dvm_debug_loc_info* loc_info, int de
 	int debug_exit = 0; /* 디버그 exit 여부 */
 	/*inst operand[0], operand[1]*/
 	for (; vm->prog->instr[*inst_idx] != -0x1; ++(*inst_idx)) {
+        if (vm->tasks && (da_error(vm->tasks) || !vm->remaining || !--vm->remaining)) return;
 		debug_exit = 0;
 		opr = vm->prog->operands[*inst_idx];
 		switch (vm->prog->instr[*inst_idx]) {
@@ -1999,7 +2030,7 @@ static void dvm_debug_run_loop(dvm_ctx* vm, dvm_debug_loc_info* loc_info, int de
 #ifdef VM_DEBUG_PRINT
 			printf("loc %d, %d, %d, %d\n", opr[0].scale_or_dbgfid, opr[0].disp_or_dbgline, opr[0].is_memref_or_dbgcol, opr[1].scale_or_dbgfid);
 #endif
-			if (debug_option == DEBUG_RUN_STEP_OVER) {
+			if (debug_option == DEBUG_RUN_STEP_OVER && (!vm->tasks || vm->step_task == da_current(vm->tasks))) {
 				/* debug option 이 step over 일 경우에는 파라미터 loc_info 에 이전에 멈췄던 지점의 loc_info 가 들어있음. */
 				if (loc_info && 
 					loc_info->file_id == opr[0].scale_or_dbgfid && 
@@ -2079,7 +2110,7 @@ void dvm_run_embedded(dvm_ctx *vm) { dvm_run_loop(vm); }
 void dvm_run(dvm_ctx* vm) {
 	dvm_reset_stack(vm);
 	dvm_mem_set_inst_ptr(vm->mem, vm->prog->start); /* 실행 위치를 main() 함수로 설정 */
-	if (vm->debug) /* 디버그 모드 일 때는 main 함수를 call stack 의 첫번째로 넣음 */
+	if (vm->debug && !vm->tasks) /* 디버그 모드 일 때는 main 함수를 call stack 의 첫번째로 넣음 */
 		istack_push(vm->debug->call_stack, vm->prog->start);
 	dvm_run_loop(vm);
 
@@ -2095,6 +2126,7 @@ int dvm_debug_run(dvm_ctx* vm, dvm_debug_loc_info* loc_info, int run_option, int
 
 void dvm_vm_destroy(struct dvm_ctx *vm)
 {
+    if (vm) da_free(vm->tasks);
 	if (vm && vm->mem)
 		dvm_mem_destroy(vm->mem);
 	if (vm && vm->prog)

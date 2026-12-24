@@ -1,0 +1,17 @@
+void printf(string format, int value);
+
+async Task<int> attack(int damage) {
+    await delay(1000);
+    damage += 50;
+    await delay(500);
+    return damage;
+}
+
+async Task main() {
+    Task<int> a = attack(100);
+    Task<int> b = attack(20);
+    int first = await a;
+    int second = await b;
+    await nextFrame();
+    printf("%d", first + second);
+}

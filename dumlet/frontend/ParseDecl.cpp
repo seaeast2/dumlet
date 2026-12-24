@@ -156,6 +156,15 @@ namespace dumlet
     {
         const bool isInterface = owner && owner->IsInterface();
         const auto modifiers = owner ? ParseModifiers(false) : ModifierOpt{};
+        int kernel = 0;
+        if (!owner && Match(K::AT)) {
+            const auto& attr = Consume(K::Identifier, "expected compute attribute");
+            if (attr.text == "compute") kernel = 1;
+            else if (attr.text == "computeFrames") kernel = 2;
+            else Error(attr, "unknown attribute");
+        }
+        SourceSpan async;
+        if (IsAsyncModifier()) async = Advance().span;
         const auto params = ParseTypeParameters();
         const Token& start = Peek();
         const bool dtor = owner && !isInterface && params.empty() && Match(K::TILDE);
@@ -201,6 +210,8 @@ namespace dumlet
         const auto& methodSpan = isInterface ? Peek().span : (params.empty() ? name.span : start.span);
         method->SetToken(isOperator ? symbol : methodSpan);
         method->set_source_file(GetSourceFile());
+        method->kernel = kernel;
+        method->asyncSpan = async;
         method->SetModifier(modifiers);
         method->SetCtor(ctor);
         method->SetDtor(dtor);
@@ -230,6 +241,7 @@ namespace dumlet
         }
         else
         {
+            FunctionContext scope(*this, bool(async));
             method->SetBody(ParseBlock());
         }
 
@@ -331,15 +343,36 @@ namespace dumlet
     {
         const Token& start = Peek();
         auto* method = Make<GenericFunctionDecl>(nullptr, "func");
+        if (Check(K::Identifier) && Peek().text == "async") method->asyncSpan = Advance().span;
         method->SetToken(start.span);
         method->set_source_file(GetSourceFile());
         ParseParameters(method);
         Consume(K::ARROW, "Expected '->' before the closure return type.");
         auto* result = ParseType();
         method->SetReturnTypeNode(result);
+        FunctionContext scope(*this, method->IsAsync());
         method->SetBody(ParseBlock());
 
         auto* base = ClosureBase(start, result->GetType(), method->GetParamTypes());
+        if (method->IsAsync()) {
+            // The virtual stub for an async closure must share the factory
+            // signature and the body result type of each implementation.
+            auto* task = dynamic_cast<GenericType*>(result->GetType());
+            if (!task || task->GetName() != "Task")
+                Error(start, "ASYNC_DECL: an async closure returns Task");
+            auto* stub = base->GetOwnMethods().front();
+            stub->asyncSpan = start.span;
+            auto* type = task->GetTypeVars().empty() ? context_->GetVoidTy() : task->GetTypeVars().front();
+            auto* body = Make<BlockNode>();
+            auto* ret = Make<ReturnNode>();
+            if (type->IsIntTy()) ret->SetExpr(Make<IntegerLiteralNode>(0));
+            else if (type->IsBoolTy()) ret->SetExpr(Make<BoolLiteralNode>(false));
+            else if (type->IsFloatTy()) ret->SetExpr(Make<FloatLiteralNode>(0.0f));
+            else if (type->IsStringTy()) ret->SetExpr(Make<StringLiteralNode>("\"\""));
+            else if (!type->IsVoidTy()) ret->SetExpr(Make<NullLiteralNode>());
+            body->AddStmt(ret);
+            stub->SetBody(body);
+        }
         auto* derived = Make<GenericClassDecl>();
         derived->SetName("Closure." + std::to_string(closure_count_++));
         derived->SetToken(start.span);

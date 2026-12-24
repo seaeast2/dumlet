@@ -1,4 +1,5 @@
 #include "dvm.h"
+#include "dvm_task.h"
 #include "dvm_string.h"
 #include "dvm_ffi.h"
 #include "dvm_external_ffi.h"
@@ -697,7 +698,8 @@ static int dvm_parse_operand(dvm_ctx* vm) {
 			iden_tokval = *cur_tok;
 
 			// 만약 identifier 가 외부 함수명인 경우, 외부함수 index 를 연결한다.
-			ext_func_idx = check_ext_func(cur_tok->str);
+			ext_func_idx = vm->async_program && !strcmp(cur_tok->str, "da_v1")
+                ? DA_FFI_SLOT : check_ext_func(cur_tok->str);
 			if (pctx.cur_opcode == 23 && ext_func_idx >= 0) {
 				tmp_opr[oprcnt].base = get_const_val_ptr(p, ext_func_idx);
 				// 외부함수 호출 설정 0x417

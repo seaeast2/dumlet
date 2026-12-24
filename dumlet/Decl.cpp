@@ -190,6 +190,7 @@ AssignNode* dumlet::VarDecl::TakeInitializer()
 	VariableNode* lhs = new VariableNode(GetName());
 	lhs->SetToken(GetToken());
 	AssignNode* an = new AssignNode(lhs, rhs);
+	hadInitializer = true;
 	an->declarationInitializer = true;
 	an->SetToken(rhs->GetToken());
 	SetInitializer(nullptr);
@@ -376,6 +377,12 @@ void dumlet::FunctionDecl::PushFrontStmt(StmtNode* sn)
 {
 	if (body_)
 		body_->PushFrontStmt(sn);
+}
+
+Type* FunctionDecl::BodyResult()
+{
+    auto* type = GetReturnType();
+    return IsAsync() && type->IsTaskTy() ? type->taskResult : type;
 }
 
 void FunctionDecl::SetCtor(bool ctor)
@@ -621,7 +628,8 @@ namespace
 		if (ty->IsBoolTy()) return "b";
 		if (ty->IsFloatTy()) return "f";
 		if (ty->IsStringTy()) return "s";
-		if (ty->IsReflectionTy()) return "t";
+		if (ty->IsTaskTy()) return GetShortTypeName(ty);
+	if (ty->IsReflectionTy()) return "t";
 		if (ty->IsVoidTy()) return "v";
 		if (ty->IsArrayTy())
 		{
@@ -695,6 +703,7 @@ std::string dumlet::FunctionDecl::GetMangledTypeName(Type* ty)
 		return "f";
 	if (ty->IsStringTy())
 		return "s";
+	if (ty->IsTaskTy()) return GetShortTypeName(ty);
 	if (ty->IsReflectionTy())
 		return "t";
 	if (ty->IsVoidTy())
@@ -873,6 +882,7 @@ std::string dumlet::GenericFunctionDecl::GetMangledTypeName(Type* ty)
 		return "f";
 	if (ty->IsStringTy())
 		return "s";
+	if (ty->IsTaskTy()) return GetShortTypeName(ty);
 	if (ty->IsReflectionTy())
 		return "t";
 	if (ty->IsVoidTy())
@@ -914,6 +924,8 @@ FunctionDecl* dumlet::GenericFunctionDecl::Convert()
 
 	fd->SetBody(GetBody());
 
+	fd->kernel = kernel;
+		fd->asyncSpan = asyncSpan;
 	fd->SetCtor(ctor_);
 	fd->SetDtor(dtor_);
 	fd->SetIntrinsic(intrinsic_);
@@ -939,6 +951,8 @@ FunctionDecl* dumlet::GenericFunctionDecl::CloneToFunctionDecl()
 	if (GetBody())
 		cloned_fd->SetBody(static_cast<BlockNode*>(GetBody()->Clone()));
 
+	cloned_fd->kernel = kernel;
+		cloned_fd->asyncSpan = asyncSpan;
 	cloned_fd->SetCtor(ctor_);
 	cloned_fd->SetDtor(dtor_);
 	cloned_fd->SetIntrinsic(intrinsic_);
@@ -976,6 +990,8 @@ ASTNode* dumlet::GenericFunctionDecl::Clone()
 	if (GetBody())
 		cloned_gfd->SetBody(static_cast<BlockNode*>(GetBody()->Clone()));
 
+	cloned_gfd->kernel = kernel;
+		cloned_gfd->asyncSpan = asyncSpan;
 	cloned_gfd->SetCtor(ctor_);
 	cloned_gfd->SetDtor(dtor_);
 	cloned_gfd->SetIntrinsic(intrinsic_);

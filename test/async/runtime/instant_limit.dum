@@ -1,0 +1,2 @@
+async Task child() { return; }
+async Task main() { Task ready = child(); await ready; while(true) { await ready; } }

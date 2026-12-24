@@ -1,0 +1,9 @@
+import refcnt;
+void printf(string format, int value);
+class Entry { int n; }
+async Task main() {
+    Entry e = new Entry();
+    e.n = 21;
+    await nextFrame();
+    if (e.GetType() == typeof(Entry)) printf("%d", e.n);
+}

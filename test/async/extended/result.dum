@@ -1,0 +1,19 @@
+import refcnt;
+void printf(string fmt, int value);
+class Container {
+    int value;
+}
+async Task<Container> make(int n) {
+    Container c = new Container();
+    c.value = n;
+    await nextFrame();
+    return c;
+}
+async Task main() {
+    Task<Container> task = make(23);
+    Container a = await task;
+    clearmem();
+    Container b = await task;
+    await nextFrame();
+    printf("%d", a.value + b.value);
+}

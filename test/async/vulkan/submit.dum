@@ -1,0 +1,9 @@
+void consumeResult();
+void cpuWork();
+
+async Task main() {
+    Task gpu = submitIncrement(10000);
+    cpuWork();
+    await gpu;
+    consumeResult();
+}

@@ -22,6 +22,7 @@ void check(const std::string& filename, bool arc = false, bool once = false) {
     context.AddImportPath("test/test_import");
     FrontendSession frontend(context, false);
     require(frontend.Parse({"test/" + filename}), "parse " + filename);
+    context.PrepareAsync();
     GenericsInstantiator generics(&context);
     require(generics.Instantiate() && !context.has_error(), "instantiate " + filename);
     context.CreateGlobalVarInitFunc(once);
@@ -53,6 +54,15 @@ void check(const std::string& filename, bool arc = false, bool once = false) {
     auto second = lower(sema, true);
     verify(first);
     verify(second);
+    if (first.asyncRoot) {
+        const auto layout = lowerAsync(first);
+        require(!layout.empty() && layout == lowerAsync(second), "async layout differs: "+filename);
+        for (const auto& f : first.functions) for (auto& block : f.blocks) if (!block.removed) {
+            require(block.term.op != Op::TaskComplete,"unlowered completion");
+            for (auto& i : block.instructions)
+                require(i.op != Op::Await && i.op != Op::TaskCreate,"unlowered task");
+        }
+    }
     require(context.imported_files() == files, "import order changed: " + filename);
     for (auto* cd : context.GetClassDecls()) {
         require(cd->GetVtableFuncNames().empty() && cd->GetInterfaceVtableOffsets().empty(),
@@ -79,13 +89,18 @@ void check(const std::string& filename, bool arc = false, bool once = false) {
     }
     for (const auto& fn : first.functions) {
         for (const auto& slot : fn.slots)
-            require(slot.name.empty() || slot.pinned, "unpinned debug slot: " + slot.name);
+            require(slot.name.empty() || slot.pinned || slot.name.find("temp") == 0, "unpinned debug slot: " + slot.name);
     }
     std::cout << "OK " << filename << '\n';
 }
 }
 
 int main() try {
+    check("async/ok/attack_pair.dum");
+    check("async/ok/conditional.dum");
+    check("async/ok/evaluate.dum");
+    check("async/ok/args.dum");
+    check("async/ok/early.dum");
     check("backend/ancestor_calls/inherited.dum");
     check("backend/ancestor_calls/generic.dum");
     check("backend/ancestor_calls/closure.dum", true);

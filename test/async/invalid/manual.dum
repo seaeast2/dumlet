@@ -1,0 +1,2 @@
+// ASYNC_LIFETIME
+class Item { int n; } async Task main() { Item a = new Item(); await nextFrame(); a.n = 42; }

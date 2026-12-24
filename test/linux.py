@@ -89,6 +89,12 @@ class LinuxTests(unittest.TestCase):
                             "--bin", BUILD, "--out", self.work / script, *flags],
                            cwd=ROOT, check=True)
 
+    def test_async(self):
+        for target in ("dvm", "embedded"):
+            subprocess.run([sys.executable, TESTS / "async/run.py", "--bin", BUILD,
+                            "--out", self.work / "async", "--all-modes", "--target", target],
+                           cwd=ROOT, check=True, timeout=180)
+
     def test_suites(self):
         for script in ("grammar/run", "frontend/lexer_test", "frontend/parser_test",
                        "frontend/execution_test", "frontend/driver_test",

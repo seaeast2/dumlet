@@ -1,0 +1,2 @@
+// ASYNC_ENTRY
+int da_submit_increment(int count); async Task main(){}

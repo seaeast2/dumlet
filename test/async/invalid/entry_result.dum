@@ -1,0 +1,2 @@
+// ASYNC_ENTRY
+async Task<int> main(){ return 1; }

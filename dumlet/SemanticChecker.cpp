@@ -87,7 +87,7 @@ std::any dumlet::SemanticChecker::Visit(FunctionDecl* node)
 
 	cur_func_returns_.clear();
 	Visitor::Visit(node);
-	if (!node->GetReturnTypeNode()->GetType()->IsVoidTy() &&
+	if (!node->IsAsync() && !node->GetReturnTypeNode()->GetType()->IsVoidTy() &&
 		cur_func_returns_.empty())
 	{
 		//assert(0 && "this function should return something.");

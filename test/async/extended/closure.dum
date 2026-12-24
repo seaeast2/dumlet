@@ -1,0 +1,13 @@
+import refcnt;
+class Int { int v_; Int(int value) { v_ = value; } }
+void printf(string fmt, int value);
+async Task main() {
+    int n = 13;
+    (int) -> Task<int> twice = async (int x) -> Task<int> {
+        await nextFrame();
+        return x * 2 + n;
+    };
+    Task<int> result = twice(3);
+    await nextFrame();
+    printf("%d", await result);
+}

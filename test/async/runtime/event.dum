@@ -1,0 +1,2 @@
+void printf(string fmt, int n);
+async Task main() { int n = await waitKey(42); printf("%d", n); }

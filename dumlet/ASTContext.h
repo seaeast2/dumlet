@@ -65,6 +65,10 @@ namespace dumlet
 		Type* GetStringTy();
 		Type* GetReflectionTy();
 		bool reflection = false;
+        SourceSpan asyncRoot;
+        std::map<Type*, PrimitiveType*> taskTypes;
+        Type* TaskOf(Type* result);
+        void PrepareAsync();
 		Type* GetObjectTy();
 
 		// 배열 타입

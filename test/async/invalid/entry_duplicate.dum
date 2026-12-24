@@ -1,0 +1,2 @@
+// ASYNC_ENTRY
+async Task main(){} async Task main(){}

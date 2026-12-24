@@ -200,7 +200,7 @@ bool RunDumlet(Context& context, const dumlet::CompileOptions& options)
     }
     for (const auto& file : context.GetFinalInputFiles())
         args.push_back(file);
-    const auto output = context.final_output_file() + ".vm";
+    const auto output = context.final_output_file() + options.extension();
     args.push_back("-o");
     args.push_back(output);
     return RunTool(std::move(args), output, context.verbos());
@@ -237,7 +237,7 @@ int main(int argc, char* argv[]) try
     if (argc == 1 || (argc == 2 && std::string(argv[1]) == "--help"))
     {
         std::cout << "Usage : " << std::endl;
-        std::cout << "      " << argv[0] << " [-v] [-c] [-r] [-d] [-I import_path] [--backend=dvm] [--opt=0|1|2] [--regalloc=stack|linear] [--verify-ir] [--dump-ir=dir] [--disable-pass=name] [--unroll-factor=2|4] input.dum ... -o base" << std::endl;
+        std::cout << "      " << argv[0] << " [-v] [-c] [-r] [-d] [-I import_path] [--backend=dvm|native-c|wasm|spirv] [--opt=0|1|2] [--regalloc=stack|linear] [--verify-ir] [--dump-ir=dir] [--disable-pass=name] [--unroll-factor=2|4] input.dum ... -o base" << std::endl;
         std::cout << "          -v : verbose" << std::endl;
         std::cout << "          -c : init once" << std::endl;
         std::cout << "          -I : import path" << std::endl;

@@ -75,6 +75,7 @@ namespace dumlet
 		eClosureNode,
 		eIsNode,
 		eTypeOfNode,
+		eAwaitNode,
 		
 		// StmtNode
 		eStmtNode,

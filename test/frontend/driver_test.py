@@ -122,6 +122,40 @@ class DriverTests(unittest.TestCase):
         self.assertIn(b"call stack : main.i", session)
         self.assertIn(b"100", session.split(b"arr_01.dum line : 10", 1)[1])
 
+    def test_backend_outputs(self):
+        script = "test/async/ok/attack_pair.dum"
+        tool("dl","--backend=native-c",script,"-o",self.output)
+        native = self.output.with_suffix(".c")
+        before = native.read_bytes()
+        self.assertIn(b"dumlet_tick(",before)
+        self.assertFalse(self.vm.exists())
+        for flags in (["--backend=dvm","--backend=native-c"], ["--backend=native-c","-d"]):
+            tool("dl",*flags,script,"-o",self.output,success=False)
+            self.assertEqual(native.read_bytes(),before)
+
+    def test_async_repeat_and_missing_host(self):
+        clock = "--async-clock=test/async/traces/default.clock"
+        for flags, expected in (([], b"1010"), (["-c"], b"1011")):
+            tool("dl", *flags, "test/async/ok/globals.dum", "-o", self.output)
+            self.assertEqual(tool("dvm","-t",clock,self.vm),expected)
+        tool("dl", "-d", "test/async/runtime/event.dum", "-o", self.output)
+        self.assertIn(b"embedded host",tool("ddb",self.vm,stdin=b"r\nexit\n"))
+
+    def test_async_debug(self):
+        tool("dl", "-d", "test/async/ok/attack_pair.dum", "-o", self.output)
+        obj = json.loads(self.vm.with_suffix(".obj.json").read_bytes())
+        self.assertEqual([len(fn["states"]) for fn in obj["async_v1"]], [2,3])
+        session = tool("ddb", "--source-dir", "test/async/ok",
+                       "--async-clock=test/async/traces/attack_pair.clock", self.vm, stdin=(
+            b"b attack_pair.dum 4\nb attack_pair.dum 6\nr\nl\np damage\nc\np damage\n"
+            b"p 65538 damage\nn\np damage\ns\np damage\nc\np damage\nc\nexit\n"))
+        self.assertEqual(re.findall(rb"damage offset : 4 value : (\d+)",session),
+                         [b"100", b"20", b"150", b"20", b"70"])
+        self.assertIn(b"saved damage = 100", session)
+        self.assertIn(b"=> ", session)
+        self.assertIn(b"220", session)
+        self.assertEqual(len(set(re.findall(rb"task (\d+)",session))),2)
+
     def test_debug_steps_and_eof(self):
         tool("dl", "-d", "test/arr_01.dum", "-o", self.output)
         session = tool("ddb", self.vm, stdin=(

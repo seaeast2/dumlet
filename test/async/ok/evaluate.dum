@@ -1,0 +1,12 @@
+void printf(string format, int value);
+int count;
+int side() { count += 1; return count; }
+async Task<int> change() {
+    count += 3;
+    await nextFrame();
+    return count;
+}
+async Task main() {
+    int n = side() + await change();
+    printf("%d", n * 10 + count);
+}

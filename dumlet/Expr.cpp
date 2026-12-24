@@ -1447,6 +1447,21 @@ ASTNode* dumlet::ClosureNode::Clone()
 
 //== ClosureNode =============================================================
 
+dumlet::AwaitNode::AwaitNode(ExprNode* operand) : operand_(operand)
+{
+    kind_ = EAstNodeKind::eAwaitNode;
+    operand_->SetParentNode(this);
+}
+
+std::string dumlet::AwaitNode::toString() { return "await " + operand_->toString(); }
+
+ASTNode* dumlet::AwaitNode::Clone()
+{
+    auto* cloned = new AwaitNode(static_cast<ExprNode*>(operand_->Clone()));
+    cloned->SetToken(GetToken());
+    return cloned;
+}
+
 dumlet::TypeOfNode::TypeOfNode(TypeNode* type) : type_node_(type)
 {
 	kind_ = EAstNodeKind::eTypeOfNode;

@@ -1,0 +1,9 @@
+void printf(string format, int value);
+int count;
+async Task<int> seven() { count++; return 7; }
+async Task main() {
+    Task<int> a = seven();
+    int sum = await a + await a;
+    printf("%d", sum);
+    printf("%d", count);
+}

@@ -1,0 +1,2 @@
+void printf(string format, int value);
+async Task main() { printf("%d", 7); }

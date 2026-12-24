@@ -95,7 +95,7 @@ bool dumlet::Type::IsReflectionTy() const
 bool dumlet::Type::IsPrimitiveTy() const
 {
 	// TODO : string 을 계속 primitive type 놔둬야 할까? Class type 으로 분류하는게 맞는것 같은데...
-	return IsVoidTy() || IsBoolTy() || IsIntTy() || IsFloatTy() || IsStringTy() || IsReflectionTy();
+	return IsTaskTy() || IsVoidTy() || IsBoolTy() || IsIntTy() || IsFloatTy() || IsStringTy() || IsReflectionTy();
 }
 
 bool dumlet::Type::IsObjectTy() const
@@ -954,6 +954,7 @@ bool dumlet::GenericType::IsTerminal() const
 
 std::string dumlet::GetShortTypeName(Type* ty)
 {
+	if (ty->IsTaskTy()) return "q" + GetShortTypeName(ty->taskResult);
 	if (ty->IsVoidTy())
 		return std::string("v");
 	else if (ty->IsBoolTy())

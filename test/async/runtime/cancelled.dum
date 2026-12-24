@@ -1,0 +1,6 @@
+async Task<int> f() { return 1; }
+async Task main() {
+    Task<int> t = f();
+    cancel(t);
+    int n = await t;
+}

@@ -1,0 +1,8 @@
+void printf(string format, int value);
+int count;
+async Task<bool> change() { count++; return true; }
+async Task main() {
+    if (false && await change()) count++;
+    if (true || await change()) count += 2;
+    printf("%d", count);
+}

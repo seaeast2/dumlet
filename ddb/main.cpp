@@ -16,11 +16,13 @@ extern "C" {
 
 int main(int argc, char** argv)
 {
+    std::string clock;
     int input = 0;
     int arc = 0;
     std::vector<std::string> sourceDirs;
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "-v") == 0) verbose = 1;
+        else if (!strncmp(argv[i], "--async-clock=", 14)) clock = argv[i]+14;
         else if (strcmp(argv[i], "-r") == 0) arc = 1;
         else if (strcmp(argv[i], "-t") == 0) continue; // Legacy no-op.
         else if (strcmp(argv[i], "--source-dir") == 0 && i + 1 < argc && *argv[i + 1])
@@ -60,6 +62,7 @@ int main(int argc, char** argv)
     std::cout << "명령을 입력하세요 ('exit' 입력 시 프로그램 종료):" << std::endl;
     DebugCommander commander(vm, &obj_db, SourceListing(sourceDirs, vm_filename));
 
+    commander.SetClock(clock);
     while (true) {
         std::cout << "> ";
         if (!std::getline(std::cin, command))

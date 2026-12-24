@@ -361,6 +361,11 @@ std::any dumlet::Visitor::Visit(ClosureNode* node)
 	return std::any();
 }
 
+std::any dumlet::Visitor::Visit(AwaitNode* node)
+{
+    return node->GetExpr()->Accept(this);
+}
+
 std::any dumlet::Visitor::Visit(TypeOfNode* node)
 {
 	Visit(node->GetTypeNode());

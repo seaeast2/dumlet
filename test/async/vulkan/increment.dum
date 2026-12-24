@@ -1,0 +1,7 @@
+int increment(int n) {
+    return n + 1;
+}
+
+@compute void transform(int[] src, int[] dst, int index, int count) {
+    if (index < count) dst[index] = increment(src[index]);
+}

@@ -1,0 +1,19 @@
+import refcnt;
+void printf(string fmt, int value);
+class Held { int value; }
+async Task worker(int i) {
+    Held localValue = new Held();
+    localValue.value = i;
+    string temporary = "waiting" + i;
+    await delay(30000);
+    printf(temporary, localValue.value);
+}
+async Task main() {
+    for (int i = 0; i < 20; i++) {
+        Task t = worker(i);
+        await nextFrame();
+        if (!cancel(t)) return;
+        clearmem();
+    }
+    printf("%d", 20);
+}

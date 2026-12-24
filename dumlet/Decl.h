@@ -126,6 +126,7 @@ namespace dumlet
 		ExprNode* GetInitializer();
 
 		void SetParam(bool is_param);
+		bool hadInitializer = false;
 		bool IsParam();
 
 		// IR 단계에서 동일한 이름의 선언이 있을 경우 구분하기 위한 번호
@@ -175,8 +176,12 @@ namespace dumlet
 		virtual ~FunctionDecl();
 
 		void SetReturnTypeNode(TypeNode* retty);
+		int kernel = 0;
+		SourceSpan asyncSpan;
+		bool IsAsync() const { return bool(asyncSpan); }
 		TypeNode* GetReturnTypeNode();
 		Type* GetReturnType();
+		Type* BodyResult();
 
 		void AddParam(VarDecl* vd);
 		void SetParams(std::vector<VarDecl*>& params);
@@ -258,6 +263,9 @@ namespace dumlet
 		std::vector<GenericType*>& GetGenericTypeParams();
 
 		void SetReturnTypeNode(TypeNode* retty);
+		int kernel = 0;
+		SourceSpan asyncSpan;
+		bool IsAsync() const { return bool(asyncSpan); }
 		TypeNode* GetReturnTypeNode();
 
 		// 파라미터 등록

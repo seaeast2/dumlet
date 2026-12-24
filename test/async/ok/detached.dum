@@ -1,0 +1,10 @@
+void printf(string format, int value);
+async Task later(int n) {
+    await delay(0);
+    printf("%d", n);
+}
+async Task main() {
+    later(4);
+    later(8);
+    printf("%d", 1);
+}

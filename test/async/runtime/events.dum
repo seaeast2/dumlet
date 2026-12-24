@@ -1,0 +1,4 @@
+void printf(string fmt, int value);
+async Task key() { printf("%d", await waitKey(7)); }
+async Task animation() { printf("%d", await waitAnimation(7)); }
+async Task main() { key(); animation(); key(); }

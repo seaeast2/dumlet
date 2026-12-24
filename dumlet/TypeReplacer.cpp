@@ -106,6 +106,14 @@ Type* dumlet::TypeReplacer::ReplaceTypeImpl(GenericType* param_ty)
 	{
 		// A concrete named parameter (for example Mask in a generic
 		// operator^(Mask, T)) is parsed as a GenericType too.
+        if (context_->asyncRoot && param_ty->GetName() == "Task") {
+            auto& args = param_ty->GetTypeVars();
+            if (args.empty()) return context_->TaskOf(context_->GetVoidTy());
+            if (args.size() != 1 || args.front()->IsVoidTy() || args.front()->IsTaskTy())
+                throw DumletGenericsException(nullptr,"ASYNC_TYPE: invalid generic Task result");
+            if (args.front()->IsGenericTy()) return param_ty;
+            return context_->TaskOf(args.front());
+        }
 		const auto name = param_ty->GetGenericName();
 		if (auto* type = context_->FindClassType(name))
 			return type;

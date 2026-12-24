@@ -1,0 +1,2 @@
+async Task child() { child(); }
+async Task main() { child(); }

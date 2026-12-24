@@ -164,7 +164,7 @@ int dvm_divisor(int dividend, int divisor) {
 
 int dvm_external(int slot) {
     dvm_instance *i = running;
-    if ((unsigned)slot < 18 || (slot >= 64 && slot < 64 + ds_count)) {
+    if ((unsigned)slot < 18 || (i->vm.tasks && slot == DA_FFI_SLOT) || (slot >= 64 && slot < 64 + ds_count)) {
         call_external_func(&i->vm, slot);
         return 0;
     }
@@ -173,6 +173,7 @@ int dvm_external(int slot) {
     dvm_reg_u *r = i->vm.mem->registers;
     dvm_action action = i->callback(i->user, slot, r[EDI].i32, r[ESI].i32, r[EDX].i32, &r[EAX].i32);
     if (action == DVM_REJECT) dvm_trap("host callback rejected");
+    if (action == DVM_SUSPEND && i->vm.tasks) dvm_trap("async callback cannot suspend");
     return action == DVM_SUSPEND;
 }
 
@@ -211,6 +212,13 @@ dvm_program *dvm_program_load(const char *code, size_t size, const dvm_binding *
     memcpy(source, code, size);
     source[size] = '\n';
     int length = size + 2;
+    if (!dvm_read_header(p->image, source, &length)) dvm_trap("invalid async header");
+    if (p->image->async_program && strstr(source, "\tcall da_submit_increment\n")) {
+        int found = 0;
+        for (size_t j=0; j<count; ++j)
+            if (!strcmp(bindings[j].name,"da_submit_increment")) found = 1;
+        if (!found) dvm_trap("missing submitIncrement GPU provider");
+    }
     dvm_load_types(p->image->mem, source, &length);
     dvm_lex_init(source, "embedded");
     p->image->prog->start = -1;
@@ -246,8 +254,16 @@ dvm_instance *dvm_instance_create(dvm_program *p, dvm_callback callback, void *u
     i->callback = callback;
     i->user = user;
     i->vm.prog = p->image->prog;
+    if (p->image->async_program) {
+        static uint64_t generation;
+        if (generation == UINT64_MAX) dvm_trap("instance generation exhausted");
+        i->vm.tasks = da_new(++generation, NULL);
+        if (!i->vm.tasks) dvm_trap("scheduler allocation");
+        i->vm.async_program = 1;
+    }
     i->vm.mem = dvm_mem_create(MAX_MEMORY_SIZE);
     dvm_copy_data(i->vm.mem, p->image->mem);
+    if (i->vm.tasks) i->vm.mem->arc = p->image->mem->arc;
     i->stack_min = (i->vm.mem->heap_offset + dvm_mem_get_fheap_size(HEAP_KIND_32)
                     + dvm_mem_get_fheap_size(HEAP_KIND_128) + 3) / 4;
     dvm_reset_stack(&i->vm);
@@ -265,7 +281,7 @@ void dvm_instance_destroy(dvm_instance *i) {
     }
 }
 
-dvm_result dvm_resume(dvm_instance *i, int input, unsigned instructions, unsigned microseconds) {
+static dvm_result execute(dvm_instance *i, int input, unsigned instructions, unsigned microseconds) {
     if (current || !i || i->finished) return DVM_ERROR;
     current = &i->arena;
     running = i;
@@ -280,7 +296,10 @@ dvm_result dvm_resume(dvm_instance *i, int input, unsigned instructions, unsigne
     dvm_reg_u *bank = i->program->image->mem->registers;
     memcpy(bank, i->saved, NReg * sizeof *bank);
     i->vm.mem->registers = bank;
-    if (i->started) bank[EAX].i32 = input;
+    if (i->vm.tasks) {
+        dvm_reset_stack(&i->vm);
+        dvm_mem_set_inst_ptr(i->vm.mem, i->vm.prog->start);
+    } else if (i->started) bank[EAX].i32 = input;
     i->started = 1;
     dvm_result fault = DVM_FRAME;
     switch (setjmp(boundary)) {
@@ -292,6 +311,13 @@ dvm_result dvm_resume(dvm_instance *i, int input, unsigned instructions, unsigne
     i->vm.mem->registers = i->saved;
     leave();
     if (fault) {
+        if (i->vm.tasks) {
+            uint32_t kind=0, state=0, task=da_current(i->vm.tasks);
+            if (task && da_snapshot(i->vm.tasks,task,&kind,&state,0,NULL)) {
+                size_t used = strlen(error);
+                snprintf(error + used, sizeof error - used, " task %u function %u state %u",task,kind,state);
+            }
+        }
         int pc = bank[EIP].i32;
         if (pc >= i->vm.prog->num_instr) pc = i->vm.prog->num_instr - 1;
         while (pc >= 0 && i->vm.prog->instr[pc] != 0x31) --pc;
@@ -303,6 +329,40 @@ dvm_result dvm_resume(dvm_instance *i, int input, unsigned instructions, unsigne
             if (file) snprintf(error + used, sizeof error - used, " at %s:%d", file, loc->disp_or_dbgline);
         }
     }
-    i->finished = fault || bank[EIP].i32 == i->vm.prog->num_instr - 1;
+    if (i->vm.tasks) {
+        int done = fault ? -1 : da_end(i->vm.tasks);
+        if (!fault && done < 0) {
+            snprintf(error, sizeof error, "%s", da_error(i->vm.tasks));
+            fault = DVM_ERROR;
+        }
+        i->finished = done != 0;
+    } else i->finished = fault || bank[EIP].i32 == i->vm.prog->num_instr - 1;
     return fault ? (dvm_result)fault : (i->finished ? DVM_DONE : DVM_FRAME);
+}
+
+dvm_result dvm_resume(dvm_instance *i, int input, unsigned instructions, unsigned microseconds) {
+    if (!i || i->vm.tasks) return DVM_ERROR;
+    return execute(i, input, instructions, microseconds);
+}
+
+dvm_result dvm_tick(dvm_instance *i, uint64_t frame, uint64_t ms, unsigned instructions, unsigned microseconds) {
+    if (!i || !i->vm.tasks || current || i->finished) return DVM_ERROR;
+    current = &i->arena;
+    int ok = da_begin(i->vm.tasks, frame, ms);
+    current = NULL;
+    if (!ok) {
+        const char *reason = da_error(i->vm.tasks);
+        snprintf(error, sizeof error, "%s", reason ? reason : "non-monotonic async clock");
+        if (reason) i->finished = 1;
+        return DVM_ERROR;
+    }
+    return execute(i, 0, instructions, microseconds);
+}
+
+int dvm_request_token(const dvm_instance *i, uint32_t key, da_token *out) {
+    return i && !current && !i->finished && da_request(i->vm.tasks, key, out);
+}
+int dvm_post_event(dvm_instance *i, da_token token, int success, uint32_t result) {
+    if (!i || current || i->finished) return 0;
+    return da_post(i->vm.tasks, token, success, result);
 }

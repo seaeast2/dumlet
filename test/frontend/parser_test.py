@@ -366,6 +366,24 @@ class ParserTest(unittest.TestCase):
             self.assertEqual(cls["base"]["name"], shared)
             self.assertEqual(cls["methods"][0]["name"], "func")
 
+    def test_async_context(self):
+        source = ("async Task main(){ await f() + 1; await (f()); await a; } "
+                  "int next(){ int await = 1; return await; }")
+        first, second = self.dump(source)["functions"]
+        self.assertTrue(first["async"])
+        self.assertNotIn("async", second)
+        add, paren, plain = [s["expr"] for s in first["body"]["statements"]]
+        self.assertEqual(add["op"], "+")
+        self.assertEqual(add["left"]["kind"], "AwaitNode")
+        self.assertEqual(paren["operand"]["kind"], "FuncCallNode")
+        self.assertEqual(plain["operand"]["name"], "a")
+        tokens = json.loads(self.invoke(COMPILER,"--dump-tokens",self.work/"tree.dum"))
+        names = [t for t in tokens if t["text"] in ("async","await","Task")]
+        self.assertEqual(len(names),7)
+        self.assertTrue(all(t["kind"]=="Identifier" for t in names))
+        self.check("class Task {} int main(){int async=40;int await=2;return async+await;}",
+                   compile_ir=True)
+
     def test_expression_tree(self):
         tree = self.dump("""
             void f() {

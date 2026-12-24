@@ -1,4 +1,5 @@
 #include "dvm.h"
+#include "dvm_task.h"
 #include "dvm_string.h"
 #include "dvm_ffi.h"
 #include "dvm_external_ffi.h"
@@ -119,6 +120,8 @@ void init_internal_ffi(dvm_ctx* vm)
 #define TEXT_NAME(name) #name,
     static const char* const names[] = { DVM_TEXT_OPS(TEXT_NAME) };
 #undef TEXT_NAME
+    typedef char check_ffi_ranges[(DA_FFI_SLOT > 17 && DA_FFI_SLOT < 32 && 64+ds_count <= MAX_FFI) ? 1 : -1];
+    (void)sizeof(check_ffi_ranges);
     dvm_ext_func_map[63] = "ds_host";
     for (int i = 0; i < ds_count; ++i)
         dvm_ext_func_map[64 + i] = names[i];
@@ -174,9 +177,31 @@ void init_internal_ffi(dvm_ctx* vm)
     ffi_converter_ptrs[17] = cv_dr_is;
 }
 
+static void task_resource(void *owner, int kind, uint32_t value, int retain)
+{
+    dvm_mem *mem = (dvm_mem *)owner;
+    if (kind == DA_LOCAL_STRING) dvm_string_release(mem,value);
+    else if (kind == DA_LOCAL_OBJECT) dvm_arc_decref(mem,value);
+    else if (kind == DA_STRING) {
+        if (retain) dvm_string_retain(mem, value);
+        else dvm_string_release(mem, value);
+    } else if (kind == DA_OBJECT) {
+        if (retain) dvm_arc_pin(mem, value);
+        else dvm_arc_unpin(mem, value);
+    }
+}
+
 void call_external_func(dvm_ctx* vm, int idx)
 {
 	g_vm = vm;
+    if (vm->tasks && idx == DA_FFI_SLOT) {
+        da_set_resource(vm->tasks, task_resource, vm->mem);
+        REG(EAX) = (int32_t)da_invoke(vm->tasks, REG(EDI), REG(ESI), REG(EDX), REG(ECX));
+#ifdef DVM_EMBEDDED
+        if (da_error(vm->tasks)) dvm_trap(da_error(vm->tasks));
+#endif
+        return;
+    }
     if (idx >= 64 && idx < 64 + ds_count) {
         enum dvm_text_op op = (enum dvm_text_op)(idx - 64);
         dvm_text_execute(vm->mem, op);

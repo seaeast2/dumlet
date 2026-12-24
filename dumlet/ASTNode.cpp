@@ -104,6 +104,8 @@ bool dumlet::ASTNode::IsExpr()
 	case EAstNodeKind::eStmtExprNode:
 	case EAstNodeKind::eClosureNode:
 	case EAstNodeKind::eIsNode:
+	case EAstNodeKind::eAwaitNode:
+		return true;
 	case EAstNodeKind::eTypeOfNode:
 		return true;
 	default:
@@ -228,6 +230,8 @@ std::string dumlet::ASTNode::toString()
 		return ((ClosureNode*)this)->toString();
 	case EAstNodeKind::eIsNode:
 		return ((IsNode*)this)->toString();
+	case EAstNodeKind::eAwaitNode:
+		return ((AwaitNode*)this)->toString();
 	case EAstNodeKind::eTypeOfNode:
 		return ((TypeOfNode*)this)->toString();
 	
@@ -358,6 +362,8 @@ std::any ASTNode::Accept(ASTVisitor* visitor)
 		return visitor->Visit(reinterpret_cast<ClosureNode*>(this));
 	case EAstNodeKind::eIsNode:
 		return visitor->Visit(reinterpret_cast<IsNode*>(this));
+	case EAstNodeKind::eAwaitNode:
+		return visitor->Visit(reinterpret_cast<AwaitNode*>(this));
 	case EAstNodeKind::eTypeOfNode:
 		return visitor->Visit(reinterpret_cast<TypeOfNode*>(this));
 

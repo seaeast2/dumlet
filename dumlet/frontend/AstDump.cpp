@@ -79,6 +79,7 @@ class AstDump {
             Child("type", var->GetTypeNode()); Child("init", var->GetInitializer());
         } else if (auto* func = dynamic_cast<GenericFunctionDecl*>(node)) {
             Text("kind", "GenericFunctionDecl");
+            if (func->IsAsync()) { json_.Key("async"); json_.Bool(true); }
             List("typeParams", func->GetGenericTypeParams());
             Child("return", func->GetReturnTypeNode());
             List("params", func->GetParams());
@@ -155,6 +156,8 @@ class AstDump {
             Operator(unary->GetOp()); Child("expr", unary->GetExpr());
         } else if (auto* cast = dynamic_cast<CastNode*>(node)) {
             Text("kind", "CastNode"); Child("type", cast->GetCastType()); Child("expr", cast->GetExpr());
+        } else if (auto* wait = dynamic_cast<AwaitNode*>(node)) {
+            Text("kind", "AwaitNode"); Child("operand", wait->GetExpr());
         } else if (auto* query = dynamic_cast<TypeOfNode*>(node)) {
             Text("kind", "TypeOfNode"); Child("type", query->GetTypeNode());
         } else if (auto* check = dynamic_cast<IsNode*>(node)) {

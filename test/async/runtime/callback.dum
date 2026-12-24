@@ -1,0 +1,2 @@
+int callback(int x);
+async Task main() { callback(1); }

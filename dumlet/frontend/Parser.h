@@ -17,6 +17,14 @@ public:
 
 private:
     struct ParseError {};
+    bool asyncBody_ = false;
+    struct FunctionContext {
+        Parser& parser;
+        bool outer;
+        FunctionContext(Parser& p, bool async) : parser(p), outer(p.asyncBody_) { p.asyncBody_ = async; }
+        ~FunctionContext() { parser.asyncBody_ = outer; }
+    };
+    bool IsAsyncModifier() const;
     // Bound both speculative type recursion and recursive descent. Overlong
     // nesting must fail as a diagnostic, not exhaust the process stack.
     mutable unsigned depth_ = 0;
@@ -58,7 +66,7 @@ private:
     bool ScanTypeArguments(size_t& offset) const;
     bool ScanTypeList(size_t& offset, K end) const;
     bool IsLocalDeclaration(bool inFor = false) const;
-    bool IsClosure() const;
+    bool IsClosure(size_t offset = 0) const;
     mutable std::unordered_map<size_t, size_t> type_ends_;
 
     BlockNode* ParseBlock();

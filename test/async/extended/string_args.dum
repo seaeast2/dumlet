@@ -1,0 +1,8 @@
+void printf(string format, string text);
+async Task<int> value() { await nextFrame(); return 7; }
+string pair(string first, int second) { return first + second; }
+async Task main() {
+    string temp = pair("abc" + 3, await value());
+    await nextFrame();
+    printf("%s", temp);
+}

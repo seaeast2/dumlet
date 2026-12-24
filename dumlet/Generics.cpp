@@ -290,6 +290,15 @@ bool dumlet::GenericsInstantiator::IsTypeVar(GenericClassDecl* mother_gcd, Gener
 
 Type* dumlet::GenericsInstantiator::InstantiateType(GenericType* gty)
 {
+    if (context_->asyncRoot && gty->GetName() == "Task") {
+        const auto& args = gty->GetTypeVars();
+        if (args.empty()) return context_->TaskOf(context_->GetVoidTy());
+        if (args.size() != 1 || args[0]->IsVoidTy() || args[0]->IsTaskTy() ||
+            (args[0]->IsGenericTy() && args[0]->GetName() == "Task"))
+            throw DumletGenericsException(cur_err_token_, "ASYNC_TYPE: invalid Task result");
+        auto* type = args[0]->IsGenericTy() ? InstantiateType(static_cast<GenericType*>(args[0])) : args[0];
+        return context_->TaskOf(type);
+    }
 	// 이미 instantiation 된 ClassType 이 있는지 검사
 	Type* ty = context_->FindClassType(gty->GetGenericName());
 	if (ty)
@@ -532,7 +541,9 @@ std::any dumlet::GenericsInstantiator::Visit(TypeNode* node)
 			// 현재 type 이 instantiation 되었는지 검사
 			Type* instantiated_ty = InstantiateType(generic_arr_ty); // 타입치환
 			instantiated_ty->SetGenericOriginTy(generic_arr_ty);
-			arrty->SetOriginTy(instantiated_ty);
+			if (instantiated_ty->IsTaskTy())
+                throw DumletGenericsException(cur_err_token_, "ASYNC_LIFETIME: Task arrays are not supported");
+            arrty->SetOriginTy(instantiated_ty);
 		}
 	}
 	else if (var_ty->IsFunctionTy())

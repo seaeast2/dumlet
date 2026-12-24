@@ -1,0 +1,8 @@
+void printf(string format, int value);
+int initial() { return 9; }
+int global = initial();
+async Task main() {
+    global++;
+    await nextFrame();
+    printf("%d", global);
+}

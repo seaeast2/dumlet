@@ -71,6 +71,14 @@ std::any dumlet::TypeEvaluator::Visit(ExprNode* node)
 }
 
 std::any dumlet::TypeEvaluator::Visit(IsNode*) { return context_->GetBoolTy(); }
+std::any dumlet::TypeEvaluator::Visit(AwaitNode* node)
+{
+    auto* type = Evaluate(node->GetExpr());
+    if (!type || !type->IsTaskTy())
+        throw DumletSemaException(node->GetToken(), "ASYNC_TYPE: await requires a Task");
+    return type->taskResult;
+}
+
 std::any dumlet::TypeEvaluator::Visit(TypeOfNode*) { return context_->GetReflectionTy(); }
 
 std::any dumlet::TypeEvaluator::Visit(TypeNode* node)

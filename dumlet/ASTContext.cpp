@@ -23,6 +23,7 @@ dumlet::ASTContext::ASTContext()
 
 dumlet::ASTContext::~ASTContext()
 {
+	for (auto& item : taskTypes) delete item.second;
 	delete reflectionty_;
 	delete objectty_;
 	delete stringty_;
@@ -861,4 +862,73 @@ void dumlet::ASTContext::set_debug_enabled(bool debug)
 bool dumlet::ASTContext::debug_enabled()
 {
 	return debug_enabled_;
+}
+
+Type* ASTContext::TaskOf(Type* result)
+{
+    auto& type = taskTypes[result];
+    if (!type) {
+        type = new PrimitiveType(result->IsVoidTy() ? "Task" : "Task<" + result->GetName() + ">", 4);
+        type->taskResult = result;
+    }
+    return type;
+}
+
+// Called once, after imports. A synchronous compilation retains its original
+// type namespace, including user-defined classes named Task.
+void ASTContext::PrepareAsync()
+{
+    SourceSpan first;
+    auto collect = [&](GenericFunctionDecl* f) {
+        if (!f->IsAsync()) return;
+        if (!first) first = f->asyncSpan;
+        if (!f->GetBody())
+            throw DumletSemaException(f->asyncSpan, "ASYNC_DECL: an async function requires a body");
+        auto* result = f->GetReturnTypeNode()->GetType();
+        if (!result->IsGenericTy() || result->GetName() != "Task")
+            throw DumletSemaException(f->asyncSpan, "ASYNC_DECL: expected Task or Task<T>");
+    };
+    for (auto* f : GetGenericFuncDecls()) collect(f);
+    for (auto* c : GetGenericClassDecls())
+        for (auto* f : c->GetOwnMethods()) collect(f);
+    if (!first) return;
+    auto conflict = [&](Decl* d) {
+        throw DumletSemaException(d->GetToken(), "ASYNC_ENTRY: " + d->GetName() +
+            " conflicts with async built-in required by " + first.Filename() + ":" + std::to_string(first.Line()));
+    };
+    for (auto* c : GetGenericClassDecls()) if (c->GetName() == "Task") conflict(c);
+    for (auto* f : GetGenericFuncDecls()) {
+        const auto& params = f->GetParams();
+        if (f->kernel == 2) {
+            if (asyncRoot) throw DumletSemaException(f->GetToken(), "multiple compute entries");
+            asyncRoot = f->asyncSpan;
+        } else if (f->GetName() == "main") {
+            if (asyncRoot || !f->IsAsync() || !params.empty() || !f->GetGenericTypeParams().empty() ||
+                !static_cast<GenericType*>(f->GetReturnTypeNode()->GetType())->GetTypeVars().empty())
+                throw DumletSemaException(f->GetToken(), "ASYNC_ENTRY: expected exactly one async Task main()");
+            asyncRoot = f->asyncSpan;
+        }
+        if (f->GetName() == "da_v1" || f->GetName() == "da_submit_increment" ||
+            (f->GetName() == "nextFrame" && params.empty()) ||
+            ((f->GetName() == "waitAnimation" || f->GetName() == "waitKey" || f->GetName() == "submitIncrement") &&
+             params.size() == 1 && params[0]->GetType()->IsIntTy()) ||
+            (f->GetName() == "delay" && params.size() == 1 && params[0]->GetType()->IsIntTy()))
+            conflict(f);
+    }
+    if (!asyncRoot) throw DumletSemaException(first, "ASYNC_ENTRY: missing async Task main()");
+    for (std::string name : {"delay", "nextFrame", "waitKey", "waitAnimation", "submitIncrement"}) {
+        bool event = name == "waitKey" || name == "waitAnimation";
+        auto* ret = new TypeNode(TaskOf(event ? GetIntTy() : GetVoidTy()));
+        ret->SetToken(first);
+        auto* builtin = new GenericFunctionDecl(ret, name);
+        builtin->SetToken(first);
+        builtin->set_source_file(first.Filename());
+        builtin->SetIntrinsic(true);
+        if (name != "nextFrame") {
+            auto* arg = new VarDecl(new TypeNode(GetIntTy()), "ms", nullptr);
+            arg->SetToken(first);
+            builtin->AddParam(arg);
+        }
+        AddGenericFuncDecl(builtin);
+    }
 }

@@ -1,0 +1,15 @@
+import refcnt;
+void printf(string fmt, int value);
+async Task<int[]> generate(int n) {
+    int[] array = new int[3];
+    array[2] = n;
+    await nextFrame();
+    return array;
+}
+async Task main() {
+    Task<int[]> task = generate(9);
+    int[] a = await task;
+    clearmem();
+    int[] b = await task;
+    printf("%d", a[2] + b[2]);
+}

@@ -1,0 +1,11 @@
+void printf(string format, int value);
+async Task<int> seven() { await nextFrame(); return 7; }
+async Task watch(Task<int> t, int id) {
+    int n = await t;
+    printf("%d", id * 10 + n);
+}
+async Task main() {
+    Task<int> a = seven();
+    watch(a, 1);
+    watch(a, 2);
+}

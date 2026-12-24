@@ -1,0 +1,2 @@
+// ASYNC_ENTRY
+int delay(int n){return n;} async Task main(){}

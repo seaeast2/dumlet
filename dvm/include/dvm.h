@@ -331,6 +331,10 @@ struct dvm_debug {
 
 /* vm context */
 struct dvm_ctx {
+    struct da_pool *tasks;
+    int async_program;
+    uint64_t remaining;
+    uint32_t step_task;
 	dvm_prog*	prog;
 	dvm_mem*	mem;
 	dvm_debug*	debug;
@@ -352,6 +356,7 @@ char*	dvm_htab_find_ref(dvm_htab_ctx* htab, const char* key);
 
 /* tvm_memory.c */
 /* Data is borrowed. Copy returns one owned reference in this VM. */
+int dvm_read_header(dvm_ctx*, char*, int*);
 void dvm_load_types(dvm_mem* mem, char* source, int* length);
 void dvm_set_type(dvm_mem* mem, int addr, int id);
 int dvm_actual_type(dvm_mem* mem, int addr, int site);

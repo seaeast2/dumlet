@@ -1,0 +1,11 @@
+void printf(string format, int value);
+async Task<int> twice(int n) { await nextFrame(); return n + n; }
+async Task main() {
+    Task<int> a = twice(6);
+    Task<int> b = a;
+    a = a;
+    a = twice(3);
+    int x = await b;
+    int y = await a;
+    printf("%d", x * 10 + y);
+}

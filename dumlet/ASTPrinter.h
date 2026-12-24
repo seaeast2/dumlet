@@ -60,6 +60,7 @@ namespace dumlet
 		virtual std::any Visit(ClosureNode* node) { return std::any(); }
 		virtual std::any Visit(IsNode* node) { return std::any(); }
 		virtual std::any Visit(TypeOfNode* node) { return std::any(); }
+		virtual std::any Visit(AwaitNode* node) { return std::any(); }
 		
 
 		// StmtNode

@@ -1,0 +1,6 @@
+void printf(string format, int value);
+async Task<int> sum(int n) {
+    if (n == 0) return 0;
+    return n + await sum(n - 1);
+}
+async Task main() { printf("%d", await sum(25)); }

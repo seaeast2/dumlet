@@ -76,6 +76,7 @@ namespace dumlet
 		virtual std::any Visit(ClosureNode* node) override;
 		virtual std::any Visit(IsNode* node) override;
 		virtual std::any Visit(TypeOfNode* node) override;
+		virtual std::any Visit(AwaitNode* node) override;
 
 
 		// StmtNode

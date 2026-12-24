@@ -1,0 +1,11 @@
+import refcnt;
+void printf(string fmt, int value);
+async <T> Task<T> identity(T value) {
+    await nextFrame();
+    return value;
+}
+async Task main() {
+    int answer = await identity<int>(7);
+    float number = await identity<float>(3.0);
+    printf("%d", answer + (int)number);
+}

@@ -56,6 +56,15 @@ clean:
 	rm -rf out
 
 .PHONY: test-linux
-test-linux: test out/arc-probe
+out/%-tests: test/backend/%_tests.cpp $(filter-out out/dumlet/main.o,$(OBJ))
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Idumlet $^ $(LDFLAGS) -o $@
+
+.PHONY: test-backend
+test-backend: out/ir-tests out/lowering-tests out/machine-tests
+	out/ir-tests
+	out/lowering-tests
+	out/machine-tests out/
+
+test-linux: test out/arc-probe test-backend
 	$(MAKE) -f embed/test.mk test
 	python3 test/linux.py

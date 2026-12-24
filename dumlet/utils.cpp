@@ -74,6 +74,7 @@ std::string dumlet::PrintEAstNodeKind(EAstNodeKind kind)
 		CASE(eStmtExprNode)
 		CASE(eClosureNode)
 		CASE(eIsNode)
+		CASE(eAwaitNode)
 		CASE(eTypeOfNode)
 
 			// StmtNode

@@ -1,0 +1,4 @@
+void printf(string format, int value);
+async Task<int> one() { return 1; }
+async Task<int> inc(int n) { return n + 1; }
+async Task main() { printf("%d", await inc(await inc(await one()))); }

@@ -1,0 +1,17 @@
+import refcnt;
+void printf(string fmt, int value);
+class Base {
+    int value;
+    async Task<int> update(int n) { await nextFrame(); return value + n; }
+}
+class Derived extends Base {
+    async Task<int> update(int n) { await nextFrame(); return value + n * 2; }
+}
+async Task main() {
+    Base object1 = new Derived();
+    object1.value = 3;
+    Task<int> result = object1.update(4);
+    object1 = null;
+    clearmem();
+    printf("%d", await result);
+}

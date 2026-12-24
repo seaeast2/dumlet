@@ -1,0 +1,2 @@
+// ASYNC_TYPE
+async Task main() { Task t = null; }

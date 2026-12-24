@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>Dumlet 비동기 실행</title>
+<h1>Dumlet 비동기 실행</h1>
+<pre id="log"></pre>
+<script type="module">
+const log = document.querySelector('#log');
+async function play(file, onWait) {
+    let output = '', frame = 0n;
+    const bytes = await (await fetch(file)).arrayBuffer();
+    const {instance} = await WebAssembly.instantiate(bytes, {env: {
+        dumlet_output(n) { output += n; },
+        dumlet_trace(frame, ms, event, task, kind, pc) {
+            log.textContent += [file, frame, ms, ['','create','resume','wait','finish'][event], task, kind, pc].join(' ') + '\n';
+        }
+    }});
+    const api = instance.exports;
+    if (!api.dumlet_init()) throw Error('init');
+    try {
+        let posted = false;
+        const start = performance.now();
+        for (;;) {
+            const now = await new Promise(requestAnimationFrame);
+            const status = api.dumlet_tick(frame++, BigInt(Math.max(0, Math.floor(now - start))));
+            if (status < 0) throw Error('tick');
+            if (status === 1) return output;
+            const token = api.dumlet_request(42);
+            if (onWait && token && !posted) {
+                posted = true;
+                onWait().then(value => api.dumlet_post_event(token, 1, value),
+                              () => api.dumlet_post_event(token, 0, 0));
+            }
+        }
+    } finally {
+        api.dumlet_destroy();
+    }
+}
+try {
+    const values = await Promise.all([play('attack.wasm'), play('event.wasm', async () => 123)]);
+    log.textContent += '결과 ' + values.join(', ');
+    if (location.search === '?test') await fetch('/result/' + values.join('-'));
+} catch (e) {
+    log.textContent += '오류 ' + e;
+    if (location.search === '?test') await fetch('/result/error-' + encodeURIComponent(e));
+
+}
+</script>
+</html>

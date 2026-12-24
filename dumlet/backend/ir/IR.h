@@ -5,6 +5,7 @@
 #include <deque>
 #include <map>
 #include <ostream>
+#include <set>
 #include <string>
 #include <variant>
 #include <vector>
@@ -40,9 +41,13 @@ enum class Op {
     Add, Sub, Mul, Div, Rem, Neg, And, Or, Xor, Not, Shl, Shr,
     Compare, IntToFloat, FloatToInt, BitCast,
     LoadSlot, StoreSlot, AddressOfSlot, PtrAdd, Load, Store,
-    Call, CallIndirect, Jump, Branch, Return
+    Call, CallIndirect, TaskCreate, Await, Jump, Branch, Return, TaskComplete
 };
 
+inline bool terminator(Op op) {
+    return op == Op::Jump || op == Op::Branch || op == Op::Return || op == Op::TaskComplete;
+}
+enum class AsyncRole { None, Factory, Body, Delay, NextFrame, WaitKey, WaitAnimation, Submit, Resume, Driver };
 struct Signature {
     ValueType result = ValueType::Void;
     std::vector<ValueType> params;
@@ -53,6 +58,14 @@ struct Symbol {
     Signature signature;
     bool isFunction = false;
     bool external = false;
+    AsyncRole role = AsyncRole::None;
+    SymbolId body;
+    ValueType taskResult = ValueType::Void;
+    std::map<int, ValueType> taskParams;
+    std::map<int, int> managedParams;
+    int managedResult = 0;
+    int frameFields = 0;
+    SourceSpan source;
 };
 struct Relocation { SymbolId symbol; int offset = 0; };
 // A string contains decoded bytes, without its implicit trailing zero.
@@ -111,6 +124,8 @@ struct Slot {
     SourceSpan declaration;
     SlotOwnership ownership = SlotOwnership::Unknown;
     bool frameObject = false;
+    bool text = false;
+    bool manualObject = false;
 };
 struct Function {
     SymbolId symbol;
@@ -119,6 +134,10 @@ struct Function {
     std::vector<BasicBlock> blocks;
     std::vector<Slot> slots;
     std::vector<ValueType> values;
+    std::map<ValueId, ValueType> tasks;
+    std::map<SlotId, ValueType> taskSlots;
+    std::map<ValueId,int> managedValues;
+    std::set<ValueId> manualObjects;
     int codeGrowth = 0; // shared by inlining and unrolling
     ValueType type(ValueId) const;
     ValueId value(ValueType);
@@ -138,6 +157,8 @@ struct Module {
     std::vector<Symbol> symbols;
     std::vector<DataObject> data;
     std::deque<Function> functions;
+    SymbolId asyncRoot, asyncCleanup, kernel;
+    bool frameKernel = false;
     std::string debugJson;
     std::vector<std::string> files;
     SymbolId declareFunction(const std::string&, Signature);
@@ -189,6 +210,12 @@ struct ControlFlow {
     bool dominates(BlockId a, BlockId b) const;
     bool reachable(BlockId id) const { return rank.at(id.index) >= 0; }
 };
+struct SuspendPoint {
+    std::vector<ValueId> values;
+    std::vector<SlotId> slots;
+};
+std::map<const Instruction*, SuspendPoint> suspensionFields(const Function&);
+std::string lowerAsync(Module&);
 void redirect(Instruction& term, BlockId from, BlockId to);
 const char* name(Op);
 const char* name(ValueType);

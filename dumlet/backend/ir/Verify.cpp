@@ -13,7 +13,7 @@ const char* name(Op op) {
         "Add","Sub","Mul","Div","Rem","Neg","And","Or","Xor","Not","Shl","Shr",
         "Compare","IntToFloat","FloatToInt","BitCast",
         "LoadSlot","StoreSlot","AddressOfSlot","PtrAdd","Load","Store",
-        "Call","CallIndirect","Jump","Branch","Return"
+        "Call","CallIndirect","TaskCreate","Await","Jump","Branch","Return","TaskComplete"
     };
     return names[static_cast<int>(op)];
 }
@@ -45,6 +45,8 @@ std::uint64_t analysisFingerprint(const Function& f) {
         for (auto v : i.args) id(v);
     };
     id(f.symbol); id(f.entry); add(f.params.size()); add(f.values.size()); add(f.slots.size());
+    for (auto [v,t] : f.tasks) { id(v); add(t); }
+    for (auto [s,t] : f.taskSlots) { id(s); add(t); }
     for (auto v : f.params) id(v);
     for (auto t : f.values) add(t);
     for (auto& s : f.slots) {
@@ -137,9 +139,35 @@ void checkTypes(const Module& m, const Function& f, const Instruction& i) {
         result(sig.result);
         break;
     }
+    case Op::TaskCreate: {
+        auto& factory = m.get(f.symbol);
+        auto& body = m.get(i.symbol);
+        check(factory.role == AsyncRole::Factory && factory.body == i.symbol &&
+              body.role == AsyncRole::Body && !body.external, "invalid TaskCreate body");
+        check(f.tasks.count(i.result) && f.tasks.at(i.result) == body.signature.result && factory.taskResult == body.signature.result,
+              "TaskCreate result mismatch");
+        result(T::I32);
+        count(body.signature.params.size());
+        for (size_t n = 0; n < i.args.size(); ++n) {
+            expect(arg(n),body.signature.params[n]);
+            bool handle = body.taskParams.count(int(n));
+            check(handle == bool(f.tasks.count(i.args[n])) &&
+                  (!handle || f.tasks.at(i.args[n]) == body.taskParams.at(int(n))), "TaskCreate argument");
+        }
+        break;
+    }
+    case Op::Await:
+        count(1); expect(arg(0),T::I32);
+        check(m.get(f.symbol).role == AsyncRole::Body && f.tasks.count(i.args[0]), "invalid Await");
+        result(f.tasks.at(i.args[0]));
+        break;
     case Op::Branch: count(1); expect(arg(0),T::I32); result(T::Void); break;
     case Op::Jump: count(0); result(T::Void); break;
+    case Op::TaskComplete:
+        check(m.get(f.symbol).role == AsyncRole::Body, "TaskComplete outside body");
+        [[fallthrough]];
     case Op::Return: {
+        check(i.op == Op::TaskComplete || m.get(f.symbol).role != AsyncRole::Body, "ordinary return in body");
         auto type = m.get(f.symbol).signature.result;
         count(type == T::Void ? 0 : 1);
         if (type != T::Void) expect(arg(0),type);
@@ -181,13 +209,14 @@ void verifyFunction(const Module& m, const Function& f) {
             index = 0;
             for (auto& i : b.instructions) {
                 span = i.span;
-                check(i.op < Op::Jump,"terminator in body");
+                check(!terminator(i.op),"terminator in body");
                 if (i.result) define(i.result,block,index);
                 ++index;
             }
             span = b.term.span;
-            check(b.term.op >= Op::Jump,"missing terminator");
-            if (b.term.op != Op::Return) f.get(b.term.yes);
+            check(terminator(b.term.op),"missing terminator");
+            if (b.term.op == Op::Branch || b.term.op == Op::Jump) f.get(b.term.yes);
+            else check(!b.term.yes && !b.term.no, "successor after return");
             if (b.term.op == Op::Branch) f.get(b.term.no);
         }
         ControlFlow cfg(f);
@@ -279,6 +308,8 @@ void dump(const Module& m, std::ostream& out) {
     }
     for (auto& f : m.functions) {
         auto& s = m.get(f.symbol);
+        if (s.role == AsyncRole::Body || s.role == AsyncRole::Factory)
+            out << (s.role == AsyncRole::Body ? "async body " : "async factory ") << name(s.taskResult) << ' ';
         out << "function " << s.name << '(';
         for (auto v : f.params) out << " v" << v.index << ':' << name(f.type(v));
         out << ") -> " << name(s.signature.result) << '\n';

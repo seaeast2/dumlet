@@ -1,0 +1,12 @@
+void printf(string format, string text);
+async Task<string> make() { await nextFrame(); return "hello" + 5; }
+async Task receive(Task<string> t, int n) {
+    string s = await t;
+    await nextFrame();
+    printf("%s", s + n);
+}
+async Task main() {
+    Task<string> t = make();
+    receive(t, 1);
+    receive(t, 2);
+}

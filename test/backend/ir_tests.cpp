@@ -347,7 +347,28 @@ static void passDiagnostics() {
 #include "stack_tests.h"
 #include "expansion_tests.h"
 
+static void asyncVerification() {
+    Module m;
+    auto id=m.declareFunction("body",{I,{I}});
+    m.symbols[id.index].role=AsyncRole::Body;
+    auto& f=m.define(id);
+    IRBuilder b(m,f);
+    f.tasks[f.params.front()]=I;
+    auto value=b.emit(Op::Await,I,{f.params.front()});
+    b.ret(value);
+    f.get(f.entry).term.op=Op::TaskComplete;
+    verify(m);
+    rejects(m,[](Module&,Function& f){f.tasks.clear();},"invalid Await");
+    rejects(m,[](Module&,Function& f){f.tasks[f.params.front()]=T::F32;},"expected F32");
+    rejects(m,[](Module&,Function& f){f.get(f.entry).term.yes=f.entry;},"successor after return");
+    rejects(m,[](Module&,Function& f){f.get(f.entry).term.op=Op::Return;},"ordinary return in body");
+    rejects(m,[](Module&,Function& f){f.get(f.entry).term.args.front().owner=89;},"foreign value");
+    rejects(m,[](Module&,Function& f){f.get(f.entry).instructions[0].op=Op::TaskCreate;
+        f.get(f.entry).instructions[0].symbol=f.symbol;},"invalid TaskCreate body");
+}
+
 int main() try {
+    asyncVerification();
     verification(); graphs(); loops(); optimization();
     memoryBarriers(); overlappingWords(); distinctSlotAddresses();
     dominanceCse(); multiEntryLoop(); passDiagnostics();
