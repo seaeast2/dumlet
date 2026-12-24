@@ -15,7 +15,7 @@ SECTIONS = ("declarations", "expressions", "lexical", "flags")
 
 
 def documented_rules():
-    text = (ROOT / "docs/dumlet-grammar.md").read_text(encoding="utf-8")
+    text = (ROOT / "docs/2026-12-12_Dumlet_문법_completed.md").read_text(encoding="utf-8")
     blocks = re.findall(r"```ebnf\s*\n(.*?)```", text, re.S)
     names = re.findall(r"^([A-Za-z]\w*)\s*::=", "\n".join(blocks), re.M)
     repeated = [name for name, count in Counter(names).items() if count > 1]

@@ -134,4 +134,4 @@ python3 run_test.py out --output-dir out/strict --jobs 4
 
 ## 6. Linux 디버거 지원 후 재검증
 
-이후 Linux 빌드에 out/ddb를 추가해 5절에서 제외했던 디버거 검사도 실행했다. `make -j2 test-linux RAPIDJSON_INCLUDE=../caanoo/vendor/rapidjson/include`가 종료 코드 0으로 완료됐다. 프런트엔드는 45건으로 늘었다. 중단점 설정과 해제, 호출 스택, 변수 표시, 단계 실행과 재개, EOF, 누락된 디버그 정보 처리를 확인했다. 5절의 다른 검사 결과는 동일하다. Windows 빌드는 실행하지 않았다. 소스 표시 명령은 [list 조사](2026-12-20_ddb_list_조사.md)에 정리했다.
+이후 Linux 빌드에 out/ddb를 추가해 5절에서 제외했던 디버거 검사도 실행했다. `make -j2 test-linux RAPIDJSON_INCLUDE=../caanoo/vendor/rapidjson/include`가 종료 코드 0으로 완료됐다. 프런트엔드는 45건으로 늘었다. 중단점 설정과 해제, 호출 스택, 변수 표시, 단계 실행과 재개, EOF, 누락된 디버그 정보 처리를 확인했다. 5절의 다른 검사 결과는 동일하다. Windows 빌드는 실행하지 않았다. 소스 표시 명령은 [list 조사](2026-12-20_ddb_list_조사_completed.md)에 정리했다.

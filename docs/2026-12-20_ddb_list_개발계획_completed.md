@@ -1,7 +1,7 @@
 # ddb 소스 표시 명령 개발 계획
 
 2026-12-20 · 1차 구현 및 Linux 검증 완료 · Windows 실행 검증 대기
-근거 문서 · [ddb list 조사](2026-12-20_ddb_list_조사.md)
+근거 문서 · [ddb list 조사](2026-12-20_ddb_list_조사_completed.md)
 
 ## 1. 목표와 범위
 

@@ -1,4 +1,4 @@
-"""Statement and expression productions in docs/dumlet-grammar.md."""
+"""Statement and expression productions in docs/2026-12-12_Dumlet_문법_completed.md."""
 
 
 def operators(spellings):

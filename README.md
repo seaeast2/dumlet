@@ -82,16 +82,16 @@ msbuild dumlet.sln /m /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=
 
 ## Dumlet Standard Library 1.0
 
-기본 타입 `string`은 별도 모듈 없이 `"HP " + 75`, `message += "!"`와 내용 비교를 지원합니다. [문자열 사용법](docs/stdlib/strings.md)에서 UTF-8 인덱싱과 반복 연결용 `StringBuilder`, `Split`, `Format` 예제를 확인하세요.
+기본 타입 `string`은 별도 모듈 없이 `"HP " + 75`, `message += "!"`와 내용 비교를 지원합니다. [문자열 사용법](docs/stdlib/2026-12-16_문자열_사용법_completed.md)에서 UTF-8 인덱싱과 반복 연결용 `StringBuilder`, `Split`, `Format` 예제를 확인하세요.
 
-[표준 라이브러리](docs/stdlib/README.md)는 리스트, 스택, 큐, 쌍, 게임 수학, 정렬과 검색을 Dumlet 소스 모듈로 제공합니다. 다음 [첫 예제](test/stdlib/collections/list_intro.dum)는 `3 10 30`을 출력합니다.
+[표준 라이브러리](docs/stdlib/2026-12-16_Dumlet_표준_라이브러리_1.0_사용_안내_completed.md)는 리스트, 스택, 큐, 쌍, 게임 수학, 정렬과 검색을 Dumlet 소스 모듈로 제공합니다. 다음 [첫 예제](test/stdlib/collections/list_intro.dum)는 `3 10 30`을 출력합니다.
 
 ```powershell
 .\x64Debug\dl.exe -I stdlib/collections test/stdlib/collections/list_intro.dum -o list_demo
 .\x64Debug\dvm.exe list_demo.vm
 ```
 
-배포본은 `-I script/stdlib`을 지정합니다. 기존 엔진 프로젝트는 [이전 안내](docs/stdlib/migration.md)에서 모듈 검색 순서와 객체 소유권을 확인하세요.
+배포본은 `-I script/stdlib`을 지정합니다. 기존 엔진 프로젝트는 [이전 안내](docs/stdlib/2026-12-16_기존_엔진_프로젝트_이전_completed.md)에서 모듈 검색 순서와 객체 소유권을 확인하세요.
 
 ## 백엔드 선택과 진단
 
@@ -99,7 +99,7 @@ msbuild dumlet.sln /m /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=
 
 * `--ssa-roundtrip`은 O0에서 SSA 변환과 제거를 검사합니다. 디버그 옵션 `-d`와 함께 사용할 수 없습니다.
 * `--opt=1`은 SSA 변환, 상수 전파, 분기·중복식·죽은 코드 정리를 수행합니다.
-* `--opt=2`는 지배 관계를 이용한 공통식 제거, 지역 메모리 접근 정리, 루프 불변식 이동과 기계 명령 정리를 추가합니다. [ARC·SSA 최적화](docs/dumlet-arc-ssa-optimization-plan.md)는 작은 스칼라 함수 인라이닝, 비소유 포인터 승격, Memory SSA 기반 중복 읽기 제거, 자동 참조 증감 제거, 제한적인 객체 스택 할당과 정수 루프 완전 전개를 수행합니다.
+* `--opt=2`는 지배 관계를 이용한 공통식 제거, 지역 메모리 접근 정리, 루프 불변식 이동과 기계 명령 정리를 추가합니다. [ARC·SSA 최적화](docs/2026-12-12_Dumlet_ARC와_SSA_기반_백엔드_최적화_개발계획_completed.md)는 작은 스칼라 함수 인라이닝, 비소유 포인터 승격, Memory SSA 기반 중복 읽기 제거, 자동 참조 증감 제거, 제한적인 객체 스택 할당과 정수 루프 완전 전개를 수행합니다.
 * O2에서 `--disable-pass=ssa-opt`로 새 최적화를 모두 끌 수 있습니다. `--disable-pass=inline`처럼 `ptr-ssa`, `inline`, `memory-ssa`, `load-cse`, `arc-opt`, `stack-objects`, `unroll`을 개별 지정할 수도 있습니다. 여러 개를 끄려면 옵션을 반복하세요. `memory-ssa`를 끄면 이를 사용하는 읽기·ARC·스택 변환도 건너뜁니다. 부분 전개 실험에는 `--unroll-factor=2` 또는 `--unroll-factor=4`를 사용합니다.
 * `--regalloc=linear`로 선형 스캔 할당을 켭니다. `-d`는 `--opt=0 --regalloc=stack`에서만 동작합니다.
 * `--verify-ir`는 패스별 검증을 켭니다. `--dump-ir`에 매번 새 폴더를 지정하면 소스 위치가 포함된 IR, 각 변환 결과, 기계 명령과 할당 위치를 대조할 수 있습니다.
@@ -118,7 +118,7 @@ msbuild dumlet.sln /m /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=
 
 ## 구문 분석
 
-[dumlet 문법](docs/dumlet-grammar.md)에 정의된 구문을 C++17 렉서와 재귀 하향 파서가 읽고 바로 AST를 만듭니다. 빌드나 실행에 ANTLR4, Java 또는 별도 코드 생성 과정이 필요하지 않습니다. [dumlet.g4](dumlet.g4)는 전환 당시의 문법을 비교할 수 있도록 보관합니다.
+[dumlet 문법](docs/2026-12-12_Dumlet_문법_completed.md)에 정의된 구문을 C++17 렉서와 재귀 하향 파서가 읽고 바로 AST를 만듭니다. 빌드나 실행에 ANTLR4, Java 또는 별도 코드 생성 과정이 필요하지 않습니다. [dumlet.g4](dumlet.g4)는 전환 당시의 문법을 비교할 수 있도록 보관합니다.
 
 ```powershell
 .\x64Debug\dumlet.exe --dump-tokens test\arr_01.dum
@@ -197,7 +197,7 @@ int main() {
 }
 ```
 
-[연산자 우선순위](docs/dumlet-grammar.md#식과-우선순위)와 [대입 문법 검사](test/backend/arc/conditions.py)에서 자세한 규칙을 확인할 수 있습니다.
+[연산자 우선순위](docs/2026-12-12_Dumlet_문법_completed.md#식과-우선순위)와 [대입 문법 검사](test/backend/arc/conditions.py)에서 자세한 규칙을 확인할 수 있습니다.
 
 ### 클래스와 상속
 
@@ -273,7 +273,7 @@ if (actor is Player) {
 
 `null is Player`는 거짓입니다. `GetType()`을 호출하기 전에 빈 참조를 확인하세요. `typeof`는 `int`, `float`, `bool`, `string`, `object`, 클래스, 인터페이스, 배열과 구체화된 제네릭 타입을 받습니다. `is`와 `GetType()`은 객체 참조에 사용합니다.
 
-이전 소스의 `instanceof`는 `is`로, 내장 타입 `Type`은 `type`으로 바꾸세요. `is`, `type`, `typeof`는 예약어입니다. 예를 들어 매개변수 `ObjectType type`은 `ObjectType objectType`으로 바꾸세요. `Type`은 이제 일반 식별자입니다. 인자 없는 `GetType()`을 인스턴스 메서드로 정의한 경우에도 이름을 바꿔야 합니다. 리플렉션을 사용하는 새 VM 파일은 새 DVM과 함께 배포하세요. [구현과 검증 결과](docs/dumlet-reflection-1.0-results.md)에서 호환 범위를 확인할 수 있습니다.
+이전 소스의 `instanceof`는 `is`로, 내장 타입 `Type`은 `type`으로 바꾸세요. `is`, `type`, `typeof`는 예약어입니다. 예를 들어 매개변수 `ObjectType type`은 `ObjectType objectType`으로 바꾸세요. `Type`은 이제 일반 식별자입니다. 인자 없는 `GetType()`을 인스턴스 메서드로 정의한 경우에도 이름을 바꿔야 합니다. 리플렉션을 사용하는 새 VM 파일은 새 DVM과 함께 배포하세요. [구현과 검증 결과](docs/2026-12-16_Dumlet_Reflection_1.0_구현과_검증_결과_completed.md)에서 호환 범위를 확인할 수 있습니다.
 
 ### 인터페이스와 제네릭
 
@@ -351,7 +351,7 @@ int main() {
 
 ### 연산자 재정의
 
-클래스의 멤버 함수 또는 전역 함수로 [연산자 24종](docs/dumlet-operator-overloading-plan.md)을 재정의할 수 있습니다. 비트 연산자는 `&`, `|`, `^`, `~`, `<<`, `>>`, `&=`, `|=`, `^=`, `<<=`, `>>=`를 지원합니다.
+클래스의 멤버 함수 또는 전역 함수로 [연산자 24종](docs/2026-12-12_Dumlet_연산자_재정의_개발계획_completed.md)을 재정의할 수 있습니다. 비트 연산자는 `&`, `|`, `^`, `~`, `<<`, `>>`, `&=`, `|=`, `^=`, `<<=`, `>>=`를 지원합니다.
 
 ```dum
 class Mask {
@@ -414,7 +414,7 @@ int main() {
 - 컴파일러는 조기 반환과 `void main()`의 자연 종료를 포함한 모든 `main()` 종료 경로에서 지역 참조를 정리한 뒤 `clearmem()`을 호출합니다. 긴 루프에서는 필요 없는 참조를 `null`로 비우고 `clearmem()`을 호출해 먼저 수거할 수 있습니다.
 - 서로 참조하는 객체는 한쪽 참조를 직접 끊어야 합니다. [상속된 필드의 참조 수와 수거 시점](test/backend/arc/owners/inherited_field.dum)을 확인해 보세요.
 
-ARC를 켜고 생성한 VM 파일은 `!arc_v2`로 시작합니다. 컴파일러와 DVM을 함께 빌드하세요. 새 DVM은 이전 형식도 읽습니다. [ARC 수정 기록](docs/dumlet-arc-fix-plan.md)과 [수명·힙 검사](test/backend/arc/README.md)에 호환성 검사 방법과 결과가 있습니다.
+ARC를 켜고 생성한 VM 파일은 `!arc_v2`로 시작합니다. 컴파일러와 DVM을 함께 빌드하세요. 새 DVM은 이전 형식도 읽습니다. [ARC 수정 기록](docs/2026-12-12_Dumlet_ARC_메모리_관리_오류_수정_계획_completed.md)과 [수명·힙 검사](test/backend/arc/README.md)에 호환성 검사 방법과 결과가 있습니다.
 
 ## 기능 지원 현황
 
@@ -561,13 +561,13 @@ python test\frontend\execution_test.py x64Debug\dumlet.exe
 python test\frontend\driver_test.py x64Debug\dumlet.exe
 ```
 
-[문법 검사](test/grammar/README.md)는 [공식 문법](docs/dumlet-grammar.md)의 구문 규칙 122개와 어휘 규칙 149개를 대조합니다. 정상 입력의 토큰·AST, 잘못된 입력의 진단, 실행 가능한 예제의 VM 출력을 검사합니다. 문법 문서에 추가된 규칙에 대응하는 사례가 없으면 실패합니다.
+[문법 검사](test/grammar/README.md)는 [공식 문법](docs/2026-12-12_Dumlet_문법_completed.md)의 구문 규칙 122개와 어휘 규칙 149개를 대조합니다. 정상 입력의 토큰·AST, 잘못된 입력의 진단, 실행 가능한 예제의 VM 출력을 검사합니다. 문법 문서에 추가된 규칙에 대응하는 사례가 없으면 실패합니다.
 
 전체 회귀 검사는 `test` 바로 아래의 `.dum` 파일을 실행합니다. 실패한 테스트가 있으면 종료 코드 1을 반환합니다. 기본 산출물 폴더는 `test/tmp`이고 실패 목록은 루트의 `test_log.txt`에 기록합니다. `--output-dir`을 지정하면 해당 폴더에 두 결과를 모두 저장합니다.
 
 159개 예제 중 157개는 실행 출력과 기대값을 대조합니다. [error_03](test/error_03.dum)과 [return_01](test/return_01.dum)은 구문 분석 성공 후 `// EXPECT_ERROR_HERE` 행에서 `// EXPECT_REJECT: semantic; ...`에 명시한 진단이 발생해야 합니다. 정상적인 컴파일 거부(종료 코드 1)와 결과 파일 미생성도 확인합니다. 기대값 누락은 [테스트 도구 자체 검사](test/backend/runner_test.py)에서 따로 검증합니다.
 
-[ARC·SSA 회귀 검사 기록](docs/dumlet-arc-ssa-optimization-plan.md#회귀-검사-내역)은 정비 전 결과입니다. [백엔드 검사](test/backend/README.md)와 [ARC 검사](test/backend/arc/README.md)는 Windows에서 별도로 실행합니다.
+[ARC·SSA 회귀 검사 기록](docs/2026-12-12_Dumlet_ARC와_SSA_기반_백엔드_최적화_개발계획_completed.md#회귀-검사-내역)은 정비 전 결과입니다. [백엔드 검사](test/backend/README.md)와 [ARC 검사](test/backend/arc/README.md)는 Windows에서 별도로 실행합니다.
 
 서로 다른 빌드의 토큰과 AST를 비교할 때는 두 실행 파일 모두 덤프 옵션을 지원해야 합니다. 첫 번째 빌드로 `python test/frontend/snapshots.py x64Debug/dumlet.exe test/tmp/before`를 실행하고, 다음 빌드로 출력 경로를 바꾸고 `--reference test/tmp/before`를 추가합니다. 차이가 있는 파일은 종료 코드와 함께 보고합니다.
 

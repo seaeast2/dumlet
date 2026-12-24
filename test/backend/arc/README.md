@@ -15,7 +15,7 @@ python3 test/backend/arc/run.py --bin out --probe --all-modes --out out/arc-resu
 
 힙 고갈 경계는 `machine_smoke.py --heap-boundary <probe.exe>`로 검사한다. 고정 풀에서 블록을 얻지 못하면 Debug의 단언 또는 Win32의 디버거 중단이 VM 오류보다 먼저 발생할 수 있다. 계측기는 `--expect-error "VM heap exhausted"`를 지정하고 실제로 풀이 가득 차서 블록을 돌려주지 못했을 때만 이 중단을 건너뛴다. 이후 VM의 오류 문구와 발생 시점의 할당 수를 확인한다. 일반 계측과 배포용 DVM은 원래 오류 처리를 유지한다. 의도한 오류 직전의 힙 상태는 정상 종료 후의 누수 검사와 별도로 기록한다.
 
-검사 대상은 `import refcnt;`와 컴파일·실행 양쪽의 `-r`을 사용하는 프로그램이다. [수정 전 조사](../../../docs/dumlet-arc-investigation.md)와 [수정 및 검증 기록](../../../docs/dumlet-arc-fix-plan.md)을 참고한다. 모든 명령은 저장소 루트에서 실행하며 `--out`은 실행마다 새 디렉터리를 지정한다. 새 ARC 바이트코드는 `!arc_v2`로 시작하며 같은 버전의 DVM과 계측기를 사용한다.
+검사 대상은 `import refcnt;`와 컴파일·실행 양쪽의 `-r`을 사용하는 프로그램이다. [수정 전 조사](../../../docs/2026-12-12_Dumlet_대입식과_ARC_조사_completed.md)와 [수정 및 검증 기록](../../../docs/2026-12-12_Dumlet_ARC_메모리_관리_오류_수정_계획_completed.md)을 참고한다. 모든 명령은 저장소 루트에서 실행하며 `--out`은 실행마다 새 디렉터리를 지정한다. 새 ARC 바이트코드는 `!arc_v2`로 시작하며 같은 버전의 DVM과 계측기를 사용한다.
 
 ## 1. 현재 대입 문법 확인
 
