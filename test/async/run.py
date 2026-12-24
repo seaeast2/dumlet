@@ -228,7 +228,7 @@ def portable_suite(build, work, target, modes, cc, sanitize):
     return count
 
 
-def vulkan_suite(build, work):
+def vulkan_suite(build, work, nested=False):
     tools = build / "async-tools/sysroot/usr"
     include = Path(os.getenv("VULKAN_INCLUDE", tools / "include" if tools.is_dir() else "/usr/include"))
     if tools.is_dir():
@@ -241,6 +241,10 @@ def vulkan_suite(build, work):
     base = HERE / "vulkan"
     host = work / "async-gpu"
     run(["make", "-f", "test/async/runtime/tests.mk", f"OUT={work}", f"VULKAN_INCLUDE={include}", "async-gpu"], timeout=120)
+    if nested:
+        sys.path.insert(0, str(HERE.parent))
+        from nested.control import kernels
+        return check_kernels(compiler, host, work, kernels())
     run([compiler, "--verify-ir", "-o", work / "submit.vm", base / "submit.dum"])
     run([build / "dvm", work / "submit.vm"], 1)
     count = 1
@@ -286,15 +290,47 @@ def vulkan_suite(build, work):
         count += 1
     return count
 
+def check_kernels(compiler, host, work, cases):
+    entry = """
+@compute void transform(int[] src, int[] dst, int index, int count) {
+    if (index < count) dst[index] = calc(src[index]);
+}
+"""
+    count = 0
+    for name, kernel, expected in cases:
+        source, spv = work / (name + ".dum"), work / (name + ".spv")
+        source.write_text(kernel + entry, encoding="utf8")
+        run([compiler, "--backend=spirv", "--verify-ir", "-o", spv, source])
+        run(["spirv-val", "--target-env", "vulkan1.2", spv])
+        # With 64 threads per group, the last group has only one active lane.
+        inputs = [i % 9 for i in range(65)]
+        vectors = work / (name + ".txt")
+        vectors.write_text("".join(f"{n} {expected(n)}\n" for n in inputs))
+        p = run([host, spv, "vectors", vectors], timeout=40)
+        if b"vectors 65 passed" not in p.stdout or p.stderr or b"Validation Error" in p.stdout:
+            raise AssertionError((name, p.stdout, p.stderr))
+        if count == 0:
+            print(p.stdout.decode().splitlines()[0], flush=True)
+        count += 1
+    if count != 160:
+        raise AssertionError(f"Expected 160 kernels, got {count}")
+    return count
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--bin", type=Path, default=ROOT / "out")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--target", choices=["dvm", "embedded", "native-c", "wasm", "arm", "arm926", "vulkan"], default="dvm")
     parser.add_argument("--all-modes", action="store_true")
+    parser.add_argument("--nested", action="store_true", help="Run the nested control kernels on Vulkan")
     parser.add_argument("--sanitize", action="store_true")
     parser.add_argument("--cc", help="C compiler for the native-c suite")
     args = parser.parse_args()
+    if args.nested and args.target != "vulkan":
+        parser.error("--nested requires --target vulkan")
+    if args.nested and args.all_modes:
+        parser.error("use either --nested or --all-modes")
     if args.sanitize and args.target not in ("embedded", "native-c"):
         parser.error("--sanitize requires --target embedded or native-c")
     args.out.mkdir(parents=True, exist_ok=True)
@@ -307,13 +343,15 @@ def main():
     (work / "environment.json").write_text(json.dumps(settings, indent=2))
     modes = MODES if args.all_modes else {"default": []}
     if args.target == "vulkan":
-        count = vulkan_suite(args.bin.resolve(), work)
+        count = vulkan_suite(args.bin.resolve(), work, args.nested)
     elif args.target in ("dvm", "embedded"):
         count = dvm_suite(args.bin.resolve(), work, modes, args.target == "embedded", args.sanitize)
     else:
         modes = {k: v for k, v in modes.items() if k in ("default", "1-stack", "2-stack")}
         count = portable_suite(args.bin.resolve(), work, args.target, modes, args.cc, args.sanitize)
     report = dict(target=args.target, passed=count, modes=list(modes))
+    if args.nested:
+        report.update(suite="nested", lanes=65)
     digests = {str(p.relative_to(work)): hashlib.sha256(p.read_bytes()).hexdigest()
                for p in sorted(work.rglob("*")) if p.is_file()
                and (p.suffix in (".vm",".c",".spv",".wasm",".txt") or p.name=="program")}

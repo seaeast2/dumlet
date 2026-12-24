@@ -996,6 +996,13 @@ Operand Body::reference(LHSNode* node) {
                      {base,index,stride,b.integer(dim-1)})
             : b.emit(Op::Mul, T::I32, {index,stride});
         auto address = b.emit(Op::PtrAdd, T::Ptr, {base,offset});
+        if (!program.native && type->GetDimension() == 1 && type->GetOriginTy()->IsIntTy()) {
+            b.last().jitArrayElement = true;
+            if (auto *literal = dynamic_cast<IntegerLiteralNode*>(array->GetIndexExpr())) {
+                b.last().jitLiteralIndex = true;
+                b.last().jitIndex = literal->GetValue();
+            }
+        }
         if (shape != strides.end() && shape->second.size() > 1)
             strides[address].assign(shape->second.begin() + 1, shape->second.end());
         if (dim < type->GetDimension()) {
@@ -1439,6 +1446,12 @@ ValueId Body::create(NewOpNode* node) {
                 : b.emit(Op::Mul, T::I32, {bytes, sizes[i]});
         }
         auto object = allocate(bytes, 0);
+        if (!program.native && dimensions.size() == 1 && array->GetOriginTy()->IsIntTy()) {
+            auto *length = array->GetLengthExpr();
+            auto *literal = dynamic_cast<IntegerLiteralNode*>(length);
+            int count = literal ? literal->GetValue() : length ? 0 : array->GetLength();
+            if (count > 0 && count <= INT32_MAX / 4) b.last().jitArrayCount = count;
+        }
         if (program.native && sizes.size() > 1) {
             Signature shape{T::Void,{T::Ptr}};
             shape.params.insert(shape.params.end(),sizes.size(),T::I32);

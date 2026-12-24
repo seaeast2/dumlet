@@ -13,6 +13,7 @@ namespace dumlet
 	class ASTNode
 	{
 	friend class AstBuilder;
+	friend class AstLifetime;
 	protected:
 		bool detached_ = false;
 		EAstNodeKind kind_;
@@ -21,7 +22,9 @@ namespace dumlet
 
 	public:
 		ASTNode();
-		virtual ~ASTNode() = default;
+		ASTNode(const ASTNode&);
+		ASTNode& operator=(const ASTNode&) = default;
+		virtual ~ASTNode();
 
 		void SetNodeKind(EAstNodeKind kind);
 		EAstNodeKind GetNodeKind();

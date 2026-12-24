@@ -711,13 +711,7 @@ std::string dumlet::FunctionDecl::GetMangledTypeName(Type* ty)
 	if (ty->IsClassTy())
 		return ty->GetName();
 	if (ty->IsArrayTy())
-	{
-		std::string aty_name;
-		ArrayType* aty = static_cast<ArrayType*>(ty);
-		aty_name = GetMangledTypeName(aty->GetOriginTy());
-		aty_name += aty->GetDimension();
-		return aty_name;
-	}
+		return GetShortTypeName(ty);
 	if (ty->IsEnumTy())
 		return "e";
 	if (ty->IsObjectTy())
@@ -890,13 +884,7 @@ std::string dumlet::GenericFunctionDecl::GetMangledTypeName(Type* ty)
 	if (ty->IsClassTy())
 		return ty->GetName();
 	if (ty->IsArrayTy())
-	{
-		std::string aty_name;
-		ArrayType* aty = static_cast<ArrayType*>(ty);
-		aty_name = GetMangledTypeName(aty->GetOriginTy());
-		aty_name += aty->GetDimension();
-		return aty_name;
-	}
+		return GetShortTypeName(ty);
 	if (ty->IsEnumTy())
 		return "e";
 	if (ty->IsObjectTy())

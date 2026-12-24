@@ -1,0 +1,16 @@
+void printf(string format, int value);
+
+int probe(int x) {
+    printf("%d", x);
+    return x;
+}
+
+int main() {
+    switch (probe(2)) {
+        case probe(1): break;
+        default: printf("%d", 8); break;
+        case probe(2): printf("%d", 9); break;
+        case probe(3): break;
+    }
+    return 0;
+}

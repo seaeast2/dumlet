@@ -260,9 +260,13 @@ std::any dumlet::TypeReplacer::Visit(TypeNode* node)
 	else if (node->GetType() && node->GetType()->IsArrayTy())
 	{ // class 타입을 원소로 갖는 배열일 경우 특별하게 origin type 을 치환 해 주어야 한다.
 		ArrayType* aty = static_cast<ArrayType*>(node->GetType());
-		if (aty->GetOriginTy()->IsGenericTy())
+		// ReplaceTypeImpl can consume the generic parameter. Locate the
+		// innermost slot before substituting, while its element is still live.
+		auto* inner = aty;
+		while (auto* next = dynamic_cast<ArrayType*>(inner->GetBaseTy()))
+			inner = next;
+		if (auto* param_ty = dynamic_cast<GenericType*>(inner->GetBaseTy()))
 		{
-			GenericType* param_ty = static_cast<GenericType*>(aty->GetOriginTy());
 			Type* replaced_ty = ReplaceTypeImpl(param_ty);
 			if (!replaced_ty)
 			{
@@ -274,7 +278,8 @@ std::any dumlet::TypeReplacer::Visit(TypeNode* node)
 					throw DumletGenericsException(nullptr, err);
 				}
 			}
-			aty->SetOriginTy(replaced_ty);
+			inner->SetBaseTy(replaced_ty);
+			if (inner != aty) aty->UpdateSizeAndName();
 		}
 	}
 	

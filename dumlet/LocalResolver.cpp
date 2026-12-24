@@ -1084,26 +1084,6 @@ std::any dumlet::LocalResolver::Visit(StringLiteralNode* node)
 
 std::any dumlet::LocalResolver::Visit(NewOpNode* node)
 {
-	/*
-	목적 : new operator 의 뒤에 오는 타입과 초기화 구문의 선언을 찾아서 NewOpNode 에 연결한다.
-
-	참고 1 : new operator 로 생성 가능한 객체
-		1. array 객체
-			ex) int[] aa = new int[] { 1, 2, 3};
-
-		2. class 객체
-			ex) AA aa = new AA(99, "hello");
-	
-	참고 2 :
-		NewOpNode::type_ 이 nullptr 일 경우는 int[] a = {1, 2, 3}; 같은 배열 초기화 문법이다.
-		NewOpNode 생성시 정확한 타입을 유추할 수 없어, 이곳에서 뒤늦게 처리한다.
-
-	배열 초기화 문법의 암시적 변환 :
-		int[] a = {1, 2, 3};	// 변경 전
-		// =========> 선언과 할당을 암시적으로 분리함.
-		int[] a;
-		a = new int[] {1, 2, 3};// 변경 후, Parser::ParseBlockItem() 에서 수행
-	*/
 	Visitor::Visit(node);
 
 	if (!node->GetTypeExpr())
@@ -1651,132 +1631,55 @@ void dumlet::LocalResolver::CalcArrayDimSize(std::vector<int>& out_arr_dim, Expr
 
 void dumlet::LocalResolver::NewArrayType(NewOpNode* node)
 {
-	/*
-	목적 : 배열 선언 - 초기화 표현식 처리
-		ex) int[] a = {1, 2, 3};
+	auto* tn = dynamic_cast<TypeNode*>(node->GetTypeExpr());
+	if (!tn)
+	{
+		// A bare list gets its type from the declaration after generic substitution.
+		auto* assignment = dynamic_cast<AssignNode*>(node->GetParentNode());
+		auto* lhs = assignment ? dynamic_cast<LHSNode*>(assignment->GetLHS()) : nullptr;
+		auto* var = lhs ? lhs->GetVarDecl() : nullptr;
+		auto* declared = var ? dynamic_cast<ArrayType*>(var->GetType()) : nullptr;
+		if (!declared)
+			throw DumletSemaException(node->GetToken(), "array initializer requires an array type");
 
-	참고 :
-		NewOpNode::type_ 이 nullptr 일 경우는 int[] a = {1, 2, 3}; 같은 배열 초기화 문법이다.
-		NewOpNode::type_ 이 nullptr 인 이유는 아직 배열의 크기 계산을 하지 않았기 때문에 type을 확정할 수 없었기 때문이다.
-
-	배열 초기화 문법의 암시적 변환 :
-		int[] a = {1, 2, 3};	// 변경 전
-		// =========> 선언과 할당을 암시적으로 분리함.
-		int[] a;
-		a = new int[] {1, 2, 3};// 변경 후, Parser::ParseBlockItem() 에서 변환 수행
-
-	TODO : ArrayType 의 크기를 AST 단계에서 확정할 수 있는지 살펴보기
-	*/
-	if (!node->GetTypeExpr())
-	{ // 배열 초기화 문법일 경우, lhs 에서 타입을 얻어와서 NewOpNode 에 설정한다.
-		if (node->GetParentNode()->GetNodeKind() == EAstNodeKind::eAssignNode)
-		{
-			// 아래 코드를 실행하기 전에 먼저 MemberRefResolver 가 실행되어야 한다.
-			AssignNode* an = static_cast<AssignNode*>(node->GetParentNode());
-			if (an->GetLHS()->GetNodeKind() == EAstNodeKind::eVariableNode ||
-				an->GetLHS()->GetNodeKind() == EAstNodeKind::eArrayRefNode ||
-				an->GetLHS()->GetNodeKind() == EAstNodeKind::eMemberRefNode)
-			{
-				LHSNode* ln = static_cast<LHSNode*>(an->GetLHS());
-				VarDecl* var = ln->GetVarDecl();
-				node->SetTypeExpr(var->GetTypeNode());
-			}
-			else
-			{
-				std::string err = "타입해석 오류 : 배열의 할당에 오류가 있습니다.";
-				throw DumletSemaException(cur_fd_stack_.top()->source_file(), node->GetToken(), err);
-			}
-		}
-		else
-		{
-			std::string err = "타입해석 오류 : 배열의 할당에 오류가 있습니다.";
-			throw DumletSemaException(cur_fd_stack_.top()->source_file(), node->GetToken(), err);
-		}
+		// Unsized declaration types can be shared, including between declarators
+		// on the same line. Never write an allocation's extents into that chain.
+		Type* type = declared->GetOriginTy();
+		for (int rank = declared->GetDimension(); rank > 0; --rank)
+			type = new ArrayType(type);
+		tn = new TypeNode(type);
+		tn->SetToken(node->GetToken());
+		node->SetTypeExpr(tn);
 	}
 
-
-	// new int[2+3][5*2] 처럼 size 가 expression 으로 되어 있는 경우를 처리한다.
-	ArrayType* aty = nullptr;
-	TypeNode* tn = static_cast<TypeNode*>(node->GetTypeExpr());
-	if (tn && tn->GetType()->IsArrayTy())
+	auto* array = static_cast<ArrayType*>(tn->GetType());
+	std::vector<int> lengths;
+	if (auto* init = dynamic_cast<ExprListNode*>(node->GetInitExpr()))
 	{
-		// ArrayType 등록. 다차원 배열일 때도 base type 을 하나씩 순회 하면서 등록한다.
-		aty = static_cast<ArrayType*>(tn->GetType());
-		for (; aty->IsArrayTy(); aty = static_cast<ArrayType*>(aty->GetBaseTy()))
+		// Visitor::Visit(NewOpNode*) has already resolved the elements.
+		CalcArrayDimSize(lengths, init, 1);
+		if (lengths.size() != static_cast<size_t>(array->GetDimension()))
+			throw DumletSemaException(init->GetToken(), "array initializer rank does not match the declared array type");
+	}
+
+	// The outermost ArrayType holds the last source dimension. Empty rows
+	// retain the existing minimum size of one element.
+	for (auto* dim = array; dim; dim = dynamic_cast<ArrayType*>(dim->GetBaseTy()))
+	{
+		if (!lengths.empty())
 		{
-			ValueEvaluator eval;
+			dim->SetLength(std::max(1, lengths.back()));
+			lengths.pop_back();
+		}
+		else if (dim->GetLengthExpr())
+		{
 			int length = 0;
-			if (aty->GetLengthExpr())
-			{
-				if (eval.EvaluateInt(aty->GetLengthExpr(), length) == EResult::eSuccess)
-					aty->SetLength(length);
-			}
-
-			// TODO : ASTContext 안에 중복 타입이 있으면 현재 들고 있는 type 은 삭제하고 ASTContext 안의 타입으로 교체하기
-			sema_->context_->AddArrayType(aty);
+			if (ValueEvaluator().EvaluateInt(dim->GetLengthExpr(), length) == EResult::eSuccess)
+				dim->SetLength(length);
 		}
+		sema_->context_->AddArrayType(dim);
 	}
-	else
-	{
-		std::string err = "타입해석 오류 : new 연산자에서 정의된 배열의 차원과 초기화문의 배열의 차원이 다릅니다.";
-		throw DumletSemaException(cur_fd_stack_.top()->source_file(), node->GetToken(), err);
-	}
-	
-
-	// 배열 초기화 표현식에서 배열크기 추측
-	// 각 차원에서 최대값을 구한후, 그것을 배열의 크기로 한다.
-	//int[] a = { 1, 2, 3 }; // int[3] 을 추측해야 한다.
-	if (node->GetInitExpr() && 
-		node->GetInitExpr()->GetNodeKind() == EAstNodeKind::eExprListNode)
-	{
-		Visit(node->GetInitExpr());
-		ExprListNode* el = static_cast<ExprListNode*>(node->GetInitExpr());
-		if (el->GetExprListKind() == ExprListNode::EExprListNodeKind::eArrayInitializer)
-		{
-			// 배열의 차원크기를 얻어온다.
-			// int[2][3][4] 라면 arr_dim 에 {2, 3, 4} 가 들어 있는 식.
-			std::vector<int> arr_dim;
-			CalcArrayDimSize(arr_dim, el, 1);
-			std::reverse(arr_dim.begin(), arr_dim.end()); // 역순으로 들어있는 차원별 길이를 정순으로 변경
-			// 만약 크기가 0 인 것이 있으면 크기를 1로 변경
-			for (auto& dim : arr_dim)
-				if (dim == 0)
-					dim = 1;
-
-			if (tn && tn->GetType()->IsArrayTy())
-			{
-				aty = static_cast<ArrayType*>(tn->GetType());
-				// 입력된 타입과 초기화 타입의 차원이 다르면 오류
-				if (arr_dim.size() != aty->GetDimension())
-				{
-					std::string err = "타입해석 오류 : new 연산자에서 정의된 배열의 차원과 초기화문의 배열의 차원이 다릅니다.";
-					throw DumletSemaException(cur_fd_stack_.top()->source_file(), tn->GetToken(), err);
-				}
-
-				auto itr = arr_dim.begin();
-				for (; aty->IsArrayTy(); aty = static_cast<ArrayType*>(aty->GetBaseTy()))
-				{
-					// 명시적으로 배열 크기를 지정한 경우에는 그것을 우선함.
-					if (aty->GetLength() == 0)
-						aty->SetLength(*itr);
-					itr++;
-				}
-				aty = static_cast<ArrayType*>(tn->GetType());
-				aty->UpdateSizeAndName();
-				sema_->context_->AddArrayType(aty);
-			}
-			else
-			{
-				std::string err = "타입해석 오류 : new 연산자에서 정의된 배열의 차원과 초기화문의 배열의 차원이 다릅니다.";
-				throw DumletSemaException(cur_fd_stack_.top()->source_file(), tn->GetToken(), err);
-			}
-		}
-		else
-		{
-			std::string err = "타입해석 오류 : new 연산자의 배열 초기화문에 잘못된 형식의 초기화 리스트가 제공되었습니다.";
-			throw DumletSemaException(cur_fd_stack_.top()->source_file(), tn->GetToken(), err);
-		}
-	}
+	array->UpdateSizeAndName();
 }
 
 

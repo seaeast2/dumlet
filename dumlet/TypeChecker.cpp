@@ -855,16 +855,54 @@ std::any dumlet::TypeChecker::Visit(SuffixOpNode* node)
 	return result;
 }
 
+namespace {
+void CheckArrayItems(TypeChecker& checker, ASTContext& context, ArrayType* array, ExprListNode* items)
+{
+	auto* expected = array->GetBaseTy();
+	for (auto* item : items->GetExprs())
+	{
+		auto* row = dynamic_cast<ExprListNode*>(item);
+		if (expected->IsArrayTy() != (row != nullptr))
+			throw DumletSemaException(item->GetToken(), "array initializer rank does not match the declared array type");
+		if (row)
+		{
+			CheckArrayItems(checker, context, static_cast<ArrayType*>(expected), row);
+			continue;
+		}
+
+		auto value = item->Accept(&checker);
+		auto* actual = value.has_value() ? std::any_cast<Type*>(value) : nullptr;
+		if (expected->IsObjectTy() && item->GetNodeKind() == EAstNodeKind::eNullLiteralNode)
+			continue;
+		if (actual && (context.ImplicitTypeCasting(expected, actual) ||
+			(expected->IsIntTy() && actual->IsEnumTy())))
+			continue;
+		throw DumletSemaException(item->GetToken(), "array initializer element requires " +
+			expected->GetName() + ", got " + (actual ? actual->GetName() : "unknown"));
+	}
+}
+}
+
 std::any dumlet::TypeChecker::Visit(NewOpNode* node)
 {
-	std::any result;
+	// Without a main body, neither a bare list nor new T[]{...} is
+	// transferred to __global_var_init. Its elements have no function scope.
+	auto* items = dynamic_cast<ExprListNode*>(node->GetInitExpr());
+	if (!cur_func_ && items && items->GetExprListKind() == ExprListNode::EExprListNodeKind::eArrayInitializer)
+	{
+		auto* declaration = dynamic_cast<VarDecl*>(node->GetParentNode());
+		if (node->GetTypeExpr() || (declaration && declaration->GetType()->IsArrayTy()))
+			throw DumletSemaException(node->GetToken(), "global array initializer requires a main function");
+	}
+	if (!node->GetTypeExpr())
+		throw DumletSemaException(node->GetToken(), "array initializer requires an array type");
 
-	result = Visit(node->GetTypeExpr());
-	Type* typeexprty = result.has_value() ? std::any_cast<Type*>(result) : nullptr;
-	if (typeexprty && typeexprty->IsTaskTy())
-        throw DumletSemaException(node->GetToken(), "ASYNC_TYPE: Task is produced by an async call");
-    result = typeexprty;
-
+	auto result = Visit(node->GetTypeExpr());
+	auto* type = result.has_value() ? std::any_cast<Type*>(result) : nullptr;
+	if (type && type->IsTaskTy())
+		throw DumletSemaException(node->GetToken(), "ASYNC_TYPE: Task is produced by an async call");
+	if (items && type && type->IsArrayTy())
+		CheckArrayItems(*this, *sema_->context_, static_cast<ArrayType*>(type), items);
 	return result;
 }
 

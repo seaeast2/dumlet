@@ -170,6 +170,7 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="backend\Compile.h" />
     <ClInclude Include="backend\CompileOptions.h" />
     <ClInclude Include="backend\dvm\Dvm.h" />
     <ClInclude Include="backend\dvm\Machine.h" />
@@ -212,6 +213,7 @@
     <ClInclude Include="utils.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="backend\Compile.cpp" />
     <ClCompile Include="backend\dvm\Dvm.cpp" />
     <ClCompile Include="backend\dvm\Machine.cpp" />
     <ClCompile Include="backend\ir\IR.cpp" />

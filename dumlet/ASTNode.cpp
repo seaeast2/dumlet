@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "frontend/AstLifetime.h"
 #include "ASTVisitor.h"
 
 using namespace dumlet;
@@ -9,7 +10,11 @@ ASTNode::ASTNode()
 	kind_ = EAstNodeKind::eNodeBase;
 	parent_node_ = nullptr;
 	token_ = nullptr;
+	AstLifetime::add(this);
 }
+
+ASTNode::ASTNode(const ASTNode& other) : ASTNode() { *this = other; }
+ASTNode::~ASTNode() { AstLifetime::remove(this); }
 
 void dumlet::ASTNode::SetNodeKind(EAstNodeKind kind) 
 { 

@@ -658,8 +658,9 @@ public:
 
 std::string emitDvm(const Module& module, bool debug, bool linear, int opt,
                     std::ostream* allocationDump, std::ostream* machineDump,
-                    const std::set<std::string>& disabled) {
+                    const std::set<std::string>& disabled, DvmMap* map) {
     dvm::Printer printer(module, debug);
+    if (map) *map = {};
     dvm::Stats totals;
     const bool optimize = opt == 2 && !debug;
     for (const auto& function : module.functions) {
@@ -677,6 +678,27 @@ std::string emitDvm(const Module& module, bool debug, bool linear, int opt,
             if (machineDump) printer.printMachine(mf, name, *machineDump);
             auto lines = dvm::Rewriter(mf, debug, optimize, fold, allocation.preferAbi).run();
             dvm::verifyLines(mf, lines);
+            // Only map final, verified lines. verifyLines enforces adjacent
+            // compare/jump and modi/rem, so FLAGS and remainder cannot cross
+            // calls. The allocator keeps live-across-call values in saved homes.
+            if (map && !debug) {
+                const int entry = int(map->positions.size());
+                for (const auto& line : lines) {
+                    if (line.code == dvm::Code::Label) continue;
+                    if (line.code == dvm::Code::Call && line.src.kind == dvm::Kind::Symbol) {
+                        SymbolId target{line.src.number};
+                        if (!module.get(target).external)
+                            map->sites.push_back({int(map->positions.size()),function.symbol,target});
+                    }
+                    map->positions.push_back(line.span);
+                }
+                const auto& sig = module.get(function.symbol).signature;
+                const bool scalar = sig.result == ValueType::I32 && sig.params.size() == 1 &&
+                    sig.params[0] == ValueType::I32 &&
+                    dvm::DvmAbi(sig.params, {0}, true).args.front() == dvm::reg(dvm::Reg::Edi) &&
+                    dvm::DvmAbi::result(sig.result) == dvm::Reg::Eax;
+                map->functions.push_back({function.symbol,entry,int(map->positions.size()),mf.frame.bytes(),scalar});
+            }
             if (allocationDump) printer.printAllocation(mf, name, *allocationDump);
             printer.print(name, lines, machineDump);
             totals.add(mf);

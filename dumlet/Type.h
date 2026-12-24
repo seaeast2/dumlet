@@ -10,6 +10,7 @@ namespace dumlet
 	class Type
 	{
 	friend class AstBuilder;
+	friend class AstLifetime;
 	protected:
 		bool detached_ = false;
         ETypeKind kind_;
@@ -21,6 +22,8 @@ namespace dumlet
 
 	public:
 		Type();
+		Type(const Type&);
+		Type& operator=(const Type&) = default;
         virtual ~Type();
 
         ETypeKind GetKind();

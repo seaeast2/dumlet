@@ -1,4 +1,7 @@
 #include "dvm.h"
+#ifdef DVM_ENABLE_JIT
+#include "jit/internal.h"
+#endif
 #include "dvm_task.h"
 #include "dvm_string.h"
 #include "dvm_ffi.h"
@@ -174,6 +177,9 @@ static int dvm_parse_global_section(dvm_ctx* vm) {
 
 	/* 함수를 debug 정보에 등록하고, 해당 함수의 index 를 저장
 	 .globl 섹션이 명령어 해석보다 먼저 실행되므로 첫번째 이후로는 1 을 더해 주어야 함.*/
+#ifdef DVM_ENABLE_JIT
+    if (vm->jit) dvm_jit_declare(vm, cur_tok->str);
+#endif
 	pctx.cur_func = dvm_debug_add_func(vm->debug, pctx.cur_inst ? pctx.cur_inst + 1 : pctx.cur_inst, cur_tok->str);
 	return pctx.cur_func;
 }
@@ -884,7 +890,7 @@ int dvm_parse_program(dvm_ctx* vm)
 
 	/*initialize*/
 	p->num_instr = 0;
-#ifdef DVM_EMBEDDED
+#if defined(DVM_EMBEDDED) || defined(DVM_ENABLE_JIT)
     memset(&pctx, 0, sizeof pctx);
 #endif
 
@@ -926,6 +932,9 @@ int dvm_parse_program(dvm_ctx* vm)
 			break;
 
 		case Tlbl: /*label*/
+#ifdef DVM_ENABLE_JIT
+            if (vm->jit) dvm_jit_label(vm, cur_tok->str, p->num_instr);
+#endif
 			strcpy(buf, cur_tok->str);
 			label_found = dvm_htab_find(p->data_htab, buf);
 			// label 이 이미 존재하는지 검사

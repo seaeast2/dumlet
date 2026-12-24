@@ -4,6 +4,8 @@ import json
 from pathlib import Path
 import subprocess
 
+import ebnf
+
 
 FIXTURES = Path(__file__).with_name("lexical")
 WORDS = """
@@ -62,7 +64,9 @@ def run(compiler: Path, work: Path) -> tuple[int, set[str]]:
         path, result = invoke(name, source)
         if result.returncode or result.stderr:
             raise AssertionError(f"{path}: exit {result.returncode}, {result.stderr!r}")
-        _expect(path, source, json.loads(result.stdout), expected)
+        tokens = json.loads(result.stdout)
+        _expect(path, source, tokens, expected)
+        ebnf.check_spelling(tokens, path)
         covered.update(kind for kind, _ in expected)
         covered.update(fragments.split())
         count += 1
@@ -70,7 +74,7 @@ def run(compiler: Path, work: Path) -> tuple[int, set[str]]:
     def reject(name, source, *errors):
         nonlocal count
         path, result = invoke(name, source)
-        if not 1 <= result.returncode <= 255:
+        if result.returncode != 1:
             raise AssertionError(f"{path}: expected lexical rejection, got {result.returncode}")
         for position, reason in errors:
             message = f"{path.name} : {position} lexical error: {reason}".encode()
@@ -82,6 +86,12 @@ def run(compiler: Path, work: Path) -> tuple[int, set[str]]:
     words.extend([("DELETE_KW", "delete"), ("BooleanLiteral", "true"),
                   ("BooleanLiteral", "false"), ("NullLiteral", "null")])
     check("keywords", words)
+    check("contextual", [("Identifier", word) for word in
+          "async await Task compute computeFrames delay nextFrame cancel instanceof2".split()])
+    path, legacy = invoke("obsolete-instanceof", "instanceof")
+    if legacy.returncode != 1 or b"replace 'instanceof' with 'is'" not in legacy.stderr:
+        raise AssertionError(f"{path}: expected migration diagnostic, got {legacy!r}")
+    count += 1
     check("boundaries", [("Identifier", variant) for _, word in words
                          for variant in (word.upper(), word + "_", word + "0", "$" + word)])
     check("identifiers", [("Identifier", s) for s in "$ _ zZ $0 __ x$_9 A9a _A_0 super".split()],
@@ -130,8 +140,11 @@ def run(compiler: Path, work: Path) -> tuple[int, set[str]]:
           "SingleCharacter EscapeSequence OctalEscape ZeroToThree")
     strings = ['""', '"x"', '"한🙂"', '"\nline\n"', r'"\"\\\t\377\400"', '"// /* */"']
     check("strings", [("StringLiteral", x) for x in strings], "StringCharacters StringCharacter")
-    check("empty", [])
-    check("bom", [], source="\ufeff")
+    check("empty", [], "EOF")
+    check("bom", [], "BOM", source="\ufeff")
+    check("split-angle", [(ident, "Box"), ("LT", "<"), (ident, "Box"), ("LT", "<"),
+                          ("INT", "int"), ("GT", ">"), ("GT", ">"), ("RSHIFT", ">>")],
+          source="Box<Box<int> > >>")
     check("spacing", [(ident, "a"), (ident, "b"), (ident, "c"), (ident, "d")],
           "WS LINE_COMMENT", "\ufeff \ta\f//한\rb\nc\r\n\td// end")
     check("comments", [("INT", "int"), (ident, "$x"), ("ASSIGN", "="),

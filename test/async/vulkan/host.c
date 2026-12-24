@@ -332,11 +332,39 @@ static uint64_t nanos(void) {
     clock_gettime(CLOCK_MONOTONIC,&t);
     return (uint64_t)t.tv_sec*1000000000+t.tv_nsec;
 }
+/* One input and one independently computed result per lane. Include a partial
+ * workgroup, and make all writes beyond the requested range observable. */
+static void vectors(Host *h, const char *path) {
+    FILE *f=fopen(path,"r");
+    assert(f);
+    unsigned count=0, input[N], expected[N];
+    while(count<N && fscanf(f,"%u%u",&input[count],&expected[count])==2) ++count;
+    assert(count && feof(f));
+    fclose(f);
+    reset(h);
+    memcpy(h->buffers[0].data+1,input,count*sizeof(unsigned));
+    submit(h,count,0);
+    wait_fence(h);
+    for(unsigned i=0;i<count;i++) {
+        unsigned actual=h->buffers[1].data[i+1];
+        if(actual!=expected[i]) {
+            fprintf(stderr,"lane %u input %u returned %u, expected %u\n",i,input[i],actual,expected[i]);
+            exit(1);
+        }
+        assert(h->buffers[0].data[i+1]==input[i]);
+    }
+    assert(h->buffers[1].data[0]==MARK);
+    for(unsigned i=count+1;i<N+2;i++) assert(h->buffers[1].data[i]==MARK);
+    printf("vectors %u passed\n",count);
+}
+
 int main(int argc,char **argv) {
-    assert(argc==3);
+    assert(argc==3 || (argc==4 && !strcmp(argv[2],"vectors")));
     Host h={0};
     init(&h,argv[1]);
-    if(!strcmp(argv[2],"frames")) {
+    if(argc==4) {
+        vectors(&h,argv[3]);
+    } else if(!strcmp(argv[2],"frames")) {
         for(int mixed=0;mixed<=1;++mixed) {
             reset(&h);
             unsigned *state=h.buffers[2].data;

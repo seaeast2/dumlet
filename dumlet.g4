@@ -1,932 +1,291 @@
 grammar dumlet;
 
-// starting point for parsing a java file
-/* The annotations are separated out to make parsing faster, but must be associated with
-   a packageDeclaration or a typeDeclaration (and not an empty one). */
-/*compilationUnit
-    :   annotations
-        (   packageDeclaration importDeclaration* typeDeclaration*
-        |   classOrInterfaceDeclaration typeDeclaration*
-        )
-        EOF
-    |   packageDeclaration? importDeclaration* typeDeclaration*
-        EOF
-    ;*/
+// GRAMMAR.md의 EBNF에서 생성한 ANTLR 4 문법이다.
+// 갱신 명령은 python3 test/grammar/sync_antlr.py --write
+// 시작 규칙은 compilationUnit이다. 실제 컴파일러는 dumlet/frontend/를 사용한다.
+// await 판별, 숫자 범위, 중복 default, GetType 재선언과 import 해석은 C++에서 검사한다.
+// 각 규칙의 문맥 조건과 대상별 제약은 GRAMMAR.md를 참고한다.
 
-compilationUnit
-    : importDeclaration* globalStatement* EOF
-    ;
+// 파일과 전역 선언
 
-// 일단 Package 는 구현 안함.AA aa = new AA(); // 암시적 전역 변수 초기화 함수 생성
-//packageDeclaration
-//    :   'package' qualifiedName ';'
-//    ;
-
-importDeclaration
-    //:   'import' 'static'? qualifiedName ('.' '*')? ';'
-    :   'import' qualifiedName ';'
-    ;
+// C++ 렉서는 파일 첫 글자의 BOM만 제거한다. EOF는 ANTLR 내장 토큰이다.
+compilationUnit : BOM? importDeclaration* globalStatement* EOF;
+importDeclaration : 'import' qualifiedName ';';
 
 globalStatement
-    : globalVariableDeclaration // global variable
-    | globalMethodDeclaration // global function
-    | globalGenericMethodOrConstructorDecl
-    | typeDeclaration // class
-//    | statement // 최초 test 목적. 차후에는 main() 함수를 인식하거나, 자동으로 class Global 를 생성하도록 하는 방식으로 가야 할 것 같다.
+    : computeAttribute? (globalVariableDeclaration | globalMethodDeclaration | globalGenericMethodOrConstructorDecl)
+    | typeDeclaration
     | ';'
     ;
 
-globalVariableDeclaration
-    :   /*variableModifiers*/ type variableDeclarators ';'
-    ;
+computeAttribute : '@' ('compute' | 'computeFrames');
+globalVariableDeclaration : type variableDeclarators ';';
+globalMethodDeclaration : 'async'? type methodDeclaration | type operatorMethodDeclaration;
+globalGenericMethodOrConstructorDecl : genericMethodOrConstructorDecl;
+typeDeclaration : classOrInterfaceDeclaration;
+classOrInterfaceDeclaration : classDeclaration | interfaceDeclaration;
+modifiers : modifier*;
 
-globalMethodDeclaration
-    : type ( methodDeclaration | operatorMethodDeclaration )
-    ;
+// 클래스, 인터페이스, 열거형
 
-globalGenericMethodOrConstructorDecl
-    : genericMethodOrConstructorDecl
-    ;
-
-typeDeclaration
-    :   classOrInterfaceDeclaration
-    ;
-
-classOrInterfaceDeclaration
-//  :   classOrInterfaceModifiers (classDeclaration | interfaceDeclaration)
-    : classDeclaration | interfaceDeclaration
-    ;
-
-/*classOrInterfaceModifiers
-    :   classOrInterfaceModifier*
-    ;*/
-
-/*classOrInterfaceModifier
-    :   *//*annotation    |   // class or interface*//*
-       (   'public'     // class or interface
-        |   'protected'  // class or interface
-//        |   'private'    // class or interface
-//        |   'abstract'   // class or interface
-        |   'static'     // class or interface
-//        |   'final'      // class only -- does not apply to interfaces
-//        |   'strictfp'   // class or interface
-        )
-    ;*/
-
-modifiers
-    :   modifier*
-    ;
-
-classDeclaration
-    :   normalClassDeclaration
-    |   enumDeclaration
-    ;
+classDeclaration : normalClassDeclaration | enumDeclaration;
 
 normalClassDeclaration
-    :   'class' Identifier typeParameters?
-        ('extends' type)?
-        ('implements' typeList)?
-        classBody
+    : 'class' identifier typeParameters? ('extends' type)? ('implements' typeList)? classBody
     ;
 
-typeParameters
-    :   '<' typeParameter (',' typeParameter)* '>'
-    ;
-
-typeParameter
-    :   Identifier ('extends' typeBound)?
-    ;
-
-typeBound
-    //:   type ('&' type)*
-    :   type
-    ;
-
-enumDeclaration
-    :   ENUM Identifier /*('implements' typeList)?*/ enumBody
-    ;
-
-enumBody
-    :   '{' enumConstants? /*','? enumBodyDeclarations?*/ '}'
-    ;
-
-enumConstants
-    :   enumConstant (',' enumConstant)*
-    ;
-
-enumConstant
-    :  // annotations? Identifier arguments? classBody?
-    Identifier ('=' expression)?
-    ;
-
-/*enumBodyDeclarations
-    :   ';' (classBodyDeclaration)*
-    ;*/
-
-interfaceDeclaration
-    :   normalInterfaceDeclaration
-//    |   annotationTypeDeclaration
-    ;
+typeParameters : '<' typeParameter (',' typeParameter)* '>';
+// async 함수의 타입 매개변수에는 extends를 쓸 수 없다.
+asyncTypeParameters : '<' identifier (',' identifier)* '>';
+typeParameter : identifier ('extends' typeBound)?;
+typeBound : type;
+enumDeclaration : ENUM identifier enumBody;
+enumBody : '{' enumConstants? '}';
+enumConstants : enumConstant (',' enumConstant)*;
+enumConstant : identifier ('=' expression)?;
+interfaceDeclaration : normalInterfaceDeclaration;
 
 normalInterfaceDeclaration
-    :   'interface' Identifier typeParameters? ('extends' typeList)? interfaceBody
+    : 'interface' identifier typeParameters? ('extends' typeList)? interfaceBody
     ;
 
-typeList
-    :   type (',' type)*
-    ;
+typeList : type (',' type)*;
+classBody : '{' classBodyDeclaration* '}';
+interfaceBody : '{' interfaceBodyDeclaration* '}';
 
-classBody
-    :  '{' classBodyDeclaration* '}'
-    ;
+// 멤버, 생성자, 연산자와 클로저
 
-interfaceBody
-    :   '{' interfaceBodyDeclaration* '}'
-    ;
-
-classBodyDeclaration
-    :   ';'
-//    |   /*'static'?*/ block
-    |   modifiers memberDecl
-    ;
+classBodyDeclaration : ';' | modifiers memberDecl;
 
 memberDecl
-    :   genericMethodOrConstructorDecl
-    |   memberDeclaration
-    |   'void' Identifier voidMethodDeclaratorRest
-    |   Identifier constructorDeclaratorRest
-    |   '~' Identifier destructorDeclaratorRest
-//    |   interfaceDeclaration
-//    |   classDeclaration
+    : genericMethodOrConstructorDecl
+    | memberDeclaration
+    | 'void' identifier voidMethodDeclaratorRest
+    | identifier constructorDeclaratorRest
+    | '~' identifier destructorDeclaratorRest
     ;
 
 memberDeclaration
-    : type (methodDeclaration | operatorMethodDeclaration | fieldDeclaration)
+    : 'async'? type methodDeclaration
+    | type (operatorMethodDeclaration | fieldDeclaration)
     ;
 
 genericMethodOrConstructorDecl
     : typeParameters genericMethodOrConstructorRest
+    | 'async' asyncTypeParameters type methodDeclaration
     ;
 
 genericMethodOrConstructorRest
-    //: (type | 'void') Identifier methodDeclaratorRest
-    : (type | 'void') ( methodDeclaration | operatorMethodDeclaration )
-    | Identifier constructorDeclaratorRest
+    : type (methodDeclaration | operatorMethodDeclaration)
+    | identifier constructorDeclaratorRest
     ;
 
-methodDeclaration
-    : Identifier methodDeclaratorRest
-    ;
-
-operatorMethodDeclaration
-    : 'operator' operatorOp methodDeclaratorRest
-    ;
+methodDeclaration : identifier methodDeclaratorRest;
+operatorMethodDeclaration : 'operator' operatorOp methodDeclaratorRest;
 
 operatorOp
-    : '+'
-    | '-'
-    | '*'
-    | '/'
-    | '&&'
-    | '||'
-    | '=='
-    | '!='
-    | '+='
-    | '-='
-    | '*='
-    | '/='
-    | '[' ']'
-    | '&'
-    | '|'
-    | '^'
-    | '~'
-    | '<<'
-    | '>>'
-    | '&='
-    | '|='
-    | '^='
-    | '<<='
-    | '>>='
+    : '+' | '-' | '*' | '/' | '&&' | '||' | '==' | '!=' | '+=' | '-=' | '*=' | '/='
+    | '[' ']' | '&' | '|' | '^' | '~' | '<<' | '>>' | '&=' | '|=' | '^=' | '<<=' | '>>='
     ;
 
 closureDeclaration
     : closureParameters methodBody
+    | 'async' formalParameters '->' 'Task' typeArguments? methodBody
     ;
 
-fieldDeclaration
-    :   variableDeclarators ';'
-    ;
-
-interfaceBodyDeclaration
-    :   modifiers interfaceMemberDecl
-    |   ';'
-    ;
+fieldDeclaration : variableDeclarators ';';
+interfaceBodyDeclaration : modifiers interfaceMemberDecl | ';';
 
 interfaceMemberDecl
-    :   interfaceMethodOrFieldDecl
-    |   interfaceGenericMethodDecl
-    |   'void' Identifier voidInterfaceMethodDeclaratorRest
-//    |   interfaceDeclaration
-//    |   classDeclaration
+    : 'async'? interfaceMethodOrFieldDecl
+    | interfaceGenericMethodDecl
+    | 'void' identifier voidInterfaceMethodDeclaratorRest
     ;
 
-interfaceMethodOrFieldDecl
-    :   type Identifier interfaceMethodOrFieldRest
-    ;
-
-interfaceMethodOrFieldRest
-//    :   constantDeclaratorsRest ';'
-    :   interfaceMethodDeclaratorRest
-    ;
-
-methodDeclaratorRest
-//    :   formalParameters ('[' ']')*
-        /*('throws' qualifiedNameList)?*/
-    :   formalParameters
-        (   methodBody
-        |   ';'
-        )
-    ;
-
-voidMethodDeclaratorRest
-    :   formalParameters/* ('throws' qualifiedNameList)?*/
-        (   methodBody
-        |   ';'
-        )
-    ;
-
-interfaceMethodDeclaratorRest
-    :   formalParameters /*('[' ']')* ('throws' qualifiedNameList)?*/ ';'
-    ;
+interfaceMethodOrFieldDecl : type identifier interfaceMethodOrFieldRest;
+interfaceMethodOrFieldRest : interfaceMethodDeclaratorRest;
+methodDeclaratorRest : formalParameters (methodBody | ';');
+voidMethodDeclaratorRest : methodDeclaratorRest;
+interfaceMethodDeclaratorRest : formalParameters ';';
 
 interfaceGenericMethodDecl
-    :   typeParameters (type | 'void') Identifier interfaceMethodDeclaratorRest
+    : (typeParameters | 'async' asyncTypeParameters) type identifier interfaceMethodDeclaratorRest
     ;
 
-voidInterfaceMethodDeclaratorRest
-    :   formalParameters /*('throws' qualifiedNameList)?*/ ';'
-    ;
+voidInterfaceMethodDeclaratorRest : interfaceMethodDeclaratorRest;
+constructorDeclaratorRest : formalParameters constructorBody;
+destructorDeclaratorRest : '(' ')' destructorBody;
 
-// 생성자
-constructorDeclaratorRest
-    :   formalParameters /*('throws' qualifiedNameList)?*/ constructorBody
-    ;
+// 변수와 배열 초기화
 
-// 소멸자
-destructorDeclaratorRest
-    : '(' ')' destructorBody
-    ;
+variableDeclarators : variableDeclarator (',' variableDeclarator)*;
+variableDeclarator : variableDeclaratorId ('=' variableInitializer)?;
+variableDeclaratorId : identifier;
+variableInitializer : arrayInitializer | expression;
+arrayInitializer : '{' (variableInitializer (',' variableInitializer)* (',')?)? '}';
+modifier : 'const';
+enumConstantName : identifier;
 
+// 타입과 매개변수
 
-/*constantDeclarator
-    :   Identifier constantDeclaratorRest
-    ;*/
-
-variableDeclarators
-    :   variableDeclarator (',' variableDeclarator)*
-    ;
-
-variableDeclarator
-    :   variableDeclaratorId ('=' variableInitializer)?
-    ;
-
-/*constantDeclaratorsRest
-    :   constantDeclaratorRest (',' constantDeclarator)*
-    ;
-
-constantDeclaratorRest
-    :   ('[' ']')* '=' variableInitializer
-    ;*/
-
-variableDeclaratorId
-//    :   Identifier ('[' ']')*
-    :   Identifier
-    ;
-
-variableInitializer
-    :   arrayInitializer
-    |   expression
-    ;
-
-arrayInitializer
-    :   '{' (variableInitializer (',' variableInitializer)* (',')? )? '}'
-    ;
-
-modifier
-    :/*   annotation  |*/
-    (   //'public'
-//        |   'protected'
-//        |   'private'
-//        |   'static'
-//        |   'abstract'
-//        |   'final'
-        'const'
-//        |   'native'
-//        |   'synchronized'
-//        |   'transient'
-//        |   'volatile'
-//        |   'strictfp'
-        )
-    ;
-
-/*packageOrTypeName
-    :   qualifiedName
-    ;*/
-
-enumConstantName
-    :   Identifier
-    ;
-
-/*typeName
-    :   qualifiedName
-    ;*/
-
-type
-	:	classOrInterfaceType ('[' ']')*
-	|	functionType ('[' ']')*
-	|	primitiveType ('[' ']')*
-	;
-
-classOrInterfaceType
-//	:	Identifier /*typeArguments?*/ ('.' Identifier /*typeArguments?*/ )* // inner class를 지원할 때 사용
-    : Identifier typeArguments?
-	;
-
-functionType
-    : '(' typeList? ')''->' type
-    ;
-
-primitiveType
-    : 'bool'
-//    |   'char'
-//    |   'byte'
-//    |   'short'
-    | 'int'
-//    |   'long'
-    | 'float'
-//    |   'double'
-    | 'void'
-    | 'string'
-    | 'object' // TODO : object 는 primitive 타입이 아닌데 여기 와도 되나?
-    ;
-
-variableModifier
-    : 'const'
-    | 'local'
-//  : 'final'
-//  |  annotation
-    ;
-
-typeArguments
-    :   '<' typeArgument (',' typeArgument)* '>'
-    ;
-
-typeArgument
-    :   type
-//    |   '?' (('extends' | 'super') type)?
-    ;
-
-/*qualifiedNameList
-    :   qualifiedName (',' qualifiedName)*
-    ;*/
-
-formalParameters
-    :   '(' formalParameterDecls? ')'
-    ;
-
-// closure 정의시 파라미터
-closureParameters
-    : '(' formalParameterDecls? ')' '->' type
-    ;
-
-formalParameterDecls
-    :   variableModifiers type formalParameterDeclsRest
-    ;
-
-formalParameterDeclsRest
-    :   variableDeclaratorId (',' formalParameterDecls)?
-//    |   '...' variableDeclaratorId
-    ;
-
-methodBody
-    :   block
-    ;
-
-constructorBody
-    :   block
-    ;
-
-destructorBody
-    :   block
-    ;
-
-qualifiedName
-    //:   Identifier ('.' Identifier)*
-    :   Identifier
-    ;
+type : (classOrInterfaceType | primitiveType) ('[' ']')* | functionType;
+classOrInterfaceType : identifier typeArguments?;
+functionType : '(' typeList? ')' '->' type;
+primitiveType : 'bool' | 'int' | 'float' | 'void' | 'string' | 'object' | 'type';
+variableModifier : 'const' | 'local';
+typeArguments : '<' typeArgument (',' typeArgument)* '>';
+typeArgument : type;
+formalParameters : '(' formalParameterDecls? ')';
+closureParameters : formalParameters '->' type;
+formalParameterDecls : variableModifiers type formalParameterDeclsRest;
+formalParameterDeclsRest : variableDeclaratorId (',' formalParameterDecls)?;
+methodBody : block;
+constructorBody : block;
+destructorBody : block;
+qualifiedName : identifier;
 
 literal
-    :   IntegerLiteral
-    |   FloatingPointLiteral
-    |   CharacterLiteral
-    |   StringLiteral
-    |   BooleanLiteral
-    |   'null'
+    : IntegerLiteral
+    | FloatingPointLiteral
+    | CharacterLiteral
+    | StringLiteral
+    | BooleanLiteral
+    | NullLiteral
     ;
 
-// ANNOTATIONS
+// 블록과 문장
 
-/*annotations
-    :   annotation+
-    ;*/
-
-/*annotation
-    :   '@' annotationName ( '(' ( elementValuePairs | elementValue )? ')' )?
-    ;*/
-
-/*annotationName
-    : Identifier ('.' Identifier)*
-    ;*/
-
-/*elementValuePairs
-    :   elementValuePair (',' elementValuePair)*
-    ;*/
-
-/*elementValuePair
-    :   Identifier '=' elementValue
-    ;*/
-
-/*elementValue
-    :   conditionalExpression
-    |   annotation
-    |   elementValueArrayInitializer
-    ;*/
-
-/*elementValueArrayInitializer
-    :   '{' (elementValue (',' elementValue)*)? (',')? '}'
-    ;*/
-
-/*annotationTypeDeclaration
-    :   '@' 'interface' Identifier annotationTypeBody
-    ;*/
-
-/*annotationTypeBody
-    :   '{' (annotationTypeElementDeclaration)* '}'
-    ;*/
-
-/*annotationTypeElementDeclaration
-    :   modifiers annotationTypeElementRest
-	|	';' // this is not allowed by the grammar, but apparently allowed by the actual compiler
-    ;*/
-
-/*annotationTypeElementRest
-    :   type annotationMethodOrConstantRest ';'
-    |   normalClassDeclaration ';'?
-    |   normalInterfaceDeclaration ';'?
-    |   enumDeclaration ';'?
-    |   annotationTypeDeclaration ';'?
-    ;*/
-
-/*annotationMethodOrConstantRest
-    :   annotationMethodRest
-    |   annotationConstantRest
-    ;*/
-
-/*annotationMethodRest
-    :   Identifier '(' ')' defaultValue?
-    ;*/
-
-/*annotationConstantRest
-    :   variableDeclarators
-    ;*/
-
-/*defaultValue
-    :   'default' elementValue
-    ;*/
-
-// STATEMENTS / BLOCKS
-
-block
-    :   '{' blockStatement* '}'
-    ;
-
-blockStatement
-    :   localVariableDeclarationStatement
-//    |   classOrInterfaceDeclaration
-    |   statement
-    ;
-
-localVariableDeclarationStatement
-    :    localVariableDeclaration ';'
-    ;
-
-localVariableDeclaration
-    :   variableModifiers type variableDeclarators
-    ;
-
-variableModifiers
-    :   variableModifier*
-    ;
+block : '{' blockStatement* '}';
+// 비동기 본문의 await t;는 문맥에 따라 대기식으로 읽는다.
+blockStatement : localVariableDeclarationStatement | statement;
+localVariableDeclarationStatement : localVariableDeclaration ';';
+localVariableDeclaration : variableModifiers type variableDeclarators;
+variableModifiers : variableModifier*;
 
 statement
-    :	block
-//    |   ASSERT expression (':' expression)? ';'
-    |   'if' parExpression statement ('else' statement)?
-    |   'for' '(' forControl ')' statement
-    |   'while' parExpression statement
-    |   'do' statement 'while' parExpression ';'
-//    |   'try' block (catches finallyBlock? | finallyBlock)
-//	|	'try' resourceSpecification block catches? finallyBlock?
-    |   'switch' parExpression '{' switchBlockStatementGroups '}'
-//    |   'synchronized' parExpression block
-    |   'return' expression? ';'
-//    |   'throw' expression ';'
-    |   'break' Identifier? ';'
-    |   'continue' Identifier? ';'
-    |   'delete' destroyer ';'
-    |   ';'
-    |   assignmentStatement ';' // 대입연산은 statement 로 뺌
-    |   statementExpression ';'
-    |   Identifier ':' statement
+    : block
+    | 'if' parExpression statement ('else' statement)?
+    | 'for' '(' forControl ')' statement
+    | 'while' parExpression statement
+    | 'do' statement 'while' parExpression ';'
+    | 'switch' parExpression '{' switchBlockStatementGroups '}'
+    | 'return' expression? ';'
+    | 'break' identifier? ';'
+    | 'continue' identifier? ';'
+    | 'delete' destroyer ';'
+    | ';'
+    | assignmentStatement ';'
+    | statementExpression ';'
+    | identifier ':' statement
     ;
 
-/*catches
-    :   catchClause+
-    ;*/
-
-/*catchClause
-    :   'catch' '(' variableModifiers catchType Identifier ')' block
-    ;*/
-
-/*catchType
-	:	qualifiedName ('|' qualifiedName)*
-	;*/
-
-/*finallyBlock
-	:	'finally' block
-	;*/
-
-/*resourceSpecification
-	:	'(' resources ';'? ')'
-	;*/
-
-/*resources
-	:	resource (';' resource)*
-	;*/
-
-/*resource
-	:	variableModifiers classOrInterfaceType variableDeclaratorId '=' expression
-	;*/
-
-/*formalParameter
-    :   variableModifiers type variableDeclaratorId
-    ;*/
-
-switchBlockStatementGroups
-    :   (switchBlockStatementGroup)*
-    ;
-
-/* The change here (switchLabel -> switchLabel+) technically makes this grammar
-   ambiguous; but with appropriately greedy parsing it yields the most
-   appropriate AST, one in which each group, except possibly the last one, has
-   labels and statements. */
-switchBlockStatementGroup
-    :   switchLabel+ blockStatement*
-    ;
+switchBlockStatementGroups : switchBlockStatementGroup*;
+switchBlockStatementGroup : switchLabel+ blockStatement*;
 
 switchLabel
-    :   'case' enumConstantName ':'
-    |   'case' constantExpression ':'
-    |   'default' ':'
+    : 'case' enumConstantName ':'
+    | 'case' constantExpression ':'
+    | 'default' ':'
     ;
 
-forControl
-    :   enhancedForControl
-    |   forInit? ';' expression? ';' forUpdate?
-    ;
+forControl : enhancedForControl | forInit? ';' expression? ';' forUpdate?;
+forInit : localVariableDeclaration | expressionList;
+enhancedForControl : variableModifiers type identifier ':' expression;
+forUpdate : expressionList;
+// 대입은 독립 문장이다. 왼쪽에 값을 쓸 수 있는지는 의미 분석에서 검사한다.
+assignmentStatement : conditionalExpression assignmentOperator expression;
+parExpression : '(' expression ')';
+expressionList : expression (',' expression)*;
+statementExpression : expression;
+constantExpression : expression;
 
-forInit
-    :   localVariableDeclaration
-    |   expressionList
-    ;
+// 식과 우선순위 (낮은 순서부터)
 
-enhancedForControl
-    :   variableModifiers type Identifier ':' expression
-    ;
-
-forUpdate
-    :   expressionList
-    ;
-
-assignmentStatement // 대입연산
-    : conditionalExpression assignmentOperator expression
-    ;
-
-
-// EXPRESSIONS
-
-parExpression
-    :   '(' expression ')'
-    ;
-
-expressionList
-    :   expression (',' expression)*
-    ;
-
-statementExpression
-    :   expression
-    ;
-
-constantExpression
-    :   expression
-    ;
-
-expression
-    : closureDeclaration // 클로저는 expression 임
-    //| conditionalExpression (assignmentOperator expression)?
-    | conditionalExpression
-    ;
+expression : closureDeclaration | conditionalExpression;
 
 assignmentOperator
-    :   '='
-    |   '+='
-    |   '-='
-    |   '*='
-    |   '/='
-    |   '&='
-    |   '|='
-    |   '^='
-    |   '%='
-    |   '<<='
-    |   '>>='
-//    |   '>>>='
+    : '=' | '+=' | '-=' | '*=' | '/=' | '&=' | '|=' | '^=' | '%=' | '<<=' | '>>='
     ;
 
-conditionalExpression
-    :   conditionalOrExpression ( '?' expression ':' conditionalExpression )?
-    ;
-
-conditionalOrExpression
-    :   conditionalAndExpression ( logicOrOp conditionalAndExpression )*
-    ;
-
-logicOrOp
-    : '||'
-    ;
-
-conditionalAndExpression
-    :   inclusiveOrExpression ( logicAndOp inclusiveOrExpression )*
-    ;
-
-logicAndOp
-    : '&&'
-    ;
-
-inclusiveOrExpression
-    :   exclusiveOrExpression ( bitOrOp exclusiveOrExpression )*
-    ;
-
-bitOrOp
-    : '|'
-    ;
-
-exclusiveOrExpression
-    :   andExpression ( bitXorOp andExpression )*
-    ;
-
-bitXorOp
-    : '^'
-    ;
-
-andExpression
-    :   equalityExpression ( bitAndOp equalityExpression )*
-    ;
-
-bitAndOp
-    : '&'
-    ;
-
-equalityExpression
-    :   instanceOfExpression ( equalityOp instanceOfExpression )*
-    ;
-
-equalityOp
-    : '=='
-    | '!='
-    ;
-
-instanceOfExpression
-    :   relationalExpression ('instanceof' type)?
-    ;
-
-relationalExpression
-    :   shiftExpression ( relationalOp shiftExpression )*
-    ;
-
-relationalOp
-    :   '<='
-    |   '>='
-    |   '<'
-    |   '>'
-    ;
-
-shiftExpression
-    :   additiveExpression ( shiftOp additiveExpression )*
-    ;
-
-shiftOp
-//    :   t1='<' t2='<'
-//        { $t1.getLine() == $t2.getLine() &&
-//          $t1.getCharPositionInLine() + 1 == $t2.getCharPositionInLine() }?
-//    |   t1='>' t2='>' t3='>'
-//        { $t1.getLine() == $t2.getLine() &&
-//          $t1.getCharPositionInLine() + 1 == $t2.getCharPositionInLine() &&
-//          $t2.getLine() == $t3.getLine() &&
-//          $t2.getCharPositionInLine() + 1 == $t3.getCharPositionInLine() }?
-//    |   t1='>' t2='>'
-//        { $t1.getLine() == $t2.getLine() &&
-//          $t1.getCharPositionInLine() + 1 == $t2.getCharPositionInLine() }?
-    : '<<'
-    | '>>'
-    ;
-
-
-additiveExpression
-    :   multiplicativeExpression ( additiveOp multiplicativeExpression )*
-    ;
-
-additiveOp
-    : '+'
-    | '-'
-    ;
-
-multiplicativeExpression
-    :   unaryExpression ( multiplicativeOp unaryExpression )*
-    ;
-
-multiplicativeOp
-    : '*'
-    | '/'
-    | '%'
-    ;
-
-unaryExpression
-    :   '+' unaryExpression
-    |   '-' unaryExpression
-//    |   '++' unaryExpression
-//    |   '--' unaryExpression
-    |   unaryExpressionNotPlusMinus
-    ;
+conditionalExpression : conditionalOrExpression ('?' expression ':' conditionalExpression)?;
+conditionalOrExpression : conditionalAndExpression (logicOrOp conditionalAndExpression)*;
+logicOrOp : '||';
+conditionalAndExpression : inclusiveOrExpression (logicAndOp inclusiveOrExpression)*;
+logicAndOp : '&&';
+inclusiveOrExpression : exclusiveOrExpression (bitOrOp exclusiveOrExpression)*;
+bitOrOp : '|';
+exclusiveOrExpression : andExpression (bitXorOp andExpression)*;
+bitXorOp : '^';
+andExpression : equalityExpression (bitAndOp equalityExpression)*;
+bitAndOp : '&';
+equalityExpression : isExpression (equalityOp isExpression)*;
+equalityOp : '==' | '!=';
+isExpression : relationalExpression ('is' type)?;
+relationalExpression : shiftExpression (relationalOp shiftExpression)*;
+relationalOp : '<=' | '>=' | '<' | '>';
+shiftExpression : additiveExpression (shiftOp additiveExpression)*;
+shiftOp : '<<' | '>>';
+additiveExpression : multiplicativeExpression (additiveOp multiplicativeExpression)*;
+additiveOp : '+' | '-';
+multiplicativeExpression : unaryExpression (multiplicativeOp unaryExpression)*;
+multiplicativeOp : '*' | '/' | '%';
+unaryExpression : ('+' | '-') unaryExpression | unaryExpressionNotPlusMinus;
 
 unaryExpressionNotPlusMinus
-    :   '~' unaryExpression
-    |   '!' unaryExpression
-    |   castExpression
-//  |   postfix
-    |   primary selector* ('++'|'--')?
+    : ('~' | '!') unaryExpression
+    | awaitExpression
+    | castExpression
+    | postfixExpression
     ;
 
+// await는 현재 비동기 본문에서만 단항 연산자다. 클로저마다 문맥이 새로 시작된다.
+awaitExpression : 'await' unaryExpression;
+// 단순 이름 뒤의 +와 -는 (x) - y처럼 이항 연산자로 읽는다.
 castExpression
-    // (x) + y and (x) - y group x. Write (T)(-y) to cast a negative operand.
-    : '(' Identifier ')' unaryExpressionNotPlusMinus
-    | '(' (primitiveType | functionType | Identifier typeArguments) ('[' ']')* ')' unaryExpression
-    | '(' Identifier ('[' ']')+ ')' unaryExpression
+    : '(' identifier ')' unaryExpressionNotPlusMinus
+    | '(' (primitiveType | identifier typeArguments) ('[' ']')* ')' unaryExpression
+    | '(' identifier ('[' ']')+ ')' unaryExpression
+    | '(' functionType ')' unaryExpression
     ;
 
-/*postfix
-    : primary ('++'|'--')?
-    | primary (
-        arrayIndexSuffix // Array index reference
-        | '.'primary // class Member reference
-        | arguments // Function call
-        )*
-    ;*/
+postfixExpression : primary selector* ('++' | '--')?;
+
+// 기본식, 호출, 생성과 해제
+
+typeOfExpression : 'typeof' '(' type ')';
 
 primary
-    :   parExpression
-    |   'this' // arguments?
-    |   'operator' operatorOp arguments
-//    |   'super' superSuffix
-    |   literal
-    |   'new' creator
-//    |   'delete' destroyer
-//	|	nonWildcardTypeArguments explicitGenericInvocationSuffix /*(explicitGenericInvocationSuffix  | 'this' arguments) */
-    |   Identifier  ('.' Identifier)* typeArguments? identifierSuffix?
-//    |   primitiveType ('[' ']')* '.' 'class'
-//    |   'void' '.' 'class'
+    : typeOfExpression
+    | parExpression
+    | 'this'
+    | literal
+    | 'new' creator
+    | 'operator' operatorOp arguments
+    | identifier identifierSuffix?
     ;
 
-/*arrayIndexSuffix
-    : '[' expression ']'
-    ;*/
-
-identifierSuffix
-//    : ('[' ']')+ '.' 'class'
-    : '[' expression ']'
-    |   arguments
-//    |   '.' 'class'
-//    |   '.' explicitGenericInvocation
-//    |   '.' 'this'
-//    |   '.' 'super' arguments
-//    |   '.' 'new' nonWildcardTypeArguments? innerCreator
-    ;
-// creator --------------------------------------------------
-creator
-    //: nonWildcardTypeArguments createdName classCreatorRest
-    : createdName (arrayCreatorRest | classCreatorRest)
-    ;
-
-createdName
-    //: Identifier /*typeArgumentsOrDiamond?*/ ('.' Identifier /*typeArgumentsOrDiamond?*/)* // inner class 를 지원 할 때
-    : Identifier typeArguments? /*typeArgumentsOrDiamond?*/
-	| primitiveType
-    ;
-
-/*innerCreator
-    :   Identifier nonWildcardTypeArgumentsOrDiamond? classCreatorRest
-    ;*/
-
-arrayCreatorRest
-    :   '['
-        (   ']' ('[' ']')* arrayInitializer
-//        |   expression ']' ('[' expression ']')* ('[' ']')*
-        |   expression ']' ('[' expression ']')* // 배열 생성은 무조건 [4][6] 처럼 크기를 지정 해야 함.
-        )
-    ;
-
-classCreatorRest
-    :   arguments
-//    :   arguments classBody?
-    ;
-
-// destoryer --------------------------------------------------
-destroyer
-    : Identifier selector*
-    ;
-
-
-
-// destoryer --------------------------------------------------
-/*
-explicitGenericInvocation
-    :   nonWildcardTypeArguments explicitGenericInvocationSuffix
-    ;
-*/
-
-/*
-nonWildcardTypeArguments
-    :   '<' typeList '>'
-    ;
-*/
-
-
-/*
-typeArgumentsOrDiamond
-	:	'<' '>'
-	|	typeArguments
-	;
-*/
-
-/*nonWildcardTypeArgumentsOrDiamond
-	:	'<' '>'
-	|	nonWildcardTypeArguments
-	;*/
+// 타입 인수만 쓴 함수 참조는 구문 분석까지만 허용된다.
+identifierSuffix : arguments | typeArguments arguments?;
+creator : createdName (arrayCreatorRest | classCreatorRest);
+createdName : classOrInterfaceType | primitiveType;
+arrayCreatorRest : '[' (']' ('[' ']')* arrayInitializer | expression ']' ('[' expression ']')*);
+classCreatorRest : arguments;
+destroyer : identifier selector*;
 
 selector
-    :   '.' Identifier typeArguments? arguments?
-    |   '.' 'operator' operatorOp arguments
-//	|	'.' explicitGenericInvocation
-//    |   '.' 'this'
-//    |   '.' 'super' superSuffix
-//    |   '.' 'new' nonWildcardTypeArguments? innerCreator
-    |   '[' expression ']'
+    : '.' identifier identifierSuffix?
+    | '.' 'operator' operatorOp arguments
+    | '[' expression ']'
     ;
 
-/*
-superSuffix
-    :   arguments
-    |   '.' Identifier arguments?
-    ;
-*/
+arguments : '(' expressionList? ')';
 
-/*
-explicitGenericInvocationSuffix
-	:	'super' superSuffix
-	|	Identifier arguments
-	;
-*/
+// 문맥 키워드도 이름으로 쓸 수 있다. C++ 렉서는 모두 Identifier로 내보낸다.
+identifier : Identifier | 'Task' | 'async' | 'await' | 'compute' | 'computeFrames';
 
-arguments
-    :   '(' expressionList? ')'
-    ;
+// 예약어
 
-// LEXER
-
-// §3.9 Keywords
-
-//ABSTRACT : 'abstract';
 ASSERT : 'assert';
-//BOOLEAN : 'boolean';
 BOOL : 'bool';
 BREAK : 'break';
 BYTE : 'byte';
@@ -942,20 +301,18 @@ DOUBLE : 'double';
 ELSE : 'else';
 ENUM : 'enum';
 EXTENDS : 'extends';
-//FINAL : 'final';
-//FINALLY : 'finally';
 FLOAT : 'float';
 FOR : 'for';
 IF : 'if';
 GOTO : 'goto';
 IMPLEMENTS : 'implements';
 IMPORT : 'import';
-INSTANCEOF : 'instanceof';
+IS : 'is';
+TYPEOF : 'typeof';
 INT : 'int';
 INTERFACE : 'interface';
 LONG : 'long';
 LOCAL : 'local';
-//NATIVE : 'native';
 NEW : 'new';
 OBJECT : 'object';
 OPERATOR : 'operator';
@@ -967,293 +324,92 @@ RETURN : 'return';
 SHORT : 'short';
 STATIC : 'static';
 STRING : 'string';
-//STRICTFP : 'strictfp';
-SUPER : 'super';
 SWITCH : 'switch';
-//SYNCHRONIZED : 'synchronized';
 THIS : 'this';
-//THROW : 'throw';
-//THROWS : 'throws';
-//TRANSIENT : 'transient';
-//TRY : 'try';
+TYPE : 'type';
 VOID : 'void';
 VOLATILE : 'volatile';
 WHILE : 'while';
+DELETE_KW : 'delete';
 
-// §3.10.1 Integer Literals
+// 정수
 
 IntegerLiteral
-	:	DecimalIntegerLiteral
-	|	HexIntegerLiteral
-	|	OctalIntegerLiteral
-	|	BinaryIntegerLiteral
-	;
+    : DecimalIntegerLiteral
+    | HexIntegerLiteral
+    | OctalIntegerLiteral
+    | BinaryIntegerLiteral
+    ;
 
-fragment
-DecimalIntegerLiteral
-	:	DecimalNumeral IntegerTypeSuffix?
-	;
+fragment DecimalIntegerLiteral : DecimalNumeral IntegerTypeSuffix?;
+fragment HexIntegerLiteral : HexNumeral IntegerTypeSuffix?;
+fragment OctalIntegerLiteral : OctalNumeral IntegerTypeSuffix?;
+fragment BinaryIntegerLiteral : BinaryNumeral IntegerTypeSuffix?;
+fragment IntegerTypeSuffix : [lL];
+fragment DecimalNumeral : '0' | NonZeroDigit (Digits? | Underscores Digits);
+fragment Digits : Digit (DigitsAndUnderscores? Digit)?;
+fragment Digit : '0' | NonZeroDigit;
+fragment NonZeroDigit : [1-9];
+fragment DigitsAndUnderscores : DigitOrUnderscore+;
+fragment DigitOrUnderscore : Digit | '_';
+fragment Underscores : '_'+;
+fragment HexNumeral : '0' [xX] HexDigits;
+fragment HexDigits : HexDigit (HexDigitsAndUnderscores? HexDigit)?;
+fragment HexDigit : [0-9a-fA-F];
+fragment HexDigitsAndUnderscores : HexDigitOrUnderscore+;
+fragment HexDigitOrUnderscore : HexDigit | '_';
+fragment OctalNumeral : '0' Underscores? OctalDigits;
+fragment OctalDigits : OctalDigit (OctalDigitsAndUnderscores? OctalDigit)?;
+fragment OctalDigit : [0-7];
+fragment OctalDigitsAndUnderscores : OctalDigitOrUnderscore+;
+fragment OctalDigitOrUnderscore : OctalDigit | '_';
+fragment BinaryNumeral : '0' [bB] BinaryDigits;
+fragment BinaryDigits : BinaryDigit (BinaryDigitsAndUnderscores? BinaryDigit)?;
+fragment BinaryDigit : [01];
+fragment BinaryDigitsAndUnderscores : BinaryDigitOrUnderscore+;
+fragment BinaryDigitOrUnderscore : BinaryDigit | '_';
 
-fragment
-HexIntegerLiteral
-	:	HexNumeral IntegerTypeSuffix?
-	;
+// 부동소수점 수
 
-fragment
-OctalIntegerLiteral
-	:	OctalNumeral IntegerTypeSuffix?
-	;
+FloatingPointLiteral : DecimalFloatingPointLiteral | HexadecimalFloatingPointLiteral;
 
-fragment
-BinaryIntegerLiteral
-	:	BinaryNumeral IntegerTypeSuffix?
-	;
+fragment DecimalFloatingPointLiteral
+    : Digits '.' Digits? ExponentPart? FloatTypeSuffix?
+    | '.' Digits ExponentPart? FloatTypeSuffix?
+    | Digits ExponentPart FloatTypeSuffix?
+    | Digits FloatTypeSuffix
+    ;
 
-fragment
-IntegerTypeSuffix
-	:	[lL]
-	;
+fragment ExponentPart : ExponentIndicator SignedInteger;
+fragment ExponentIndicator : [eE];
+fragment SignedInteger : Sign? Digits;
+fragment Sign : [+\-];
+fragment FloatTypeSuffix : [fFdD];
+fragment HexadecimalFloatingPointLiteral : HexSignificand BinaryExponent FloatTypeSuffix?;
+fragment HexSignificand : HexNumeral '.'? | '0' [xX] HexDigits? '.' HexDigits;
+fragment BinaryExponent : BinaryExponentIndicator SignedInteger;
+fragment BinaryExponentIndicator : [pP];
 
-fragment
-DecimalNumeral
-	:	'0'
-	|	NonZeroDigit (Digits? | Underscores Digits)
-	;
+// 논리값, 문자, 문자열과 null
 
-fragment
-Digits
-	:	Digit (DigitsAndUnderscores? Digit)?
-	;
+BooleanLiteral : 'true' | 'false';
+CharacterLiteral : '\'' SingleCharacter '\'' | '\'' EscapeSequence '\'';
+fragment SingleCharacter : ~['\\];
+StringLiteral : '"' StringCharacters? '"';
+fragment StringCharacters : StringCharacter+;
+fragment StringCharacter : ~["\\] | EscapeSequence;
+fragment EscapeSequence : '\\' [btnfr"'\\] | OctalEscape;
 
-fragment
-Digit
-	:	'0'
-	|	NonZeroDigit
-	;
+fragment OctalEscape
+    : '\\' OctalDigit
+    | '\\' OctalDigit OctalDigit
+    | '\\' ZeroToThree OctalDigit OctalDigit
+    ;
 
-fragment
-NonZeroDigit
-	:	[1-9]
-	;
+fragment ZeroToThree : [0-3];
+NullLiteral : 'null';
 
-fragment
-DigitsAndUnderscores
-	:	DigitOrUnderscore+
-	;
-
-fragment
-DigitOrUnderscore
-	:	Digit
-	|	'_'
-	;
-
-fragment
-Underscores
-	:	'_'+
-	;
-
-fragment
-HexNumeral
-	:	'0' [xX] HexDigits
-	;
-
-fragment
-HexDigits
-	:	HexDigit (HexDigitsAndUnderscores? HexDigit)?
-	;
-
-fragment
-HexDigit
-	:	[0-9a-fA-F]
-	;
-
-fragment
-HexDigitsAndUnderscores
-	:	HexDigitOrUnderscore+
-	;
-
-fragment
-HexDigitOrUnderscore
-	:	HexDigit
-	|	'_'
-	;
-
-fragment
-OctalNumeral
-	:	'0' Underscores? OctalDigits
-	;
-
-fragment
-OctalDigits
-	:	OctalDigit (OctalDigitsAndUnderscores? OctalDigit)?
-	;
-
-fragment
-OctalDigit
-	:	[0-7]
-	;
-
-fragment
-OctalDigitsAndUnderscores
-	:	OctalDigitOrUnderscore+
-	;
-
-fragment
-OctalDigitOrUnderscore
-	:	OctalDigit
-	|	'_'
-	;
-
-fragment
-BinaryNumeral
-	:	'0' [bB] BinaryDigits
-	;
-
-fragment
-BinaryDigits
-	:	BinaryDigit (BinaryDigitsAndUnderscores? BinaryDigit)?
-	;
-
-fragment
-BinaryDigit
-	:	[01]
-	;
-
-fragment
-BinaryDigitsAndUnderscores
-	:	BinaryDigitOrUnderscore+
-	;
-
-fragment
-BinaryDigitOrUnderscore
-	:	BinaryDigit
-	|	'_'
-	;
-
-// §3.10.2 Floating-Point Literals
-
-FloatingPointLiteral
-	:	DecimalFloatingPointLiteral
-	|	HexadecimalFloatingPointLiteral
-	;
-
-fragment
-DecimalFloatingPointLiteral
-	:	Digits '.' Digits? ExponentPart? FloatTypeSuffix?
-	|	'.' Digits ExponentPart? FloatTypeSuffix?
-	|	Digits ExponentPart FloatTypeSuffix?
-	|	Digits FloatTypeSuffix
-	;
-
-fragment
-ExponentPart
-	:	ExponentIndicator SignedInteger
-	;
-
-fragment
-ExponentIndicator
-	:	[eE]
-	;
-
-fragment
-SignedInteger
-	:	Sign? Digits
-	;
-
-fragment
-Sign
-	:	[+\-]
-	;
-
-fragment
-FloatTypeSuffix
-	:	[fFdD]
-	;
-
-fragment
-HexadecimalFloatingPointLiteral
-	:	HexSignificand BinaryExponent FloatTypeSuffix?
-	;
-
-fragment
-HexSignificand
-	:	HexNumeral '.'?
-	|	'0' [xX] HexDigits? '.' HexDigits
-	;
-
-fragment
-BinaryExponent
-	:	BinaryExponentIndicator SignedInteger
-	;
-
-fragment
-BinaryExponentIndicator
-	:	[pP]
-	;
-
-// §3.10.3 Boolean Literals
-
-BooleanLiteral
-	:	'true'
-	|	'false'
-	;
-
-// §3.10.4 Character Literals
-
-CharacterLiteral
-	:	'\'' SingleCharacter '\''
-	|	'\'' EscapeSequence '\''
-	;
-
-fragment
-SingleCharacter
-	:	~['\\]
-	;
-
-// §3.10.5 String Literals
-
-StringLiteral
-	:	'"' StringCharacters? '"'
-	;
-
-fragment
-StringCharacters
-	:	StringCharacter+
-	;
-
-fragment
-StringCharacter
-	:	~["\\]
-	|	EscapeSequence
-	;
-
-// §3.10.6 Escape Sequences for Character and String Literals
-
-fragment
-EscapeSequence
-	:	'\\' [btnfr"'\\]
-	|	OctalEscape
-	;
-
-fragment
-OctalEscape
-	:	'\\' OctalDigit
-	|	'\\' OctalDigit OctalDigit
-	|	'\\' ZeroToThree OctalDigit OctalDigit
-	;
-
-fragment
-ZeroToThree
-	:	[0-3]
-	;
-
-// §3.10.7 The Null Literal
-
-NullLiteral
-	:	'null'
-	;
-
-// §3.11 Separators
+// 구분 기호와 연산자
 
 LPAREN : '(';
 RPAREN : ')';
@@ -1264,9 +420,6 @@ RBRACK : ']';
 SEMI : ';';
 COMMA : ',';
 DOT : '.';
-
-// §3.12 Operators
-
 ASSIGN : '=';
 GT : '>';
 LT : '<';
@@ -1291,8 +444,8 @@ BITOR : '|';
 CARET : '^';
 MOD : '%';
 LSHIFT : '<<';
+// 중첩 타입의 닫는 꺾쇠는 Box<Box<int> >처럼 띄어 쓴다.
 RSHIFT : '>>';
-
 ADD_ASSIGN : '+=';
 SUB_ASSIGN : '-=';
 MUL_ASSIGN : '*=';
@@ -1304,54 +457,21 @@ MOD_ASSIGN : '%=';
 LSHIFT_ASSIGN : '<<=';
 RSHIFT_ASSIGN : '>>=';
 URSHIFT_ASSIGN : '>>>=';
+ARROW : '->';
 
+// 식별자
 
-// §3.8 Identifiers (must appear after all keywords in the grammar)
-
-Identifier
-	:	JavaLetter JavaLetterOrDigit*
-	;
-
-fragment
-JavaLetter
-	:	[a-zA-Z$_] // these are the "java letters" below 0xFF
-	/*|	// covers all characters above 0xFF which are not a surrogate
-		~[\u0000-\u00FF\uD800-\uDBFF]
-		{Character.isJavaIdentifierStart(_input.LA(-1))}?
-	|	// covers UTF-16 surrogate pairs encodings for U+10000 to U+10FFFF
-		[\uD800-\uDBFF] [\uDC00-\uDFFF]
-		{Character.isJavaIdentifierStart(Character.toCodePoint((char)_input.LA(-2), (char)_input.LA(-1)))}?*/
-	;
-
-fragment
-JavaLetterOrDigit
-	:	[a-zA-Z0-9$_] // these are the "java letters or digits" below 0xFF
-	/*|	// covers all characters above 0xFF which are not a surrogate
-		~[\u0000-\u00FF\uD800-\uDBFF]
-		{Character.isJavaIdentifierPart(_input.LA(-1))}?
-	|	// covers UTF-16 surrogate pairs encodings for U+10000 to U+10FFFF
-		[\uD800-\uDBFF] [\uDC00-\uDFFF]
-		{Character.isJavaIdentifierPart(Character.toCodePoint((char)_input.LA(-2), (char)_input.LA(-1)))}?*/
-	;
-
-//
-// Additional symbols not defined in the lexical specification
-//
-
+// instanceof는 폐기된 표기다. 이 토큰은 어떤 구문 규칙에서도 허용하지 않는다.
+OBSOLETE_INSTANCEOF : 'instanceof';
+Identifier : JavaLetter JavaLetterOrDigit*;
+fragment JavaLetter : [a-zA-Z$_];
+fragment JavaLetterOrDigit : [a-zA-Z0-9$_];
 AT : '@';
 ELLIPSIS : '...';
 
-//
-// Whitespace and comments
-//
+// 공백, 주석과 파일 시작 표시
 
-WS  :  [ \t\r\n\u000C]+ -> skip
-    ;
-
-COMMENT
-    :   '/*' .*? '*/' -> skip
-    ;
-
-LINE_COMMENT
-    :   '//' ~[\r\n]* -> skip
-    ;
+WS : [ \t\r\n\u000C]+ -> skip;
+COMMENT : '/*' .*? '*/' -> skip;
+LINE_COMMENT : '//' ~[\r\n]* -> skip;
+BOM : '\uFEFF';

@@ -309,6 +309,18 @@ extern "C" {
         return 0;
 	}
 
+#ifdef DVM_ENABLE_JIT
+    /* Avoid invoking the fixed-pool assertion path on a native allocation
+     * failure. The selected runtime owns a single VM on one thread. */
+    int dvm_jit_can_allocate(dvm_mem *m, uint32_t bytes) {
+        if (!bytes || (bytes & 3) || bytes > DVM_LARGE_BLOCK_SIZE - 2 * ADDR_SIZE)
+            return 0;
+        const unsigned pool = bytes + 2 * ADDR_SIZE <= 32 ? 0 : 1;
+        const ALLOC_Allocator *a = &m->arc_state->pools[pool];
+        return !a->pPool || a->pHead || a->poolIndex < a->maxBlocks;
+    }
+#endif
+
 	/* fixed alloc */
 	static int falloc(dvm_mem* m, int size, int vt_num) {
 		/*

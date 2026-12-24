@@ -243,6 +243,38 @@ void dumlet::GenericsInstantiator::SetupCtorDtor(ClassDecl* in_cd)
 		dtor_fd->SetBody(new BlockNode());
 		in_cd->AddFrontMethod(dtor_fd);
 	}
+
+	// Array lists need an assignment context, just like local initializers.
+	// Prepend in reverse declaration order. The base constructor is prepended
+	// below, so it runs first. Each constructor needs an independent AST.
+	auto& fields = in_cd->GetOwnFields();
+	for (auto it = fields.rbegin(); it != fields.rend(); ++it)
+	{
+		auto* field = *it;
+		auto* allocation = dynamic_cast<NewOpNode*>(field->GetInitializer());
+		auto* list = allocation ? dynamic_cast<ExprListNode*>(allocation->GetInitExpr()) : nullptr;
+		if (!list || list->GetExprListKind() != ExprListNode::EExprListNodeKind::eArrayInitializer)
+			continue;
+
+		bool first = true;
+		for (auto* method : ms)
+		{
+			if (!method->IsCtor()) continue;
+			auto* receiver = new VariableNode("this");
+			receiver->SetToken(field->GetToken());
+			auto* target = new MemberRefNode(receiver, field->GetName());
+			target->SetToken(field->GetToken());
+			auto* init = first ? allocation : static_cast<NewOpNode*>(allocation->Clone());
+			first = false;
+			auto* assign = new AssignNode(target, init);
+			assign->declarationInitializer = true;
+			assign->SetToken(init->GetToken());
+			method->GetBody()->PushFrontStmt(new ExprStmtNode(assign));
+		}
+		field->hadInitializer = true;
+		field->SetInitializer(nullptr);
+	}
+
 	// #1619 생성자/소멸자에 부모클래스의 생성자 소멸자 호출 추가
 	if (in_cd->GetBaseClass())
 	{
@@ -464,8 +496,12 @@ std::string dumlet::GenericsInstantiator::GenInstantiatedFunctionName(std::strin
 	if (!type_args.empty())
 		new_func_name += ".";
 
+	// Operator specializations already use the backend's private symbol
+	// mapping. Preserve their source names for overloads and debug metadata.
+	const bool op = func_name.compare(0, 8, "operator") == 0 &&
+		func_name.find_first_of("+-*/&|^~<>=![", 8) == 8;
 	for (auto type : type_args)
-		new_func_name += type->GetName() + "_";
+		new_func_name += (!op && type->IsArrayTy() ? GetShortTypeName(type) : type->GetName()) + "_";
 
 	return new_func_name;
 }

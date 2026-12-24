@@ -97,6 +97,11 @@ struct Instruction {
     int width = 4, alignment = 4;
     Ownership ownership = Ownership::None;
     int stackBytes = 0; // nonzero only for a source-proven plain ARC allocation
+    // Preserve array provenance before the DVM path erases shape and scales
+    // indices to byte offsets. Never infer an element count from wrapped bytes.
+    int jitArrayCount = 0;
+    int32_t jitIndex = 0;
+    bool jitArrayElement = false, jitLiteralIndex = false;
     Effects effects() const;
 };
 

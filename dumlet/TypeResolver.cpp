@@ -49,22 +49,25 @@ std::any dumlet::TypeResolver::Visit(AssignNode* node)
 	if (rhs)
 		Visit(rhs);
 
-	if (lhs)
+	// Propagate extents only. Replacing the declared type on a mismatch
+	// would hide invalid assignments from the type checker.
+	auto* allocation = dynamic_cast<NewOpNode*>(rhs);
+	auto* type = allocation ? dynamic_cast<TypeNode*>(allocation->GetTypeExpr()) : nullptr;
+	auto* array = type ? dynamic_cast<ArrayType*>(type->GetType()) : nullptr;
+	auto* target = dynamic_cast<LHSNode*>(lhs);
+	auto* var = target ? target->GetVarDecl() : nullptr;
+	auto* declared = var ? dynamic_cast<ArrayType*>(var->GetType()) : nullptr;
+	if (array && declared && !dynamic_cast<ArrayRefNode*>(lhs) &&
+		declared->GetDimension() == array->GetDimension() &&
+		declared->GetOriginTy() == array->GetOriginTy())
 	{
-		if (rhs->GetNodeKind() == EAstNodeKind::eNewOpNode)
-		{
-			NewOpNode* nn = static_cast<NewOpNode*>(rhs);
-			TypeNode* new_tn = static_cast<TypeNode*>(nn->GetTypeExpr());
-
-			if (new_tn->GetType()->IsArrayTy())
-			{ // 배열일 때만 적용
-				if (lhs->IsLHS())
-				{
-					LHSNode* ln = static_cast<LHSNode*>(lhs);
-					ln->GetVarDecl()->GetTypeNode()->SetType(new_tn->GetType());
-				}
-			}
-		}
+		// Every constructor has a copy of the same field initializer. Reuse
+		// its fixed shape so all stores carry the same stride information.
+		if (var->GetMotherClass() && node->declarationInitializer &&
+			declared->GetLength() && declared->GetName() == array->GetName())
+			type->SetType(declared);
+		else
+			var->GetTypeNode()->SetType(array);
 	}
 	return std::any();
 }

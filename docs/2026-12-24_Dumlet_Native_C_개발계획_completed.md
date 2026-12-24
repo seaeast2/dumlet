@@ -2,7 +2,7 @@
 
 2026-12-24 · **completed** · 구현 전 기준 `e455cbf2afc1eb1ec26c794aee20e8c610954908` · 브랜치 `async_await`
 
-[**최종 검증 결과**](#9-구현-및-검증-결과) · [**오프라인 성능 보고서**](2026-12-24_Dumlet_Native_C_DVM_성능_비교.html) · [실행 및 연동 방법](../README.md#native-c-실행과-호스트-연동)
+[**최종 검증 결과**](#9-구현-및-검증-결과) · [**오프라인 성능 보고서**](2026-12-24_Dumlet_Native_C_DVM_성능_비교.html) · [실행 및 연동 방법](2026-12-24_Dumlet_빌드와_실행_안내_completed.md#native-c-실행과-호스트-연동)
 
 **첫 배포 목표는 기존 다섯 벤치마크의 `int main()` 소스를 수정 없이 C11로 변환하고 Linux 실행 파일과 Windows EXE로 빌드하는 것이다.** 특히 [배열 예제](../test/backend/perf/array.dum)의 할당, 인덱스 읽기·쓰기, 해제와 반환값 `12822969`를 한 번에 검증한다. 같은 C 출력을 C++ 애플리케이션에서도 호출할 수 있게 한다.
 
@@ -332,7 +332,7 @@ python3 test/backend/perf/compare.py --cpu 4 --all-languages --out "$run/languag
 
 ## 9. 구현 및 검증 결과
 
-2026-12-24 기준으로 **NC0–NC9를 구현하고 Linux x86-64에서 첫 배포 목표와 두 회차 성능 목표를 충족했다.** [HTML 보고서](2026-12-24_Dumlet_Native_C_DVM_성능_비교.html)는 파일을 브라우저에서 바로 열 수 있다. 회차와 작업을 바꾸고 측정값을 JSON으로 저장할 수 있다. 재현할 때는 [사용법](../README.md#native-c-실행과-호스트-연동), [검사기](../test/native/README.md), [성능 측정 안내](../test/backend/perf/README.md)를 따른다.
+2026-12-24 기준으로 **NC0–NC9를 구현하고 Linux x86-64에서 첫 배포 목표와 두 회차 성능 목표를 충족했다.** [HTML 보고서](2026-12-24_Dumlet_Native_C_DVM_성능_비교.html)는 파일을 브라우저에서 바로 열 수 있다. 회차와 작업을 바꾸고 측정값을 JSON으로 저장할 수 있다. 재현할 때는 [사용법](2026-12-24_Dumlet_빌드와_실행_안내_completed.md#native-c-실행과-호스트-연동), [검사기](../test/native/README.md), [성능 측정 안내](../test/backend/perf/README.md)를 따른다.
 
 기준은 DVM 최적화 전 `5ea9af3`, 최적화 후 `e455cbf`다. 이번 후보는 `e455cbf` 위의 커밋 전 작업 트리다. 아래 단계는 같은 날짜와 후보를 공유한다. 최종 성능 측정에 사용한 Linux 컴파일러의 SHA-256은 `c24894d4a684c429561d7292d541a3e7ad9403063f7eab0ec7662ce57cf087fc`다. 검사 중 Makefile 변경으로 재빌드한 뒤, 이전 후보 `c331effd2823`에서 얻은 생성 C 444개와 라이브러리 검사 453건의 생성물 및 진단을 다시 대조했다. 비교 결과는 모두 같았다.
 

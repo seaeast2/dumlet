@@ -13,6 +13,7 @@ struct PassOptions {
     std::ostream* stats = nullptr;
     std::ostream* timings = nullptr;
     std::ostream* memoryDump = nullptr;
+    std::function<void(const Module&)> verifiedSSA;
     int unrollFactor = 1;
 };
 

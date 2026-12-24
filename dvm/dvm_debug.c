@@ -170,6 +170,8 @@ void dvm_debug_destroy(dvm_debug* gd) {
 			free(gd->filenames[i]);
 	}
 	free(gd->filenames);
+	for (i = 0; i < gd->num_func; ++i)
+		free(gd->funcs[i].func_name);
 	free(gd->funcs);
 
 	for (i = 0; i < gd->num_break_point; i++) {

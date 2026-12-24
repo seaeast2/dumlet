@@ -128,7 +128,7 @@ async Task main() {
 3. [ParseStmt.cpp](../dumlet/frontend/ParseStmt.cpp)의 `ParseBlockItem`과 `for` 초기부에서 비동기 문맥의 `await a;`가 `IsLocalDeclaration()`으로 빠지지 않게 한다. 기존 AST에서 이 토큰열은 `await` 타입의 변수 a로 해석된다. 동기 문맥의 합법적인 선언은 그대로 둔다. 동기 문맥에서 명백한 `await f()`에는 비동기 함수가 필요하다는 진단을 준다.
 4. [ParseExpr.cpp](../dumlet/frontend/ParseExpr.cpp)의 `ParseUnary`에서 대기 식을 만들고 피연산자를 단항식으로 읽는다. `obj.await()` 같은 멤버 이름을 보존한다. 형변환 판별, 괄호, 후위 호출, 조건 연산자, 식 시작 토큰 검사와 동기화 지점을 갱신한다. [ParseType.cpp](../dumlet/frontend/ParseType.cpp)의 실제 타입 읽기와 `ScanType`의 미리 읽기 결과를 맞춘다.
 5. [Decl.h](../dumlet/Decl.h)에 함수 비동기 여부와 수식어의 `SourceSpan`, [Expr.h](../dumlet/Expr.h)에 `AwaitNode`와 피연산자를 추가한다. [Decl.cpp](../dumlet/Decl.cpp)의 `CloneToFunctionDecl` 및 복제 함수, [Expr.cpp](../dumlet/Expr.cpp), [enums.h](../dumlet/enums.h), [ASTVisitor.h](../dumlet/ASTVisitor.h), [Visitor.cpp](../dumlet/Visitor.cpp), [ASTPrinter.cpp](../dumlet/ASTPrinter.cpp), [AstDump.cpp](../dumlet/frontend/AstDump.cpp)를 함께 갱신한다. 동기 AST에 불필요한 `async=false` 필드를 추가하지 않는다.
-6. [실제 문법 문서](2026-12-12_Dumlet_문법_completed.md)의 함수 선언, 단항식, 문맥 키워드 절과 [선언 검사](../test/grammar/declarations.py)·[식 검사](../test/grammar/expressions.py)를 함께 변경한다. [문법 실행기](../test/grammar/run.py)는 EBNF 규칙명을 직접 읽는다. `dumlet.g4`는 전환 이전 비교 자료다.
+6. [실제 문법 문서](../GRAMMAR.md)의 함수 선언, 단항식, 문맥 키워드 절과 [선언 검사](../test/grammar/declarations.py)·[식 검사](../test/grammar/expressions.py)를 함께 변경한다. [문법 실행기](../test/grammar/run.py)는 EBNF 규칙명을 직접 읽는다. 이 단계에서는 C++ 파서와 EBNF를 함께 수정했고 당시의 `dumlet.g4`는 변경하지 않았다.
 
 - [x] [파서 검사](../test/frontend/parser_test.py)에서 식별자 토큰, `await f() + 1`의 왼쪽 피연산자, `await (f())`, `await a;`, 다음 동기 함수의 문맥을 검사한다. 초기값은 정상 예제로 확인한다.
 - [x] `--parse-only`와 `--dump-ast`는 의미 분석 전에 끝난다. 이 단계의 성공을 타입 검사·실행 성공으로 집계하지 않는다. P2–P4가 준비되기 전에는 일반 컴파일에서 미지원 상태를 분명히 진단한다.

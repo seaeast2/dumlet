@@ -55,6 +55,11 @@ test: all
 clean:
 	rm -rf out
 
+.PHONY: test-docs
+test-docs: out/dumletc out/dvm
+	python3 test/grammar/run.py out/dumletc
+	python3 test/grammar/docs.py --bin out
+
 .PHONY: test-linux
 out/%-tests: test/backend/%_tests.cpp $(filter-out out/dumlet/main.o,$(OBJ))
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -std=c++17 -Idumlet $^ $(LDFLAGS) -o $@
@@ -65,14 +70,25 @@ test-backend: out/ir-tests out/lowering-tests out/machine-tests
 	out/lowering-tests
 	out/machine-tests out/
 
-test-linux: test out/arc-probe test-backend
+.PHONY: test-nested test-nested-all
+test-nested: out/dumletc out/dvm
+	python3 test/nested/run.py --bin out --backend dvm
+
+test-nested-all: out/dumletc out/dvm jit
+	python3 test/nested/run.py --bin out --backend all --cc "$(CC)"
+
+test-linux: test out/arc-probe test-backend test-nested
 	$(MAKE) -f embed/test.mk test
 	python3 test/linux.py
 
 .PHONY: test-native native-sdk
 test-native: out/dumletc out/dl out/dvm
 	python3 test/native/run.py --bin out --cc "$(CC)" --out out/native-c
+	python3 test/nested/run.py --bin out --backend native-c --cc "$(CC)"
 
 NATIVE_SDK ?= out/native-sdk
 native-sdk: out/dumletc out/dl
 	python3 ddriver/package.py --bin out --out "$(NATIVE_SDK)"
+
+# Optional, and intentionally outside all / test-linux.
+include jit/build.mk

@@ -1,12 +1,13 @@
 """Run Dumlet's executable grammar examples and check coverage against the EBNF."""
 import argparse
-from collections import Counter
 import importlib
 import json
 from pathlib import Path
-import re
 import subprocess
 import tempfile
+
+import ebnf
+import sync_antlr
 
 
 HERE = Path(__file__).resolve().parent
@@ -14,25 +15,12 @@ ROOT = HERE.parents[1]
 SECTIONS = ("declarations", "expressions", "lexical", "flags")
 
 
-def documented_rules():
-    text = (ROOT / "docs/2026-12-12_Dumlet_문법_completed.md").read_text(encoding="utf-8")
-    blocks = re.findall(r"```ebnf\s*\n(.*?)```", text, re.S)
-    names = re.findall(r"^([A-Za-z]\w*)\s*::=", "\n".join(blocks), re.M)
-    repeated = [name for name, count in Counter(names).items() if count > 1]
-    if repeated or not names:
-        raise ValueError(f"missing EBNF or duplicate rules: {repeated}")
-    parser = [name for name in names if name[0].islower()]
-    boundary = parser.index("block")
-    return dict(declarations=set(parser[:boundary]), expressions=set(parser[boundary:]),
-                lexical=set(names) - set(parser))
-
-
 def invoke(work, command, rejection=None):
     proc = subprocess.run(command, cwd=work, capture_output=True, timeout=60)
     if rejection is not None:
         # A crash, missing executable or an unrelated syntax error cannot pass.
         raw = proc.stderr + proc.stdout
-        if (not rejection or proc.returncode not in range(1, 256)
+        if (not rejection or proc.returncode != 1
                 or not any(rejection in raw.decode(codec, errors="replace")
                            for codec in ("utf-8", "cp949"))):
             raise AssertionError(f"expected diagnostic {rejection!r}, got {proc!r}")
@@ -59,6 +47,9 @@ def check_case(compiler, work, case):
         invoke(work, [compiler, "--parse-only", *flags], case["error"])
         return
     raw = invoke(work, [compiler, "--dump-ast", *flags])
+    for unit in [path, *(path.parent / name for name in case.get("imports", []))]:
+        tokens = json.loads(invoke(work, [compiler, "--dump-tokens", unit]))
+        ebnf.recognize(tokens, unit)
     tree = json.dumps(json.loads(raw), ensure_ascii=False, separators=(",", ":"))
     for item in case.get("ast", []):
         if item not in tree:
@@ -107,7 +98,9 @@ def parser_cases(module, compiler, work, expected):
 
 def run(compiler, sections=SECTIONS):
     compiler = compiler.resolve(strict=True)
-    rules = documented_rules()
+    rules, _, _ = ebnf.load()
+    sync_antlr.check()
+    print("dumlet.g4 matches GRAMMAR.md", flush=True)
     total = 0
     with tempfile.TemporaryDirectory(prefix="dumlet grammar ") as folder:
         for section in sections:

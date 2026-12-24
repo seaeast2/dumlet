@@ -1,0 +1,64 @@
+name: Dumlet JIT on Windows
+on: [workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  msvc:
+    runs-on: windows-2022
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        config: [Debug, Release]
+    env:
+      BUILD_TYPE: ${{ matrix.config }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Tencent/rapidjson
+          ref: v1.1.0
+          path: rapidjson
+      - uses: actions/checkout@v4
+        with:
+          repository: llvm/llvm-project
+          ref: llvmorg-21.1.8
+          path: llvm-project
+          sparse-checkout: |
+            llvm
+            cmake
+            third-party
+      - name: Locate the MSVC x64 toolchain
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$vs) { throw 'MSVC x64 tools missing' }
+          "VCVARS64=$vs\VC\Auxiliary\Build\vcvars64.bat" >> $env:GITHUB_ENV
+      - name: Build the matching LLVM 21.1 x64 libraries
+        shell: cmd
+        run: |
+          call "%VCVARS64%" || exit /b 1
+          cmake -G Ninja -S llvm-project/llvm -B "%RUNNER_TEMP%/llvm" ^
+            -DCMAKE_BUILD_TYPE=%BUILD_TYPE% -DLLVM_TARGETS_TO_BUILD=X86 ^
+            -DLLVM_INCLUDE_TESTS=OFF -DLLVM_INCLUDE_BENCHMARKS=OFF -DLLVM_INCLUDE_EXAMPLES=OFF ^
+            -DLLVM_ENABLE_ZLIB=OFF -DLLVM_ENABLE_ZSTD=OFF -DLLVM_ENABLE_LIBXML2=OFF ^
+            "-DCMAKE_C_FLAGS_DEBUG=/Od /Ob0" "-DCMAKE_CXX_FLAGS_DEBUG=/Od /Ob0" || exit /b 1
+          cmake --build "%RUNNER_TEMP%/llvm" --parallel 2 --target ^
+            LLVMOrcJIT LLVMPasses LLVMJITLink LLVMX86CodeGen LLVMX86AsmParser LLVMX86Disassembler
+      - name: Build Dumlet JIT
+        shell: cmd
+        run: |
+          call "%VCVARS64%" || exit /b 1
+          cmake -G Ninja -S jit -B out/jit-msvc -DCMAKE_BUILD_TYPE=%BUILD_TYPE% ^
+            "-DLLVM_DIR=%RUNNER_TEMP%/llvm/lib/cmake/llvm" ^
+            "-DRAPIDJSON_INCLUDE=%CD%/rapidjson/include" || exit /b 1
+          cmake --build out/jit-msvc --parallel 2
+      - run: ctest --test-dir out/jit-msvc --output-on-failure --no-tests=error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: jit-msvc-${{ matrix.config }}
+          path: out/jit-msvc/Testing/Temporary/LastTest.log
+          if-no-files-found: ignore

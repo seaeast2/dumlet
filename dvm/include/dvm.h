@@ -331,6 +331,9 @@ struct dvm_debug {
 
 /* vm context */
 struct dvm_ctx {
+#ifdef DVM_ENABLE_JIT
+    struct dvm_jit_runtime *jit;
+#endif
     struct da_pool *tasks;
     int async_program;
     uint64_t remaining;

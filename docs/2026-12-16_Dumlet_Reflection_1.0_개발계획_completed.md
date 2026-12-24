@@ -52,7 +52,7 @@ int main() {
 
 ### `instanceof`를 `is`로 교체
 
-[현재 표현식 문법](2026-12-12_Dumlet_문법_completed.md#식과-우선순위)에서 관계식과 동등 비교 사이의 우선순위를 유지한다. `typeof`는 기본 식으로 처리해 기존 멤버 접근 문법을 그대로 연결한다.
+[현재 표현식 문법](../GRAMMAR.md#식과-우선순위)에서 관계식과 동등 비교 사이의 우선순위를 유지한다. `typeof`는 기본 식으로 처리해 기존 멤버 접근 문법을 그대로 연결한다.
 
 ```ebnf
 equalityExpression ::= isExpression (equalityOp isExpression)*
@@ -112,4 +112,4 @@ typeOfExpression   ::= 'typeof' '(' type ')'
 
 출시 전에는 x64·Win32의 Debug·Release에서 기본 모드와 O0·SSA 왕복·O1·O2 각각의 stack 및 linear를 로컬에서 실행한다. 총 36개 조합이다. [String 1.0 검증 기록](2026-12-16_Dumlet_String_1.0_검증_결과_completed.md)의 기존 회귀 151/159와 알려진 실패 8건을 기준으로 **실패한 입력과 원인까지** 대조한다. 표준 라이브러리, 문자열, 교차 문법 및 추가 ABI 검사도 다시 실행한다.
 
-리플렉션 검사 2,520건이 모두 통과했고 36개 조합에서 신규 회귀는 없었다. [결과 문서](2026-12-16_Dumlet_Reflection_1.0_구현과_검증_결과_completed.md)에 재현 명령과 기존 실패 8건, 구현상 제한을 기록했다. [문법 문서](2026-12-12_Dumlet_문법_completed.md)와 [README](../README.md)에도 사용법과 이전 방법을 반영했다.
+리플렉션 검사 2,520건이 모두 통과했고 36개 조합에서 신규 회귀는 없었다. [결과 문서](2026-12-16_Dumlet_Reflection_1.0_구현과_검증_결과_completed.md)에 재현 명령과 기존 실패 8건, 구현상 제한을 기록했다. [문법 문서](../GRAMMAR.md)와 [README](../README.md)에도 사용법과 이전 방법을 반영했다.

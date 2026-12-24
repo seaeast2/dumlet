@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "frontend/AstLifetime.h"
 
 
 using namespace dumlet;
@@ -11,10 +12,14 @@ dumlet::Type::Type()
 	kind_ = ETypeKind::eNone;
 
 	generic_origin_ty_ = nullptr;
+	AstLifetime::add(this);
 }
+
+Type::Type(const Type& other) : Type() { *this = other; }
 
 dumlet::Type::~Type()
 {
+	AstLifetime::remove(this);
 	if (detached_) return;
 	if (generic_origin_ty_)
 		delete generic_origin_ty_;
@@ -347,10 +352,8 @@ Type* dumlet::ArrayType::GetOriginTy()
 int dumlet::ArrayType::GetDimension()
 {
 	int dim = 0;
-	ArrayType* aty = this;
-	for (; aty->IsArrayTy(); aty = static_cast<ArrayType*>(aty->GetBaseTy()))	{
-		dim++;
-	}
+	for (auto* array = this; array; array = dynamic_cast<ArrayType*>(array->GetBaseTy()))
+		++dim;
 	return dim;
 }
 
@@ -476,13 +479,12 @@ ArrayType* dumlet::ArrayType::CloneGenericTy()
 
 	// 먼저 ArrayType 을 차원수만큼 생성
 	ArrayType* cloned_arr = new ArrayType(cloned_gty, 0);
-	for (int i = 0; i < GetDimension()-1; i++)
+	for (int i = GetDimension(); i > 1; --i)
 		cloned_arr = new ArrayType(cloned_arr, 0);
 
 	// 원본 타입을 순회하면서 length 얻어서 설정함
 	ArrayType* tmp_arr = cloned_arr;
-	for (; aty->IsArrayTy(); 
-		aty = static_cast<ArrayType*>(aty->GetBaseTy()))
+	for (; aty; aty = dynamic_cast<ArrayType*>(aty->GetBaseTy()))
 	{
 		tmp_arr->SetLength(aty->GetLength());
 		if (aty->GetLengthExpr())
@@ -920,6 +922,8 @@ std::string dumlet::GenericType::GetGenericNameImpl(std::string class_name, std:
 			GenericType* gty = static_cast<GenericType*>(type);
 			new_class_name += GetGenericNameImpl(type->GetName(), gty->GetTypeVars()) + "_";
 		}
+		else if (type->IsArrayTy())
+			new_class_name += GetShortTypeName(type) + "_";
 		else
 			new_class_name += type->GetName() + "_";
 	}
@@ -967,15 +971,17 @@ std::string dumlet::GetShortTypeName(Type* ty)
 		return std::string("s");
 	else if (ty->IsReflectionTy())
 		return std::string("t");
-	else if (ty->IsObjectTy())
-		return std::string("o");
 	else if (ty->IsArrayTy())
 	{
-		ArrayType* arrty = static_cast<ArrayType*>(ty);
-		std::string arr_name = GetShortTypeName(arrty->GetBaseTy());
-		arr_name += "r";
-		return arr_name;
+		// Arrays also satisfy IsObjectTy(). Encode rank and element identity
+		// before that check, never the dimensions of a particular instance.
+		auto* array = static_cast<ArrayType*>(ty);
+		auto* item = array->GetOriginTy();
+		const auto name = item->IsGenericTy() ? static_cast<GenericType*>(item)->GetGenericName() : item->GetName();
+		return ".a" + std::to_string(array->GetDimension()) + "_" + std::to_string(name.size()) + name;
 	}
+	else if (ty->IsObjectTy())
+		return std::string("o");
 	else if (ty->IsClassTy())
 	{
 		std::string cls_name("c");

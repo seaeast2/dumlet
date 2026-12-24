@@ -1,0 +1,17 @@
+void printf(string format, int value);
+
+async Task<int> inc(int x) { return x + 1; }
+
+async Task main() {
+    int x = 0;
+    {
+        (int)->int twice = (int await)->int { return await * 2; };
+        x = twice(3);
+        delete twice;
+    }
+    int scaled = (int)await inc(x) * 4;
+    Task<int> task = inc(scaled);
+    int i = 0;
+    for (await task; i < 2; i++, await task)
+        printf("%d,", await task + i);
+}

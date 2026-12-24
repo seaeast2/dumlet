@@ -103,8 +103,8 @@ int main() {
 ### 1단계. 기준선과 구문 호환성
 
 - [x] 변경 전 네 빌드의 실행 결과와 기존 159개 프로그램의 토큰·AST를 보관한다. 첫 예제의 구문 분석 성공과 일반 컴파일 실패를 기록한다.
-- [x] [Token.h](../dumlet/frontend/Token.h)와 [Lexer.cpp](../dumlet/frontend/Lexer.cpp)에서 `SUPER`를 제거한다. [렉서 검사](../test/frontend/lexer_test.py)와 [어휘 검사](../test/grammar/lexical.py)에서 `super`를 일반 식별자로 검증한다. 보관용 [dumlet.g4](../dumlet.g4)는 유지한다.
-- [x] [문법 문서](2026-12-12_Dumlet_문법_completed.md)의 예약어와 호출 설명을 갱신한다. 새 구문 규칙을 만들지 않고 기존 멤버 호출의 의미를 설명한다. [문법 검사 문서](../test/grammar/README.md)와 README의 규칙 수는 실제 검사 결과에 맞춘다.
+- [x] [Token.h](../dumlet/frontend/Token.h)와 [Lexer.cpp](../dumlet/frontend/Lexer.cpp)에서 `SUPER`를 제거한다. [렉서 검사](../test/frontend/lexer_test.py)와 [어휘 검사](../test/grammar/lexical.py)에서 `super`를 일반 식별자로 검증한다. 이 단계에서는 당시의 `dumlet.g4`를 변경하지 않았다.
+- [x] [문법 문서](../GRAMMAR.md)의 예약어와 호출 설명을 갱신한다. 새 구문 규칙을 만들지 않고 기존 멤버 호출의 의미를 설명한다. [문법 검사 문서](../test/grammar/README.md)와 README의 규칙 수는 실제 검사 결과에 맞춘다.
 
 ### 2단계. 바인딩과 호출 대상 결정
 

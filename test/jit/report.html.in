@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Dumlet JIT와 백엔드 성능 비교</title>
+<style>
+:root{--ink:#192e3c;--paper:#f5f6f3;--muted:#576a76;--line:#dde4e5;--green:#006e5e;--blue:#2958bc;--amber:#a64a0b;--mint:#89f2cd}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.62 "Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans CJK KR",sans-serif;word-break:keep-all;font-variant-numeric:tabular-nums}
+html{scroll-padding-top:88px}
+.wrap{max-width:1184px;width:92%;margin:auto}
+h1,h2,h3,p,figure{margin:0}
+h1,h2,h3{line-height:1.3;letter-spacing:-.045em}
+h1{font-size:clamp(28px,3vw,39px);font-weight:770}
+h2{font-size:clamp(23px,2.35vw,30px);margin:5px 0 12px}
+h3{font-size:17px;margin:24px 0 10px}
+a{color:inherit;text-decoration:none}
+a:hover{color:var(--green)}
+button,select{cursor:pointer;color:var(--ink);font:inherit;font-size:14px;font-weight:600;background:white;border:1px solid #cbd5d8;border-radius:8px;padding:8px 14px;white-space:nowrap}
+button:hover,select:hover{border-color:var(--green);color:var(--green)}
+:focus-visible{outline:3px solid #377ae9;outline-offset:3px}
+header,.row,.controls,.logo,nav,.tabs,.legend{display:flex;align-items:center;gap:14px}
+header,.row,.controls{justify-content:space-between}
+header{padding:23px 0}
+.logo{gap:10px;font-weight:850;letter-spacing:-.04em;font-size:23px}
+.logo svg{width:29px;color:var(--green)}
+.label,.tag,.mono,code{font:600 12px/1.6 ui-monospace,"SFMono-Regular",Consolas,monospace;letter-spacing:.06em}
+.label{color:var(--green);letter-spacing:.09em}
+.mono,code{letter-spacing:0;overflow-wrap:anywhere;word-break:break-all}
+.tag,.note,small{color:var(--muted)}
+.note{font-size:13px;line-height:1.75}
+.light{color:#bacdd8}
+.hero{position:relative;overflow:hidden;border-radius:24px;background:linear-gradient(116deg,#102b3c,#15384a 56%,#09443e);color:white;display:grid;grid-template-columns:1fr 1.06fr;gap:7%;align-items:center;padding:clamp(25px,4.1vw,52px)}
+.hero::before{position:absolute;inset:0;content:"";background:radial-gradient(circle,#b5ebdf24 1px,transparent 1px);background-size:18px 18px;mask-image:linear-gradient(145deg,transparent 23%,black 80%);pointer-events:none}
+.hero>div{position:relative}
+.hero h1{margin:13px 0 24px}
+.hero .label,.mint,.hero strong{color:var(--mint)}
+.score{display:flex;align-items:center;gap:22px;margin:15px 0 22px}
+.score b{color:var(--mint);font:650 clamp(59px,6.6vw,89px)/1 Arial,sans-serif;letter-spacing:-.064em}
+.score span{font-size:15px;font-weight:650}
+.hero p{color:#d6e5eb;font-size:15px;max-width:30em}
+.hero .row small{color:#b5d1d4}
+#heroBars{margin:17px 0 12px}
+.hbar{display:grid;grid-template-columns:82px 1fr 69px;align-items:center;gap:16px;height:42px;font-size:14px}
+.hbar b{text-align:right;font:600 16px/1 ui-monospace,Consolas,monospace}
+.rail{background:#ffffff1a;height:11px;border-radius:4px;overflow:hidden}
+.rail i{display:block;border-radius:4px;height:100%;background:var(--mint)}
+.hbar:nth-child(n+4) .rail i{background:#92c3ff}
+.rkey{display:flex;justify-content:flex-end;gap:18px;color:#c9dfe5;font-size:12px}
+.dot{display:inline-block;vertical-align:middle;width:10px;height:10px;border-radius:3px;margin-right:6px;background:currentColor}
+.stick{position:sticky;top:0;z-index:3;background:#f5f6f3f7;border-bottom:1px solid var(--line);margin:4px 0 23px;backdrop-filter:blur(10px)}
+.controls{min-height:70px}
+nav{font-weight:650;color:#486171;gap:25px;font-size:14px}
+.tabs{gap:3px;border-radius:10px;background:#e8eeed;padding:4px}
+.tabs button{border:0;padding:6px 14px;font-size:13px;background:transparent;color:var(--muted);border-radius:7px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:white;box-shadow:0 2px 6px #1a32432b}
+section,details.top,.card{background:white;border:1px solid var(--line);border-radius:18px}
+section,details.top{padding:clamp(18px,2.7vw,34px);margin-bottom:19px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:0 0 21px}
+.card{padding:20px 23px}
+.card b{display:block;font-size:32px;line-height:1.4;letter-spacing:-.055em;margin:5px 0}
+.card span{font-size:14px;font-weight:650}
+.tag{font-weight:500}
+.good{color:var(--green)}.warning{color:var(--amber)}.blue{color:var(--blue)}
+.pill{display:inline-block;border-radius:6px;padding:4px 9px;background:#e5f5ee;color:var(--green);font-size:13px;font-weight:700}
+.pill.warn{background:#fff0df;color:var(--amber)}.pill.grey{background:#edf1f6;color:#546678}
+.scroll{width:100%;overflow:auto;margin:16px 0 11px;overscroll-behavior-inline:contain}
+table{width:100%;border-collapse:collapse;text-align:right;font-size:14px;white-space:nowrap}
+th,td{padding:12px 13px;border-bottom:1px solid #e6ebed}
+thead{background:#f2f5f5;color:#506574;font-size:13px}
+th{text-align:inherit}
+tbody th,thead th:first-child{text-align:left;padding-left:15px}
+tbody tr:hover{background:#f6faf9}
+tr.picked{color:#006659;background:#e6f6ef;font-weight:670}
+tr.picked:hover{background:#dcf2e9}
+tr.secondary{color:var(--blue);background:#f1f5fd}
+tbody th{position:sticky;left:0;background:inherit}
+tbody tr{background:white}
+.table-note{max-width:55em;white-space:normal;text-align:left;min-width:210px;overflow-wrap:anywhere}
+#async thead th:last-child,#checks thead th:last-child,#system thead th:last-child{text-align:left}
+td.emphasis{color:var(--green);font-weight:700}
+.lower{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;margin:20px 0 12px}
+.lower h3{margin:0}
+.legend{flex-wrap:wrap;gap:18px;font-size:13px;color:var(--muted)}
+.legend span{white-space:nowrap}
+.help{background:#f1f7f4;color:#38574f;padding:16px 19px;border-radius:11px;margin:18px 0 10px;font-size:14px}
+.help b{color:var(--green)}
+.split{display:grid;grid-template-columns:1.75fr 1fr;gap:3%;align-items:center}
+.box{padding:18px;background:#f5f7f7;border-radius:12px}
+.box strong{font-size:27px;letter-spacing:-.04em}
+.box .row{font-size:14px;margin:10px 0}
+#graph{width:100%;display:block;touch-action:pan-y;cursor:crosshair}
+input[type=range]{width:100%;accent-color:var(--green)}
+summary{cursor:pointer;font-weight:700;color:#344d61;list-style-position:outside;margin-left:17px}
+summary::marker{color:var(--green)}
+details{margin-top:20px}
+details.top summary{font-size:18px}
+details p{margin-top:12px}
+pre{padding:18px;border-radius:11px;color:#d9f7ef;background:#183445;white-space:pre-wrap;word-break:break-all;font:13px/1.65 ui-monospace,monospace}
+footer{display:flex;justify-content:space-between;padding:10px 0 34px;font-size:13px;color:var(--muted)}
+[hidden]{display:none!important}
+@media(max-width:940px){
+ .hero{gap:5%;grid-template-columns:1fr 1fr}.hero h1{font-size:29px}.score{gap:15px}
+ .hbar{gap:11px}.split{grid-template-columns:1fr}.box{margin:12px 0 22px}
+ nav{gap:13px;font-size:13px}.controls{gap:8px}.card{padding:17px}.card b{font-size:27px}
+}
+@media(max-width:780px){
+ body{font-size:14px}.wrap{width:94%}.logo .tag,nav{display:none}
+ .hero{display:block;border-radius:17px;padding:25px}.hero>div+div{margin-top:25px;padding-top:19px;border-top:1px solid #ffffff27}
+ .score b{font-size:64px}.score span{font-size:14px}.hero p{font-size:14px}
+ .controls{min-height:62px;flex-wrap:wrap;padding:8px 0}.controls .tabs{max-width:54%;overflow:auto}
+ .tabs button{padding:6px 10px}
+ .cards{display:flex;flex-direction:column;gap:8px}.card{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center}
+ .card b{font-size:22px;grid-column:2;grid-row:1/3}.card p,.note{font-size:12px}.card p{grid-column:1}
+ header{padding:16px 0}.hbar{grid-template-columns:73px 1fr 64px;height:36px}.hbar b{font-size:14px}
+ .scroll table{font-size:13px}.scroll thead{font-size:12px}th,td{padding:10px}.legend{gap:10px}
+ .row{flex-wrap:wrap;gap:8px}section,details.top{border-radius:14px;margin-bottom:12px}
+}
+@media print{
+ .stick,button,select,input,footer{display:none!important}body{background:white;font-size:11px}.wrap{width:100%}
+ .hero,.card{print-color-adjust:exact}section,.card,.hero,details.top{padding:15px}.scroll{overflow:visible}
+ table,.note,thead{font-size:10px}tr,figure,h2,summary{break-inside:avoid}th,td{padding:6px}
+}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div class="logo"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="currentColor"/><path stroke="#c9ffe9" fill="none" stroke-width="3" d="M8 8h6a8 8 0 010 16H8m0-8h9"/></svg>Dumlet <span class="tag">/ &nbsp; JIT BENCHMARK</span></div>
+  <button id="download">측정 자료 저장 ↓</button>
+</header>
+<noscript>이 보고서에는 자바스크립트가 필요합니다. 모든 자료가 파일에 포함되어 있습니다.</noscript>
+<div class="hero wrap">
+  <div>
+    <div class="label" id="date"></div>
+    <h1>Dumlet JIT와 백엔드 성능 비교</h1>
+    <div class="score"><b id="score"></b><span>반복 실행 속도<br><small class="light">DVM O2 기준</small></span></div>
+    <p id="verdict"></p>
+  </div>
+  <div>
+    <div class="row"><b>작업별 속도 배수</b><small>클수록 빠름</small></div>
+    <div id="heroBars"></div>
+    <div class="rkey"><span><i class="dot mint"></i>수치 연산 3개</span><span><i class="dot" style="color:#92c3ff"></i>재귀와 배열</span></div>
+  </div>
+</div>
+<div class="stick">
+  <div class="controls wrap">
+    <nav><a href="#throughput">반복 실행</a><a href="#latency">비용 회수</a><a href="#evidence">실행 검증</a><a href="#criteria">성능 판정</a><a href="#extra" id="extraLink" hidden>백엔드</a><a href="#method">측정 조건</a></nav>
+    <div id="rounds" class="tabs" role="group" aria-label="측정 회차"></div>
+    <select id="case" aria-label="세부 분석 작업"></select>
+  </div>
+</div>
+<main class="wrap">
+  <div class="cards" id="cards"></div>
+  <section id="throughput">
+    <div class="label">01 &nbsp; / &nbsp; THROUGHPUT</div>
+    <div class="row">
+      <h2>기계어를 재사용할 때</h2>
+      <div class="tabs" id="units" role="group" aria-label="표에 표시할 측정값"></div>
+    </div>
+    <p class="note" id="sampleNote"></p>
+    <div class="scroll"><table id="speeds"></table></div>
+    <div class="help" id="nativeComparison"></div>
+    <p class="note" id="speedNote"></p>
+    <details><summary>예열 조건과 지연 시간 분포</summary>
+      <p class="note" id="warmNote"></p>
+      <div class="scroll"><table id="spread"></table></div>
+    </details>
+  </section>
+  <section id="latency">
+    <div class="label">02 &nbsp; / &nbsp; BREAK-EVEN</div>
+    <h2 id="latTitle"></h2>
+    <p class="note" id="latNote"></p>
+    <div class="lower">
+      <div id="legend" class="legend"></div>
+      <select id="range" aria-label="누적 시간 그래프의 마지막 호출"></select>
+    </div>
+    <div class="split">
+      <figure>
+        <svg id="graph" role="img" aria-label="모드별 누적 실행 시간" viewBox="0 0 640 275"></svg>
+        <input type="range" min="1" value="1" id="cursor" aria-label="누적 시간 비교 호출 수">
+      </figure>
+      <aside class="box" id="point" aria-live="polite"></aside>
+    </div>
+    <div class="scroll"><table id="prefix"></table></div>
+    <p class="note">각 모드에서 새 프로세스 한 개를 시작했습니다. 첫 정답까지의 경과 시간에 이후 호출의 실측 시간을 차례로 더했습니다. 호출 사이에 통계를 읽는 시간은 뺐습니다. 자동 모드가 off보다 빨라진 뒤 마지막 호출까지 우위를 유지한 최초 시점을 비용 회수로 봅니다. 한 회차 안에서 모든 호출을 비교하므로 시작 지연의 변동도 결과에 반영됩니다.</p>
+    <h3>작업별 비용 회수 시점</h3>
+    <div class="scroll"><table id="recover"></table></div>
+    <p class="note" id="recoverNote"></p>
+    <h3>첫 결과와 기계어 전환</h3>
+    <div class="scroll"><table id="latencies"></table></div>
+    <p class="note" id="firstNote"></p>
+    <details><summary>프로세스 시작부터 컴파일·링크까지</summary>
+      <div class="scroll"><table id="costs"></table></div>
+      <p class="note">단위는 ms입니다. 프로세스 시작은 실행 요청부터 세션 생성까지입니다. SSA 복사 시간은 프런트엔드에 포함됩니다. LLVM 초기화와 기계어 생성은 모드마다 다른 시점에 발생하고 백그라운드 작업은 해석과 겹칠 수 있습니다. 각 열의 합과 첫 결과 시간은 다를 수 있습니다.</p>
+    </details>
+  </section>
+  <section id="evidence">
+    <div class="label">03 &nbsp; / &nbsp; EXECUTION</div>
+    <h2>기계어가 실행됐는지 확인하기</h2>
+    <p class="note">작업마다 원본의 정답과 매 호출의 JIT 진입 횟수를 확인했습니다. 첫 자동 실행은 해석으로 끝나고 두 번째 호출부터 같은 기계어를 재사용해야 통과합니다.</p>
+    <div class="scroll"><table id="hits"></table></div>
+    <div class="help" id="alternate"></div>
+    <details><summary>코드 크기와 메모리 사용량</summary>
+      <div class="scroll"><table id="memory"></table></div>
+      <p class="note" id="memNote"></p>
+    </details>
+  </section>
+  <section id="criteria">
+    <div class="label">04 &nbsp; / &nbsp; DECISION</div>
+    <div class="row"><h2>J6 성능 기준</h2><span id="gate" class="pill"></span></div>
+    <p id="gateNote" class="note"></p>
+    <div class="scroll"><table id="gates"></table></div>
+    <details><summary>A/A 측정과 off의 실행 비용</summary>
+      <p class="note">본 측정 전에 같은 DVM 실행 파일로 두 집단을 섞어 측정했습니다. B ÷ A가 1에서 벗어난 정도는 환경 변동을 살펴보는 참고값입니다. 성능 배수를 이 값으로 보정하지 않았습니다.</p>
+      <div class="scroll"><table id="aa"></table></div>
+    </details>
+  </section>
+  <section id="extra" hidden>
+    <div class="label">05 &nbsp; / &nbsp; BACKENDS</div>
+    <h2>다른 실행 경로의 검증 결과</h2>
+    <p class="note">아래 검사는 별도로 수행했습니다. 비동기 작업과 GPU 커널의 시간은 CPU JIT의 속도 배수와 판정에서 제외합니다.</p>
+    <div id="asyncBlock" hidden><h3>비동기 실행과 장치별 성능</h3>
+    <div class="scroll"><table id="async"></table></div></div>
+    <div id="checkBlock" hidden><h3>기능과 회귀 검사</h3>
+    <div class="scroll"><table id="checks"></table></div></div>
+    <div id="extrasNotes"></div>
+  </section>
+  <details class="top" id="method">
+    <summary>측정 조건 · 재현 명령 · 파일 해시</summary>
+    <div class="scroll"><table id="system"></table></div>
+    <pre id="replay"></pre>
+    <div class="scroll"><table id="files"></table></div>
+  </details>
+</main>
+<footer class="wrap"><span>Dumlet &nbsp; / &nbsp; JIT</span><a href="#">맨 위로 ↑</a></footer>
+<script type="application/json" id="dataset">@@DATA@@</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const data=JSON.parse($('dataset').textContent), cfg=data.metadata;
+const safe=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=(n,k=2)=>Number(n).toLocaleString('ko-KR',{minimumFractionDigits:k,maximumFractionDigits:k});
+const ms=v=>fmt(v/1e6,3), us=v=>fmt(v/1e3,2), mb=v=>fmt(v/1048576,1);
+const mult=v=>fmt(v)+'×', percent=v=>(v>1?'+':'')+fmt((v-1)*100)+'%';
+const names={integer:'정수',primes:'소수',motion:'물체 이동',fib:'재귀',array:'배열'};
+const titles={off:'JIT off',profile:'관찰만',auto:'JIT 자동',eager:'JIT eager',background:'백그라운드',limited:'JIT 한도 적용',DVM:'DVM O2','Native C':'Native C 동기',JavaScript:'JavaScript · Node.js'};
+const label=k=>titles[k]||k, cases=Object.keys(names);
+const colors={off:'#637a92',auto:'#007661',eager:'#305bca',background:'#b45b17'};
+const series=Object.keys(colors), allModes=[...series,'profile'];
+const langs=['DVM','off','profile','auto','eager','limited','Native C',...(cfg.references?['C++','Rust','JavaScript','Python']:[])];
+const badge=(text,kind='')=>'<span class="pill '+kind+'">'+safe(text)+'</span>';
+let round=data.rounds[0], task='integer', unit=0, totals={};
+function table(id,headers,rows,styles={}){
+  $(id).innerHTML='<thead><tr>'+headers.map(c=>'<th scope="col">'+c+'</th>').join('')+'</tr></thead><tbody>'+
+    rows.map(([first,...rest],i)=>'<tr class="'+(styles[i]||'')+'"><th scope="row">'+first+'</th>'+
+      rest.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody>';
+}
+function tabs(id,labels,update){
+  labels.forEach((s,i)=>{
+    const b=document.createElement('button'); b.textContent=s;
+    b.setAttribute('aria-pressed',String(i===0));
+    b.onclick=()=>{
+      for(const other of $(id).children)other.setAttribute('aria-pressed',String(other===b));
+      update(i);
+    };
+    $(id).appendChild(b);
+  });
+}
+function hero(){
+  const r=round.summary, v=Object.values(r.cases), max=Math.max(...v.map(a=>a.speedup));
+  const n=cfg.passes*cfg.samples, won=v.filter(a=>a.speedup>1).length;
+  $('date').textContent=(cfg.quick?'예비 검사 · ':data.full?'':'부분 측정 · ')+data.provenance[0].date.slice(0,10)+'  /  CPU '+cfg.cpu+'  /  SEED '+round.seed;
+  $('score').textContent=mult(r.speedup);
+  $('verdict').innerHTML='자동 모드가 원본 다섯 작업 중 <strong>'+won+'개</strong>에서 DVM보다 빨랐습니다. 작업별 중앙값으로 구한 속도 배수의 기하평균입니다. 컴파일 비용은 아래의 누적 시간에서 확인할 수 있습니다.';
+  $('heroBars').innerHTML=cases.map(k=>'<div class="hbar"><span>'+names[k]+'</span><div class="rail"><i style="width:'+100*r.cases[k].speedup/max+'%"></i></div><b>'+mult(r.cases[k].speedup)+'</b></div>').join('');
+  const crossings=v.map(a=>a.crossover).filter(x=>x!=null);
+  const span=crossings.length?Math.min(...crossings)+'~'+Math.max(...crossings)+'회':'회수 없음';
+  $('cards').innerHTML=[
+    ['수치 연산 3개의 속도',mult(r.j6_speedup),'정수 · 소수 · 물체 이동','good'],
+    ['누적 시간이 짧아진 시점',span,'off보다 빨라진 '+crossings.length+'개 작업 기준','blue'],
+    ['동기 Native C 대비 시간',mult(r.native_ratio),'자동 모드 시간 ÷ dn_run 시간','']
+  ].map(([title,value,note,cls])=>'<div class="card"><span>'+title+'</span><b class="'+cls+'">'+value+'</b><p class="note">'+note+'</p></div>').join('');
+  $('sampleNote').textContent='작업별로 새 프로세스 '+cfg.passes+'개에서 '+cfg.samples+'회씩 측정한 '+n+'개 표본을 사용했습니다. 자동 모드는 모든 측정 호출이 기계어에 진입했습니다. off는 같은 실행기에서 JIT를 끈 상태입니다.';
+}
+function speed(){
+  const c=round.summary.cases;
+  const columns=['중앙값 · µs','95백분위 · µs','속도 · 배'];
+  const rows=langs.map(k=>[label(k),...cases.map(name=>{
+    const w=c[name].warm;
+    return unit===2?mult(w.DVM.median_ns/w[k].median_ns):us(w[k][unit?'p95_ns':'median_ns']);
+  })]);
+  table('speeds',[columns[unit],...Object.values(names)],rows,{3:'picked',6:'secondary'});
+  const ranked=[...cases].sort((a,b)=>c[a].native_ratio-c[b].native_ratio);
+  const compareNative=k=>names[k]+' '+mult(c[k].native_ratio);
+  $('nativeComparison').textContent='JIT 자동 모드의 시간을 Native C 시간으로 나눈 값은 '+ranked.map(compareNative).join(', ')+
+    '입니다. 각 작업의 중앙값을 비교했으며 1보다 작으면 JIT가 더 빨랐습니다.';
+  $('speedNote').textContent=(unit===2?'DVM 중앙값을 각 실행 시간의 중앙값으로 나눴습니다. 1보다 크면 DVM보다 빠릅니다.':'단위는 µs입니다. 작을수록 빠릅니다.')+
+      ' eager는 첫 호출 전에 컴파일합니다. 한도 적용은 자동 모드에서 함수 진입과 역방향 분기를 합쳐 1,000만 회로 제한합니다.'+
+      (cfg.references?' C++는 계산 함수를 옮겨 빌드했고 Rust는 따로 구현했습니다. JavaScript와 Python은 실수 표현이 다를 수 있어 정답을 매번 대조했습니다.':'');
+  $('warmNote').textContent=names[task]+'의 호출 시간입니다. 자동 모드와 한도 적용 시 2회, eager에서 1회를 실행해 진입을 확인한 뒤 '+cfg.warmup+'회 예열했습니다.'+
+    (cfg.references?' Node.js만 '+cfg.js_warmup+'회 예열했습니다.':'')+' 95백분위는 가까운 상위 순위로 구했습니다.';
+  table('spread',[names[task],'중앙값 µs','P95 µs','최대 µs','JIT 진입','블록별 중앙값 µs'],langs.map(k=>{
+    const w=c[task].warm[k];
+    return [label(k),us(w.median_ns),us(w.p95_ns),us(w.max_ns),w.hits??'—',w.blocks_ns.map(us).join(' · ')];
+  }),{3:'picked'});
+}
+function draw(){
+  const n=Number($('range').value), i=Number($('cursor').value)-1;
+  const max=Math.max(...series.map(k=>totals[k][n-1]))*1.07;
+  const x=j=>60+558*j/(n-1), y=t=>231-206*t/max;
+  const elements=['<text x="14" y="16">ms</text>'];
+  for(let step=0;step<=4;step++){
+    const py=y(step*max/4);
+    elements.push('<path d="M60 '+py+'H618" stroke="#dae4e4"/>',
+      '<text x="51" y="'+(py+4)+'" text-anchor="end">'+fmt(max*step/4e6,max<1e8?1:0)+'</text>');
+    const tick=Math.round((n-1)*step/4);
+    elements.push('<text x="'+x(tick)+'" y="256" text-anchor="middle">'+(tick+1)+'</text>');
+  }
+  elements.push('<text x="630" y="256">회</text>');
+  for(const k of series){
+    const path=totals[k].slice(0,n).map((t,j)=>x(j).toFixed(2)+','+y(t).toFixed(2)).join(' ');
+    elements.push('<polyline fill="none" stroke="'+colors[k]+'" stroke-width="'+(k==='auto'?3.6:2.3)+'" points="'+path+'"/>');
+  }
+  elements.push('<path d="M'+x(i)+' 20V231" stroke="#718487" stroke-dasharray="4 4"/>');
+  for(const k of series){
+    elements.push('<circle cx="'+x(i)+'" cy="'+y(totals[k][i])+'" r="4.6" stroke="white" stroke-width="1.5" fill="'+colors[k]+'"/>');
+  }
+  $('graph').innerHTML='<g fill="#526879" font-size="13">'+elements.join('')+'</g>';
+  const diff=totals.off[i]-totals.auto[i];
+  $('point').innerHTML='<strong>'+(i+1)+'회 누적</strong><div class="note">프로세스 시작 비용 포함</div>'+
+    series.map(k=>'<div class="row"><span><i class="dot" style="color:'+colors[k]+'"></i>'+label(k)+'</span><b>'+ms(totals[k][i])+' ms</b></div>').join('')+
+    '<div class="note '+(diff>=0?'good':'warning')+'">off 대비 자동 모드에서 '+ms(Math.abs(diff))+' ms '+(diff>=0?'절약':'추가')+'</div>';
+}
+function selectRange(){
+  const n=Number($('range').value);
+  $('cursor').max=n;
+  $('cursor').value=Math.min(n,round.summary.cases[task].crossover||n);
+  draw();
+}
+function latency(){
+  const item=round.summary.cases[task], rows=round.transition[task], tl=item.timelines;
+  for(const k of series){
+    let v=rows[k].first_ns-rows[k].times_ns[0];
+    totals[k]=rows[k].times_ns.map(t=>v+=t);
+  }
+  const crossing=item.crossover;
+  $('latTitle').textContent=names[task]+' · '+(crossing?crossing+'회부터 자동 모드가 앞섭니다':'측정 구간 내 비용 회수 없음');
+  $('latNote').textContent='가로축은 호출 횟수, 세로축은 누적 시간입니다. 그래프를 가리키거나 아래 슬라이더로 호출 수를 바꿔 보세요.';
+  $('range').value=cfg.points.find(n=>n>=Math.max(30,2*(crossing||0)))||cfg.points.at(-1);
+  selectRange();
+  table('prefix',['누적 ms',...cfg.points.map(n=>n+'회')],allModes.map(k=>[label(k),...tl[k].points_ns.map(ms)]),{1:'picked'});
+  let early=[];
+  const recovery=cases.map(k=>{
+    const t=round.transition[k], m=round.summary.cases[k];
+    let delta=0,lastLoss=0;
+    t.auto.times_ns.forEach((ns,i)=>{
+      delta+=ns-t.off.times_ns[i];
+      if(delta>=0)lastLoss=i+1;
+    });
+    if(m.crossover&&m.crossover<m.timelines.auto.first)early.push(names[k]);
+    return [names[k],m.timelines.auto.first+'회',ms(t.auto.compile_ns),ms(m.timelines.auto.transition_ns),
+            m.crossover?m.crossover+'회':'미회수',lastLoss<t.auto.times_ns.length?(lastLoss+1)+'회':'미회수'];
+  });
+  table('recover',['작업','첫 JIT 진입','컴파일·링크 ms','진입 호출 ms','시작 비용 포함','호출만 합산'],recovery,{[cases.indexOf(task)]:'picked'});
+  $('recoverNote').textContent='성능 판정에는 시작 비용을 포함했습니다. 맨 오른쪽 열은 로드 후의 호출 시간만 더했으며 두 번째 호출의 컴파일 비용도 포함합니다.'+
+      (early.length?' '+early.join('·')+' 작업에서는 프로세스 시작 시간 차이로 첫 호출부터 자동 모드의 누적 시간이 짧았습니다. 첫 호출 자체는 두 모드 모두 DVM이 해석했습니다.':'');
+  table('latencies',['실행 방법','첫 결과 ms','첫 JIT 진입','진입 호출 ms','P50 ms','P95 ms','최대 ms'],
+    allModes.map(k=>{
+      const t=tl[k];
+      return [label(k),ms(rows[k].first_ns),t.first?t.first+'회':'—',t.first?ms(t.transition_ns):'—',ms(t.median_ns),ms(t.p95_ns),ms(t.max_ns)];
+    }),{1:'picked'});
+  const cold=Object.fromEntries(round.cold.filter(r=>r.case===task).map(r=>[r.language,r]));
+  $('firstNote').textContent='별도의 단일 실행에서 첫 정답까지 소요된 시간은 미리 만든 .vm을 읽는 DVM '+ms(cold.DVM.first_ns)+' ms, 사전 빌드한 Native C '+ms(cold['Native C'].first_ns)+' ms, .dum부터 읽는 자동 모드 '+ms(cold.auto.first_ns)+' ms였습니다. 위 표는 '+cfg.points.at(-1)+'회 연속 실행 과정의 첫 결과와 호출별 지연입니다. 백그라운드 작업도 동일한 논리 CPU를 공유합니다.';
+  table('costs',['모드','프로세스 시작','프런트엔드','그중 SSA 복사','VM 로드','LLVM 초기화','컴파일·링크'],
+     allModes.map(k=>[label(k),...['startup_ns','frontend_ns','capture_ns','load_ns','init_ns','compile_ns'].map(f=>ms(rows[k][f]))]),{1:'picked'});
+  const bg=rows.background;
+  $('firstNote').textContent+=' 백그라운드 요청부터 VM이 결과를 받기까지 '+ms(bg.background_pending_ns)+' ms가 걸렸고, LLVM 초기화와 컴파일에 사용한 작업 스레드 CPU 시간은 '+ms(bg.compiler_cpu_ns)+' ms였습니다.';
+}
+function evidence(){
+  const v=cfg.inputs[task], rows=round.transition[task];
+  const styles={[cases.indexOf(task)]:'picked'};
+  table('hits',['원본','입력','정답','컴파일 시도','자동 진입','사전 진입','백그라운드 진입','종료 후 모듈'],
+    cases.map(name=>{
+      const a=round.transition[name],s=round.summary.cases[name].timelines, info=cfg.inputs[name];
+      return ['<span class="mono">'+name+'.dum</span>',info.n,info.answer,a.auto.calc.attempts,...['auto','eager','background'].map(k=>s[k].hits),a.auto.live_modules];
+    }),styles);
+  const alt=v.alternate;
+  $('alternate').innerHTML='<b>'+names[task]+'의 교대 입력</b> &nbsp; 두 입력값('+alt.values.join(', ')+')을 번갈아 전달해 세 차례 모두 같은 결과 순서('+alt.answers.slice(0,2).join(' → ')+')를 확인했습니다. eager에서 한 번 컴파일한 기계어로 6번 실행했으며 일반 DVM과 Python의 반환값이 모두 일치했습니다. 이 검사는 반복 실행 점수에서 제외했습니다.';
+  table('memory',['실행 모드','첫 RSS MiB','최고 RSS MiB','코드·데이터 KiB','복사한 IR KiB','종료 후 모듈'],allModes.map(k=>{
+    const r=rows[k];
+    return [label(k),fmt(r.first_kib/1024,1),fmt(r.peak_kib/1024,1),fmt(r.code_bytes/1024,1),fmt(r.ir_bytes/1024,1),r.live_modules];
+  }),{1:'picked'});
+  const a=cfg.binaries.host,b=cfg.binaries['dumlet-jit'];
+  const size=binary=>mb(Object.values(binary.dependencies).reduce((a,b)=>a+b,0));
+  const dvm=round.summary.cases[task].warm.DVM;
+  $('memNote').textContent=names[task]+'의 연속 실행을 기준으로 했습니다. JIT 코드와 관련 데이터는 페이지 단위로 집계합니다. 일반 DVM의 반복 측정 중 최고 RSS는 '+fmt(dvm.peak_kib/1024,1)+' MiB입니다. DVM 측정 호스트의 실행 파일은 '+mb(a.bytes)+' MiB, 공유 라이브러리 합계는 '+size(a)+' MiB입니다. JIT 실행기는 각각 '+mb(b.bytes)+' MiB와 '+size(b)+' MiB입니다. 디스크 크기는 실제 프로세스의 상주 메모리와 다릅니다.';
+}
+function decision(){
+  const ok=data.rounds.every(r=>Object.values(r.summary.criteria).every(Boolean));
+  $('gate').textContent=!data.full?'예비 측정':ok?'성능 기준 충족':'일부 기준 미달';
+  $('gate').className='pill '+(!data.full?'grey':ok?'':'warn');
+  $('gateNote').textContent='일반 DVM과 off의 시간비는 다섯 작업으로 측정합니다. 나머지 세 기준은 정수·소수·물체 이동에 적용합니다. 두 회차가 모두 기준을 만족해야 통과합니다. 기능 검증과 성능 판정은 별개입니다.';
+  const rows=[
+    ['off','off 실행 시간 증가','3% 이하',r=>percent(r.off_ratio)],
+    ['speedup','반복 실행 기하평균','2배 이상',r=>mult(r.j6_speedup)],
+    ['no_slowdown','개별 작업 속도 저하','0개',r=>['integer','primes','motion'].filter(k=>r.cases[k].speedup<1).length+'개'],
+    ['payback','작업별 비용 회수','각각 100회 이내',r=>['integer','primes','motion'].map(k=>r.cases[k].crossover||'미회수').join(' / ')]
+  ];
+  table('gates',['항목','기준',...data.rounds.map(r=>r.seed)],rows.map(([key,title,target,show])=>
+    [title,target,...data.rounds.map(r=>badge(show(r.summary),r.summary.criteria[key]?'':'warn'))]));
+  const summary=round.summary;
+  table('aa',['작업','A 중앙값 µs','B 중앙값 µs','B ÷ A','off ÷ DVM'],[...cases.map(k=>{
+    const r=summary.cases[k];
+    return [names[k],...r.aa.map(us),fmt(r.aa_ratio,4),fmt(r.off_ratio,4)];
+  }),['기하평균','—','—',fmt(summary.aa_ratio,4),fmt(summary.off_ratio,4)]]);
+}
+function more(){
+  const extra=data.extras, asyncRows=extra.async||[], checks=extra.checks||[], notes=extra.notes||[];
+  $('extra').hidden=!(asyncRows.length+checks.length+notes.length);
+  $('extraLink').hidden=$('extra').hidden;
+  if(asyncRows.length){
+    $('asyncBlock').hidden=false;
+    table('async',['대상','지표','측정값','조건'],asyncRows.map(r=>[safe(r.name),safe(r.metric),safe(r.value).split(' · ').join('<br>'),'<div class="table-note">'+safe(r.detail)+'</div>']));
+  }
+  if(checks.length){
+    $('checkBlock').hidden=false;
+    const status={pass:['통과',''],fail:['실패','warn'],skip:['미실행','grey']};
+    table('checks',['검사','결과','범위와 제약'],checks.map(r=>[safe(r.name),badge(...status[r.status]),'<div class="table-note">'+safe(r.detail)+'</div>']));
+  }
+  $('extrasNotes').innerHTML=notes.map(n=>'<p class="note">'+safe(n)+'</p>').join('');
+  const tools=Object.entries(cfg.tools).map(([k,v])=>k+' · '+v).join(' / ');
+  table('system',['항목','조건'],[
+    ['환경',cfg.model+' · 논리 CPU '+cfg.cpu+' · '+cfg.platform],
+    ['기준 커밋',(cfg.commit||'소스 사본')+(cfg.changed?' 및 측정 시점의 작업 트리':'')],
+    ['도구',tools],['DVM','O2 · linear · --verify-ir · '+cfg.flags.join(' ')],
+    ['Native C','O2 · GCC -O3 · dn_run · 프로세스당 인스턴스 1개'],
+    ['JIT',Object.keys(cfg.binaries['dumlet-jit'].dependencies).filter(s=>s.includes('LLVM')).join(' · ')+' · 기계어를 보관한 동일 VM 재사용'],
+    ['측정 시작',data.provenance.map(p=>p.date).join(' / ')]
+  ].map(([k,v])=>[k,'<div class="table-note">'+safe(v)+'</div>']));
+  const seeds=data.rounds.map(r=>' --seed '+r.seed).join('');
+  $('replay').textContent='make -j4 out/dumletc jit LLVM_CONFIG=llvm-config-21\n'+
+    'python3 test/jit/bench.py --bin out --cpu '+cfg.cpu+seeds+(cfg.quick?' --quick':'')+(cfg.references?'':' --no-references')+' --out out/jit/replay\n'+
+    'python3 test/jit/report.py out/jit/replay --out out/jit/replay/report.html';
+  table('files',['파일','SHA-256'],[
+    ...data.provenance.map(p=>['results.json · '+p.seeds.join(' / '),p]),
+    ...Object.entries(cfg.binaries),['dumletc',cfg.compiler],...cases.map(k=>[k+'.dum',cfg.inputs[k].original])
+  ].map(([k,v])=>[safe(k),'<span class="mono">'+safe(v.sha256)+'</span>']));
+}
+function render(){hero();speed();latency();evidence();decision()}
+for(const k of cases)$('case').add(new Option(names[k]+' · '+k,k));
+for(const n of cfg.points.filter(n=>n>=10))$('range').add(new Option(n+'회까지',n));
+$('legend').innerHTML=series.map(k=>'<span><i class="dot" style="color:'+colors[k]+'"></i>'+label(k)+'</span>').join('');
+tabs('rounds',data.rounds.map((_,i)=>(i+1)+'차'),i=>{round=data.rounds[i];render()});
+tabs('units',['중앙값','P95','속도 배수'],i=>{unit=i;speed()});
+$('case').onchange=()=>{task=$('case').value;render()};
+$('range').onchange=selectRange;
+$('cursor').oninput=draw;
+$('graph').onpointermove=e=>{
+  const box=$('graph').getBoundingClientRect(), x=(e.clientX-box.left)/box.width*640;
+  const n=Number($('range').value);
+  $('cursor').value=1+Math.round((x-60)/558*(n-1));
+  draw();
+};
+$('download').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+  a.download='dumlet-jit-results.json';a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+render();more();
+</script>
+</body>
+</html>

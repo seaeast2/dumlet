@@ -148,6 +148,7 @@ void optimize(Module& m, const PassOptions& opts) {
         if (opts.snapshot) opts.snapshot("optimized",m);
     }
     verify(m,"before SSA elimination");
+    if (opts.verifiedSSA) opts.verifiedSSA(m);
     run("edges",eliminatePhi,true);
 }
 } // namespace dumlet::backend

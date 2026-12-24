@@ -1,8 +1,10 @@
 # dumlet 렉서와 재귀 하향 파서 전환 계획
 
-**목표**는 [dumlet.g4](../dumlet.g4)의 문법을 C++17로 직접 구현하고, `dumlet.exe`의 빌드와 실행에서 ANTLR4 의존성을 없애는 것이다. 새 파서는 재귀 하향 방식으로 토큰을 읽으며 기존 AST를 직접 만든다. 제네릭 인스턴스화, 의미 분석, QBE 코드 생성, VM과 디버거는 기존 처리 경로를 유지한다.
+**목표**는 [전환 당시의 dumlet.g4](https://github.com/seaeast2/dumlet/blob/d704aa6cea6f42f5ed52cfc51512b6b7b6087deb/dumlet.g4) 문법을 C++17로 직접 구현하고, `dumlet.exe`의 빌드와 실행에서 ANTLR4 의존성을 없애는 것이다. 새 파서는 재귀 하향 방식으로 토큰을 읽으며 기존 AST를 직접 만든다. 제네릭 인스턴스화, 의미 분석, QBE 코드 생성, VM과 디버거는 기존 처리 경로를 유지한다.
 
-[컴파일러](../dumlet/main.cpp)는 기본 입력과 import 모두 [수기 렉서와 재귀 하향 파서](../dumlet/frontend/)를 사용한다. 문법을 수정할 때는 [EBNF와 규칙별 테스트](2026-12-12_Dumlet_문법_completed.md)를 함께 갱신한다. 아래 1~8절은 전환 전 코드와 설계 기준을 기록한 것이다. 삭제된 생성 코드의 행 번호는 이전 빌드를 가리킨다. 구현 후 확인한 내용은 [검증 결과](#검증-결과)에 정리했다.
+[컴파일러](../dumlet/main.cpp)는 기본 입력과 import 모두 [수기 렉서와 재귀 하향 파서](../dumlet/frontend/)를 사용한다. 현재 문법은 [EBNF](../GRAMMAR.md)와 [ANTLR4 문법](../dumlet.g4)에서 확인한다.
+
+아래 1~8절은 전환 전 코드와 설계 기준을 기록한 것이다. 문법 규칙 수와 행 번호는 전환 당시의 커밋 `d704aa6`을 기준으로 한다. 삭제된 생성 코드의 행 번호는 이전 빌드를 가리킨다. 구현 후 확인한 내용은 [검증 결과](#검증-결과)에 정리했다.
 
 ## 1. 전환 기준
 
@@ -49,7 +51,7 @@
 
 | 항목 | 확인한 내용과 새 구현의 처리 |
 | --- | --- |
-| 연산자 선언 | [문법 163–199행](../dumlet.g4#L163-L199)의 `operatorMethodDeclaration`과 `operatorOp`가 기존 생성 파서에는 없다. [948행](../dumlet.g4#L948)의 `OPERATOR`도 기존 토큰 목록에는 없다. 새 렉서는 `operator`를 예약어로 분류한다. 일반·제네릭 전역 함수와 클래스 멤버의 연산자 선언을 파싱하고 연산자 종류와 서명을 보존한다. |
+| 연산자 선언 | [문법 163–199행](https://github.com/seaeast2/dumlet/blob/d704aa6cea6f42f5ed52cfc51512b6b7b6087deb/dumlet.g4#L163-L199)의 `operatorMethodDeclaration`과 `operatorOp`가 기존 생성 파서에는 없다. [948행](https://github.com/seaeast2/dumlet/blob/d704aa6cea6f42f5ed52cfc51512b6b7b6087deb/dumlet.g4#L948)의 `OPERATOR`도 기존 토큰 목록에는 없다. 새 렉서는 `operator`를 예약어로 분류한다. 일반·제네릭 전역 함수와 클래스 멤버의 연산자 선언을 파싱하고 연산자 종류와 서명을 보존한다. |
 | 삼항식 | 방문자 3048–3049행은 참과 거짓 양쪽에 같은 식을 사용한다. 새 파서는 `:` 뒤에서 `ParseConditional`을 호출한다. `false ? 1 : 2`의 거짓 가지가 2인지 AST와 실행으로 확인한다. |
 | 복합 대입 | 방문자 2999–3029행은 `&=`, `\|=`, `^=`, `%=`, `<<=`, `>>=`를 모두 나눗셈 대입으로 변환한다. [EBinOpKind](../dumlet/enums.h)의 해당 연산자에 각각 연결하고 여섯 가지를 개별 검증한다. |
 | 향상된 for, instanceof | 향상된 for는 기존 방문자가 거부하고, instanceof는 우변 타입을 잃는다. 새 파서는 각 구성 요소를 인식한다. [InstanceOfNode](../dumlet/Expr.h)는 피연산자와 대상 타입을 담을 수 있도록 확장하거나, 의미 처리 전 명시적으로 미지원 진단을 낸다. |
@@ -77,7 +79,7 @@
 
 ## 4. 렉서 구현
 
-[키워드](../dumlet.g4#L915-L968), [숫자](../dumlet.g4#L972-L1179), [문자와 문자열](../dumlet.g4#L1183-L1241), [기호·식별자·주석](../dumlet.g4#L1245-L1344)을 기준으로 토큰 표를 작성한다. 활성 렉서 규칙은 이름 있는 규칙 101개와 보조 규칙인 `fragment` 45개다. 파서가 리터럴로 사용한 `->`와 `delete`도 별도 토큰이 필요하다. ANTLR의 토큰 번호는 저장하거나 비교하지 않는다.
+[키워드](https://github.com/seaeast2/dumlet/blob/d704aa6cea6f42f5ed52cfc51512b6b7b6087deb/dumlet.g4#L915-L968), [숫자](https://github.com/seaeast2/dumlet/blob/d704aa6cea6f42f5ed52cfc51512b6b7b6087deb/dumlet.g4#L972-L1179), [문자와 문자열](https://github.com/seaeast2/dumlet/blob/d704aa6cea6f42f5ed52cfc51512b6b7b6087deb/dumlet.g4#L1183-L1241), [기호·식별자·주석](https://github.com/seaeast2/dumlet/blob/d704aa6cea6f42f5ed52cfc51512b6b7b6087deb/dumlet.g4#L1245-L1344)을 기준으로 토큰 표를 작성한다. 활성 렉서 규칙은 이름 있는 규칙 101개와 보조 규칙인 `fragment` 45개다. 파서가 리터럴로 사용한 `->`와 `delete`도 별도 토큰이 필요하다. ANTLR의 토큰 번호는 저장하거나 비교하지 않는다.
 
 | 구분 | 스캔 규칙과 경계 사례 |
 | --- | --- |
@@ -96,19 +98,19 @@
 
 | 문법 범위 | 담당 함수와 처리 내용 |
 | --- | --- |
-| [16–55행](../dumlet.g4#L16-L55), [412–415행](../dumlet.g4#L412-L415) | `ParseCompilationUnit`은 `import* → globalStatement* → EOF` 순서를 강제한다. import 이름은 식별자 하나다. 전역에서는 변수, 함수, 제네릭 선언, 타입 선언, 빈 문장을 처리한다. 최상위 실행문이나 선언 뒤 import는 거부한다. |
-| [76–145행](../dumlet.g4#L76-L145) | `ParseTypeDeclaration`은 클래스의 단일 `extends`와 `implements` 목록, 인터페이스의 `extends` 목록, enum을 구분한다. 타입 매개변수의 `extends` 경계는 타입 하나다. enum은 빈 본문과 항목별 `= expression`을 허용하며 마지막 쉼표는 거부한다. |
-| [147–266행](../dumlet.g4#L147-L266) | `ParseMember`와 `ParseCallable`은 필드, 메서드, 생성자, 인자 없는 소멸자, 제네릭, 연산자 선언을 구분한다. 메서드는 본문 또는 `;`로 끝난다. 생성자·소멸자는 본문이 필요하다. 인터페이스에서는 빈 문장과 메서드 서명만 허용한다. 전역도 문법의 `genericMethodOrConstructorDecl` 경로를 따르고, 소속 타입의 적합성은 의미 분석에서 검사한다. |
-| [181–203행](../dumlet.g4#L181-L203) | `ParseOperatorMethod`에서 `+ - * / && \|\| == != += -= *= /= []`만 허용한다. `[]`는 두 토큰으로 읽는다. `int operator +(int rhs);`와 `int operator [](int i);`는 구문상 유효하고 `operator %`는 거부한다. |
-| [274–325행](../dumlet.g4#L274-L325) | `ParseVariableDeclarators`는 쉼표로 연결된 이름과 각 초기화를 순서대로 처리한다. `ParseArrayInitializer`는 빈 목록, 중첩 중괄호, 마지막 쉼표를 허용한다. 멤버 수식어는 `const`이며 지역 변수와 매개변수에는 `const`, `local`이 가능하다. 전역 변수 선언에는 수식어 자리가 없다. |
-| [333–410행](../dumlet.g4#L333-L410) | `ParseType`은 `bool int float void string object`, `Identifier<…>` 또는 일반 이름, `(typeList?) -> type`과 반복되는 `[]`를 읽는다. `ParseTypeParameters`와 `ParseTypeArguments`를 분리한다. `ParseFormalParameters`에서는 매개변수 이름까지 요구한다. |
-| [498–540행](../dumlet.g4#L498-L540) | `ParseBlock`은 지역 선언과 문장을 나눈다. `ParseStatement`는 블록, 빈 문장, if/else, 세 종류의 반복문, switch, return, 레이블과 선택적 레이블이 붙은 break/continue, delete, 대입문, 식 문장을 처리한다. else는 가장 가까운 미완성 if에 붙인다. |
-| [574–631행](../dumlet.g4#L574-L631) | `ParseSwitch`는 연속 레이블과 빈 그룹, enum 이름 및 상수식 분기를 처리한다. `ParseFor`는 `for(;;)`와 `for(T x : xs)`를 구분한다. 일반 초기화는 지역 선언 또는 식 목록, 갱신은 식 목록이다. `i = 0`은 별도 대입문이므로 이 목록에 넣지 않는다. |
-| [794–908행](../dumlet.g4#L794-L908) | `ParsePrimary`, `ParseSelector`, `ParseCreator`, `ParseDestroyer`가 접근·호출·할당·삭제를 처리한다. `new T(args)`, `new T[2][3]`, `new T[][]{{1}}`을 구분한다. `new T[2][]`는 거부한다. `delete` 대상은 식별자 뒤에 선택자가 이어지는 형태다. |
+| [16–55행](https://github.com/seaeast2/dumlet/blob/d704aa6cea6f42f5ed52cfc51512b6b7b6087deb/dumlet.g4#L16-L55), [412–415행](https://github.com/seaeast2/dumlet/blob/d704aa6cea6f42f5ed52cfc51512b6b7b6087deb/dumlet.g4#L412-L415) | `ParseCompilationUnit`은 `import* → globalStatement* → EOF` 순서를 강제한다. import 이름은 식별자 하나다. 전역에서는 변수, 함수, 제네릭 선언, 타입 선언, 빈 문장을 처리한다. 최상위 실행문이나 선언 뒤 import는 거부한다. |
+| [76–145행](https://github.com/seaeast2/dumlet/blob/d704aa6cea6f42f5ed52cfc51512b6b7b6087deb/dumlet.g4#L76-L145) | `ParseTypeDeclaration`은 클래스의 단일 `extends`와 `implements` 목록, 인터페이스의 `extends` 목록, enum을 구분한다. 타입 매개변수의 `extends` 경계는 타입 하나다. enum은 빈 본문과 항목별 `= expression`을 허용하며 마지막 쉼표는 거부한다. |
+| [147–266행](https://github.com/seaeast2/dumlet/blob/d704aa6cea6f42f5ed52cfc51512b6b7b6087deb/dumlet.g4#L147-L266) | `ParseMember`와 `ParseCallable`은 필드, 메서드, 생성자, 인자 없는 소멸자, 제네릭, 연산자 선언을 구분한다. 메서드는 본문 또는 `;`로 끝난다. 생성자·소멸자는 본문이 필요하다. 인터페이스에서는 빈 문장과 메서드 서명만 허용한다. 전역도 문법의 `genericMethodOrConstructorDecl` 경로를 따르고, 소속 타입의 적합성은 의미 분석에서 검사한다. |
+| [181–203행](https://github.com/seaeast2/dumlet/blob/d704aa6cea6f42f5ed52cfc51512b6b7b6087deb/dumlet.g4#L181-L203) | `ParseOperatorMethod`에서 `+ - * / && \|\| == != += -= *= /= []`만 허용한다. `[]`는 두 토큰으로 읽는다. `int operator +(int rhs);`와 `int operator [](int i);`는 구문상 유효하고 `operator %`는 거부한다. |
+| [274–325행](https://github.com/seaeast2/dumlet/blob/d704aa6cea6f42f5ed52cfc51512b6b7b6087deb/dumlet.g4#L274-L325) | `ParseVariableDeclarators`는 쉼표로 연결된 이름과 각 초기화를 순서대로 처리한다. `ParseArrayInitializer`는 빈 목록, 중첩 중괄호, 마지막 쉼표를 허용한다. 멤버 수식어는 `const`이며 지역 변수와 매개변수에는 `const`, `local`이 가능하다. 전역 변수 선언에는 수식어 자리가 없다. |
+| [333–410행](https://github.com/seaeast2/dumlet/blob/d704aa6cea6f42f5ed52cfc51512b6b7b6087deb/dumlet.g4#L333-L410) | `ParseType`은 `bool int float void string object`, `Identifier<…>` 또는 일반 이름, `(typeList?) -> type`과 반복되는 `[]`를 읽는다. `ParseTypeParameters`와 `ParseTypeArguments`를 분리한다. `ParseFormalParameters`에서는 매개변수 이름까지 요구한다. |
+| [498–540행](https://github.com/seaeast2/dumlet/blob/d704aa6cea6f42f5ed52cfc51512b6b7b6087deb/dumlet.g4#L498-L540) | `ParseBlock`은 지역 선언과 문장을 나눈다. `ParseStatement`는 블록, 빈 문장, if/else, 세 종류의 반복문, switch, return, 레이블과 선택적 레이블이 붙은 break/continue, delete, 대입문, 식 문장을 처리한다. else는 가장 가까운 미완성 if에 붙인다. |
+| [574–631행](https://github.com/seaeast2/dumlet/blob/d704aa6cea6f42f5ed52cfc51512b6b7b6087deb/dumlet.g4#L574-L631) | `ParseSwitch`는 연속 레이블과 빈 그룹, enum 이름 및 상수식 분기를 처리한다. `ParseFor`는 `for(;;)`와 `for(T x : xs)`를 구분한다. 일반 초기화는 지역 선언 또는 식 목록, 갱신은 식 목록이다. `i = 0`은 별도 대입문이므로 이 목록에 넣지 않는다. |
+| [794–908행](https://github.com/seaeast2/dumlet/blob/d704aa6cea6f42f5ed52cfc51512b6b7b6087deb/dumlet.g4#L794-L908) | `ParsePrimary`, `ParseSelector`, `ParseCreator`, `ParseDestroyer`가 접근·호출·할당·삭제를 처리한다. `new T(args)`, `new T[2][3]`, `new T[][]{{1}}`을 구분한다. `new T[2][]`는 거부한다. `delete` 대상은 식별자 뒤에 선택자가 이어지는 형태다. |
 
 ### 5.2 식의 우선순위와 결합 방향
 
-[expression부터 castExpression까지](../dumlet.g4#L633-L783)를 아래 순서로 구현한다. 위로 갈수록 결합력이 약하다. 일반 이항 단계는 다음 단계 함수를 한 번 호출한 뒤 같은 단계의 연산자가 계속 나오면 왼쪽부터 노드를 합친다.
+[expression부터 castExpression까지](https://github.com/seaeast2/dumlet/blob/d704aa6cea6f42f5ed52cfc51512b6b7b6087deb/dumlet.g4#L633-L783)를 아래 순서로 구현한다. 위로 갈수록 결합력이 약하다. 일반 이항 단계는 다음 단계 함수를 한 번 호출한 뒤 같은 단계의 연산자가 계속 나오면 왼쪽부터 노드를 합친다.
 
 | 순서 | 함수 | 연산자와 결합 규칙 |
 | --- | --- | --- |
@@ -122,7 +124,7 @@
 | 13 | `ParseUnary` | 전위 `+ - ~ !` 또는 `(type) unaryExpression`. 오른쪽 피연산자를 재귀로 읽는다. |
 | 14 | `ParsePostfix` | `primary selector*` 뒤에 `++` 또는 `--`가 최대 한 번 온다. 전위 증감은 허용하지 않는다. |
 
-`ParseExpression`은 클로저, 조건식, `(type) parExpression` 중 하나를 반환한다. 일반 대입은 [assignmentStatement](../dumlet.g4#L610-L612)에서만 읽는다. 왼쪽 조건식을 한 번 파싱한 뒤 다음 토큰이 `= += -= *= /= &= |= ^= %= <<= >>=`이면 오른쪽 `expression`을 읽고, 그 외에는 식 문장으로 끝낸다. 좌변의 실제 대입 가능 여부는 기존 의미 검사에 맡긴다. 클로저와 별도 괄호 캐스트 대안은 대입문의 왼쪽 조건식으로 승격하지 않는다.
+`ParseExpression`은 클로저, 조건식, `(type) parExpression` 중 하나를 반환한다. 일반 대입은 [assignmentStatement](https://github.com/seaeast2/dumlet/blob/d704aa6cea6f42f5ed52cfc51512b6b7b6087deb/dumlet.g4#L610-L612)에서만 읽는다. 왼쪽 조건식을 한 번 파싱한 뒤 다음 토큰이 `= += -= *= /= &= |= ^= %= <<= >>=`이면 오른쪽 `expression`을 읽고, 그 외에는 식 문장으로 끝낸다. 좌변의 실제 대입 가능 여부는 기존 의미 검사에 맡긴다. 클로저와 별도 괄호 캐스트 대안은 대입문의 왼쪽 조건식으로 승격하지 않는다.
 
 ### 5.3 토큰 하나로 결정되지 않는 구문
 
@@ -133,7 +135,7 @@
 | `Foo<T>[] a;`, `a < b;` | 블록에서 수식어와 완전한 타입, 변수 이름 및 뒤의 `=`, `,`, `;`까지 확인한다. 선언 후보가 성립하지 않으면 원위치에서 식을 읽는다. `for`에서는 `:`와 닫는 기호를 따로 고려한다. |
 | `C(int x) {}`, `C f(int x);`, `C x;` | 클래스 멤버 위치에서 식별자 바로 뒤의 `(`는 생성자 후보, 타입과 이름 뒤의 `(`는 메서드 후보, 변수 선언 구분자는 필드 후보로 처리한다. 매개변수 목록은 실제로 타입과 이름을 모두 요구한다. |
 | `(int)->int f`, `(int x)->int { return x; }` | 함수 타입은 타입 목록, 클로저는 이름이 붙은 매개변수 목록과 본문을 가진다. `()->()->void`처럼 빈 목록과 반환 함수 타입이 겹치면 화살표 뒤 반환 타입까지 탐색한 뒤 선언 이름과 `{`를 구분한다. |
-| `(T)x`, `(T)(a+b)` | 첫 형태는 단항 캐스트, 두 번째는 `expression`의 별도 대안이다. `(T)(U)x`처럼 중첩된 경우 뒤의 토큰까지 확인해 단항 캐스트가 완성되는지 먼저 검사한다. [primary의 일반 괄호식](../dumlet.g4#L794-L802)은 주석 처리되어 있으므로 `(a+b)*c`를 자동 허용하지 않는다. |
+| `(T)x`, `(T)(a+b)` | 첫 형태는 단항 캐스트, 두 번째는 `expression`의 별도 대안이다. `(T)(U)x`처럼 중첩된 경우 뒤의 토큰까지 확인해 단항 캐스트가 완성되는지 먼저 검사한다. [primary의 일반 괄호식](https://github.com/seaeast2/dumlet/blob/d704aa6cea6f42f5ed52cfc51512b6b7b6087deb/dumlet.g4#L794-L802)은 주석 처리되어 있으므로 `(a+b)*c`를 자동 허용하지 않는다. |
 | `f<T>(x)`, `a < b > c` | `<` 뒤 타입 인자 목록과 닫는 `>`를 모두 확인하고 뒤 토큰이 해당 위치에서 유효한 경우만 채택한다. `return a < b > c;`에서는 관계식을, 블록 시작에서 `a<b> c;`가 완전한 지역 선언이면 선언을 우선한다. 호출 괄호가 없어도 타입 인자가 허용되는 원래 규칙을 유지한다. |
 | `obj.f(x).g()[i]`, `f()()` | 식별자 경로 뒤의 타입 인자와 최초 호출 또는 인덱스를 처리한 뒤 `.이름`, `.이름<T>(…)`, `[식]` 형태의 선택자만 반복한다. 독립된 두 번째 호출 괄호는 선택자가 아니므로 `f()()`는 거부한다. |
 
@@ -224,13 +226,13 @@ python run_single_test.py x64Debug debug_01.dum
 - [x] `dumlet/parser/`의 생성 C++ 코드와 `.tokens`, `.interp`, `DumletParseTreeVisitor`, `DumletErrorListener`, `DumletErrorStrategy` 및 임시 어댑터를 제거한다. `DumletExceptions`는 새 위치 기반 구현을 유지한다.
 - [x] `dumlet.sln`에서 `antlr4cpp` 프로젝트, 해당 GUID의 의존성 및 구성 매핑을 지운다. `dumlet-vs2019.vcxproj`와 `.filters`에서 생성 파일, `runtime/src`와 기존 파서 헤더 경로, `antlr4-runtime.lib`를 모든 구성에서 제거한다. RapidJSON 경로는 유지한다.
 - [x] 공용 헤더와 소스에 `antlr4::`, `dumletLexer`, `dumletParser`, ANTLR 전용 토큰 접근이 남아 있지 않은지 확인한다. 다른 용도가 없음을 확인한 후 포함된 `runtime/`와 관련 빌드·배포 설정을 정리한다.
-- [x] 활성 문법 규칙과 테스트 대응표를 검토한 뒤 `dumlet.g4`의 문법을 독립적인 EBNF 문서로 보존한다. 기존 문법 파일은 전환 기록으로만 취급한다. README의 빌드 설명도 갱신한다.
+- [x] 활성 문법 규칙과 테스트 대응표를 검토한 뒤 `dumlet.g4`의 문법을 독립적인 EBNF 문서로 보존한다. 전환 당시의 문법 파일을 대조용으로 남긴다. README의 빌드 설명도 갱신한다.
 - [x] 이전 실행 파일, DLL, PCH, OBJ가 없는 디렉터리에서 Debug·Release와 x64·Win32 조합을 빌드한다. 솔루션의 Static 구성 매핑도 확인한다. 전환 전부터 빌드되지 않는 구성은 기준선에 원인을 별도로 남긴다.
 - [x] `dumpbin /dependents dumlet.exe`에서 ANTLR DLL이 없고, 링크 입력에도 ANTLR 정적 라이브러리가 없는지 확인한다. ANTLR 도구·헤더·라이브러리가 없는 환경에서 빌드하고 새 출력 폴더의 도구로 8절을 다시 실행한다.
 
 ## 검증 결과
 
-2026년 12월 12일에 Windows와 Visual Studio 2022의 v143 도구 집합에서 검증했다. 솔루션의 기본 도구 집합은 v142로 유지했다. 빌드 명령과 개별 테스트 실행 방법은 [README](../README.md#자동-테스트)에 있다.
+2026년 12월 12일에 Windows와 Visual Studio 2022의 v143 도구 집합에서 검증했다. 솔루션의 기본 도구 집합은 v142로 유지했다. 빌드 명령과 개별 테스트 실행 방법은 [README](../README.md#테스트)에 있다.
 
 ### 빌드와 실행
 

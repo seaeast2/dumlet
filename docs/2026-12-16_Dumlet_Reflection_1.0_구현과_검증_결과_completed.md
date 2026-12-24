@@ -1,6 +1,6 @@
 # Dumlet Reflection 1.0 구현과 검증 결과
 
-**검증일** 2026-12-16 · [개발 계획](2026-12-16_Dumlet_Reflection_1.0_개발계획_completed.md) · [문법](2026-12-12_Dumlet_문법_completed.md#식과-우선순위) · [실행 예제](../test/reflection/ok/player.dum)
+**검증일** 2026-12-16 · [개발 계획](2026-12-16_Dumlet_Reflection_1.0_개발계획_completed.md) · [문법](../GRAMMAR.md#식과-우선순위) · [실행 예제](../test/reflection/ok/player.dum)
 
 `Character actor = new Player()`일 때 **`actor is Character`와 `actor is Player`는 모두 참**이다. `actor.GetType()`은 `typeof(Player)`와 같고 `typeof(Character)`와 다르다. 계획의 첫 예제는 `Character Player Player`를 출력한다.
 

@@ -39,6 +39,7 @@ std::uint64_t analysisFingerprint(const Function& f) {
         add(i.op); add(i.type); id(i.result); id(i.slot); id(i.symbol);
         add(i.bits); add(i.pred); add(i.width); add(i.alignment);
         add(i.ownership); add(i.stackBytes); add(i.breakpoint); id(i.yes); id(i.no);
+        add(i.jitArrayCount); add(i.jitArrayElement); add(i.jitLiteralIndex); add(i.jitIndex);
         add(i.signature.result); add(i.signature.params.size());
         for (auto t : i.signature.params) add(t);
         add(i.args.size());
