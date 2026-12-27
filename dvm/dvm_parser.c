@@ -1,4 +1,10 @@
 #include "dvm.h"
+#ifdef DVM_ENABLE_LIGHTJIT
+#include "lightjit/internal.h"
+#define ORIGIN(kind) do { if (vm->lj) lj_origin(vm, oprcnt, kind); } while (0)
+#else
+#define ORIGIN(kind) ((void)0)
+#endif
 #ifdef DVM_ENABLE_JIT
 #include "jit/internal.h"
 #endif
@@ -179,6 +185,8 @@ static int dvm_parse_global_section(dvm_ctx* vm) {
 	 .globl 섹션이 명령어 해석보다 먼저 실행되므로 첫번째 이후로는 1 을 더해 주어야 함.*/
 #ifdef DVM_ENABLE_JIT
     if (vm->jit) dvm_jit_declare(vm, cur_tok->str);
+#elif defined(DVM_ENABLE_LIGHTJIT)
+    if (vm->lj) lj_declare(vm, cur_tok->str);
 #endif
 	pctx.cur_func = dvm_debug_add_func(vm->debug, pctx.cur_inst ? pctx.cur_inst + 1 : pctx.cur_inst, cur_tok->str);
 	return pctx.cur_func;
@@ -632,11 +640,13 @@ static int dvm_parse_operand(dvm_ctx* vm) {
 
 		case Tconst:
 			/*6. Constant 일 경우, constant table 의 포인터 연결*/
-			tmp_opr[oprcnt].base = get_const_val_ptr(p, cur_tok->num);
+			ORIGIN(IMM);
+            tmp_opr[oprcnt].base = get_const_val_ptr(p, cur_tok->num);
 			token = dvm_lex_next();
 			break;
 
 		case Treg:
+            if (!tmp_opr[oprcnt].base) ORIGIN(REG);
 			if (is_memref) {	
 				// mem 참조일 경우, base, index 을 설정
 				if (!tmp_opr[oprcnt].base) {
@@ -672,7 +682,8 @@ static int dvm_parse_operand(dvm_ctx* vm) {
 				if (!found)
 					assert(0 && "data hash table failed.");
 			}
-			tmp_opr[oprcnt].base = found;
+			ORIGIN(SYMBOL);
+            tmp_opr[oprcnt].base = found;
 
 			// TODO : call 명령어에서 vtable 을 간접 호출하는 조건이 엉성하다. 고민해서 더 엄격한 방법으로 변경 할 것.
 			if (strstr(cur_tok->str, ".vtable") != 0 &&
@@ -707,7 +718,8 @@ static int dvm_parse_operand(dvm_ctx* vm) {
 			ext_func_idx = vm->async_program && !strcmp(cur_tok->str, "da_v1")
                 ? DA_FFI_SLOT : check_ext_func(cur_tok->str);
 			if (pctx.cur_opcode == 23 && ext_func_idx >= 0) {
-				tmp_opr[oprcnt].base = get_const_val_ptr(p, ext_func_idx);
+				ORIGIN(EXTERNAL);
+                tmp_opr[oprcnt].base = get_const_val_ptr(p, ext_func_idx);
 				// 외부함수 호출 설정 0x417
 				tmp_opr[oprcnt].is_memref_or_dbgcol = 1;
 				tmp_opr[1].is_memref_or_dbgcol = 1;
@@ -948,6 +960,9 @@ int dvm_parse_program(dvm_ctx* vm)
 				int* vptr = dvm_htab_find_ptr(p->data_htab, buf);
 				*vptr = p->num_instr;
 			}
+#ifdef DVM_ENABLE_LIGHTJIT
+            if (vm->lj) lj_label(vm, buf);
+#endif
 
 			/*
 			if (strcmp(buf, "main") == 0)
@@ -986,7 +1001,10 @@ int dvm_parse_program(dvm_ctx* vm)
 	if (!newinst)
 		assert(0 && "fail to alloc instruction space");
 	p->instr = newinst;
-	p->instr[p->num_instr-1] = -0x1; 
+	p->instr[p->num_instr-1] = -0x1;
+#ifdef DVM_ENABLE_LIGHTJIT
+    if (vm->lj) lj_finish(vm);
+#endif
 
 	return 0;
 }

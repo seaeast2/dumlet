@@ -9,6 +9,14 @@
 #include <setjmp.h>
 #include <time.h>
 #include <sys/mman.h>
+#ifdef DVM_ENABLE_LIGHTJIT
+#include "lightjit/internal.h"
+
+/* No generated frame can span a checked instruction boundary. Let the
+   interpreter perform the time check and report the original error PC. */
+unsigned lj_available(void);
+void lj_charge(unsigned);
+#endif
 
 /* A failed load can leave a partially built parser graph. Track its storage
  * independently of the graph, including reallocations and string temporaries. */
@@ -134,6 +142,24 @@ static uint64_t now_ns(void) {
     return (uint64_t)t.tv_sec * 1000000000 + t.tv_nsec;
 }
 
+#ifdef DVM_ENABLE_LIGHTJIT
+unsigned lj_available(void) {
+    unsigned n = running->steps, room = 1024 - n%1024;
+    if (!(n%1024) || n >= running->limit) return 0;
+    return room < running->limit-n ? room : running->limit-n;
+}
+void lj_charge(unsigned count) { running->steps += count; }
+lj_stats dvm_lightjit_stats(const dvm_instance *i) { return lj_read(&i->vm); }
+int dvm_lightjit_poll(dvm_instance *i) {
+    if (current || !i || i->finished) return 0;
+    dvm_reg_u *saved = i->vm.mem->registers;
+    i->vm.mem->registers = i->program->image->mem->registers;
+    int result = lj_poll(&i->vm);
+    i->vm.mem->registers = saved;
+    return result;
+}
+#endif
+
 void dvm_check_pc(int pc, int count, int stack) {
     if ((unsigned)pc >= (unsigned)count) dvm_trap("invalid instruction address");
     if (stack < running->stack_min || stack > MAX_MEMORY_SIZE / 4) dvm_trap("stack exhausted");
@@ -183,7 +209,16 @@ static void leave(void) {
     running = NULL;
 }
 
+#ifdef DVM_ENABLE_LIGHTJIT
 dvm_program *dvm_program_load(const char *code, size_t size, const dvm_binding *bindings, size_t count) {
+    return dvm_program_load_lightjit(code, size, bindings, count, NULL);
+}
+
+dvm_program *dvm_program_load_lightjit(const char *code, size_t size, const dvm_binding *bindings,
+                                       size_t count, const lj_options *opt) {
+#else
+dvm_program *dvm_program_load(const char *code, size_t size, const dvm_binding *bindings, size_t count) {
+#endif
     if (current || !code || !size || size > (8u << 20) || memchr(code, 0, size)) {
         snprintf(error, sizeof error, "invalid program or reentrant load");
         return NULL;
@@ -199,6 +234,10 @@ dvm_program *dvm_program_load(const char *code, size_t size, const dvm_binding *
         return NULL;
     }
     p->image = dvm_vm_create(0, 1);
+#ifdef DVM_ENABLE_LIGHTJIT
+    if (opt && !lj_configure(p->image,opt)) dvm_trap("invalid lightjit options");
+    if (p->image->lj) lj_reset(p->image);
+#endif
     init_internal_ffi(p->image);
     for (int slot = 32; slot < 64; ++slot) dvm_ext_func_map[slot] = NULL;
     for (size_t j = 0; j < count; ++j) {
@@ -234,6 +273,9 @@ dvm_program *dvm_program_load(const char *code, size_t size, const dvm_binding *
 
 void dvm_program_release(dvm_program *p) {
     if (p && !--p->refs) {
+#ifdef DVM_ENABLE_LIGHTJIT
+        if (p->image) lj_dispose(p->image);
+#endif
         release(&p->arena);
         free(p);
     }
@@ -254,6 +296,15 @@ dvm_instance *dvm_instance_create(dvm_program *p, dvm_callback callback, void *u
     i->callback = callback;
     i->user = user;
     i->vm.prog = p->image->prog;
+#ifdef DVM_ENABLE_LIGHTJIT
+    /* The program image never runs. Each copy starts with empty counters,
+       no code pages, and references only immutable program symbols. */
+    if (p->image->lj) {
+        i->vm.lj = malloc(sizeof(lj_state));
+        if (i->vm.lj) *i->vm.lj = *p->image->lj;
+        else i->vm.lj_disabled = "allocation";
+    } else i->vm.lj_disabled = p->image->lj_disabled;
+#endif
     if (p->image->async_program) {
         static uint64_t generation;
         if (generation == UINT64_MAX) dvm_trap("instance generation exhausted");
@@ -275,6 +326,9 @@ dvm_instance *dvm_instance_create(dvm_program *p, dvm_callback callback, void *u
 
 void dvm_instance_destroy(dvm_instance *i) {
     if (i && !current) {
+#ifdef DVM_ENABLE_LIGHTJIT
+        lj_dispose(&i->vm);
+#endif
         release(&i->arena);
         dvm_program_release(i->program);
         free(i);

@@ -430,6 +430,28 @@ void dvm_copy_data(dvm_mem *m, dvm_mem *image) {
 }
 #endif
 
+#if defined(DVM_ENABLE_LIGHTJIT) && !defined(DVM_EMBEDDED)
+/* Reload preserves the bank and memory base borrowed by registered FFIs.
+   No literal, ARC slot, type or allocator head may outlive its image. */
+void lj_clear_memory(dvm_ctx *vm) {
+    dvm_mem *m = vm->mem;
+    if (active_memories == 1 && heap_initialized) {
+        ALLOC_Term();
+        heap_initialized = 0;
+    }
+    destroy_types(m->types);
+    text_destroy(m);
+    m->types = NULL;
+    m->FLAGS = m->remainder = m->heap_offset = 0;
+    m->arc = vm->lj_arc;
+    memset(m->registers,0,NReg*sizeof(dvm_reg_u));
+    memset(m->mem_space,0,m->mem_space_size + TEXT_BYTES);
+    memset(m->arc_state,0,sizeof *m->arc_state);
+    text_init(m);
+    dvm_stack_create(m);
+}
+#endif
+
 void dvm_mem_destroy(dvm_mem *m) {
 	if (--active_memories == 0 && heap_initialized) {
 		ALLOC_Term();

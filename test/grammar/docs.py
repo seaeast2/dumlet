@@ -1,6 +1,7 @@
 """Run the Markdown samples and compare real Dumlet inputs with GRAMMAR.md."""
 import argparse
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -87,12 +88,20 @@ def run_example(compiler, runtime, work, spec, source):
         raise AssertionError(f"expected {spec['output']!r}, got {output!r}")
 
 
+def sources(folder):
+    # Generated test trees can contain many thousands of temporary files.
+    # Prune the already excluded directories before traversing them.
+    for root, dirs, files in os.walk(folder):
+        dirs[:] = [d for d in dirs if d != "tmp"]
+        for name in files:
+            if name.endswith(".dum"):
+                yield Path(root) / name
+
+
 def check_sources(compiler, folder, expected=None):
     checked = 0
     rejected = set()
-    for path in sorted(folder.rglob("*.dum")):
-        if "tmp" in path.relative_to(folder).parts:
-            continue
+    for path in sorted(sources(folder)):
         options = [arg for d in (path.parent, *INCLUDES) for arg in ("-I", d)]
         p = subprocess.run([compiler, "--parse-only", *options, path],
                            cwd=ROOT, capture_output=True, timeout=30)

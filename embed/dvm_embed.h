@@ -21,6 +21,12 @@ typedef enum { DVM_CONTINUE, DVM_SUSPEND, DVM_REJECT } dvm_action;
 typedef dvm_action (*dvm_callback)(void *user, int slot, int a, int b, int c, int *result);
 
 dvm_program *dvm_program_load(const char *code, size_t size, const dvm_binding *bindings, size_t count);
+#ifdef DVM_ENABLE_LIGHTJIT
+#include "../dvm/lightjit/lightjit.h"
+dvm_program *dvm_program_load_lightjit(const char *, size_t, const dvm_binding *, size_t, const lj_options *);
+lj_stats dvm_lightjit_stats(const dvm_instance *);
+int dvm_lightjit_poll(dvm_instance *);
+#endif
 void dvm_program_release(dvm_program *);
 dvm_instance *dvm_instance_create(dvm_program *, dvm_callback, void *user);
 void dvm_instance_destroy(dvm_instance *);

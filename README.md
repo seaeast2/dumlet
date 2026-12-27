@@ -54,6 +54,7 @@ msbuild dumlet.sln /m /p:Configuration=Debug /p:Platform=x64 /p:PlatformToolset=
 
 ## 다음 단계
 
+- 기존 `.vm`을 Linux에서 가속하려면 [경량 JIT 실행과 검증](test/lightjit/README.md)을 참고하세요. 기본 DVM은 그대로 사용할 수 있습니다.
 - [프로그램 시작점과 함수](LANGUAGE.md#프로그램-시작점과-출력)부터 읽고 [배열과 제어 흐름](EXAMPLES.md#배열과-제어-흐름), [컬렉션](STDLIB.md#컬렉션과-객체-수명), [비동기 작업](EXAMPLES.md#비동기-작업)을 실행해 보세요.
 - [대상별 지원 범위](LANGUAGE.md#기능-지원-현황)와 [Native C, JIT, Wasm, SPIR-V 실행 예제](EXAMPLES.md#다른-백엔드에서-실행하기)를 확인하세요. GPU 예제로는 [Tidal Halo](samples/spirv/README.md)가 있습니다.
 - [DVM 내장](embed/README.md), [Native C 호스트 연동](docs/2026-12-24_Dumlet_빌드와_실행_안내_completed.md#native-c-실행과-호스트-연동), [LLVM JIT 빌드](jit/BUILD.md), [디버거 사용법](docs/2026-12-24_Dumlet_빌드와_실행_안내_completed.md#디버깅과-반복-실행)을 참고하세요.

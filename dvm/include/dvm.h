@@ -330,7 +330,15 @@ struct dvm_debug {
 };
 
 /* vm context */
+#if defined(DVM_ENABLE_LIGHTJIT) && defined(DVM_ENABLE_JIT)
+#error Select only one DVM JIT
+#endif
 struct dvm_ctx {
+#ifdef DVM_ENABLE_LIGHTJIT
+    struct lj_state *lj;
+    const char *lj_disabled;
+    int lj_arc;
+#endif
 #ifdef DVM_ENABLE_JIT
     struct dvm_jit_runtime *jit;
 #endif

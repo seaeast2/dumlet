@@ -1,4 +1,10 @@
 #include "dvm.h"
+#ifdef DVM_ENABLE_LIGHTJIT
+#include "lightjit/internal.h"
+#if !defined(DVM_TEST_STEP) && !defined(VM_DEBUG_PRINT)
+#define LJ_HOOKS
+#endif
+#endif
 #include "dvm_task.h"
 #ifdef DVM_ENABLE_JIT
 #include "jit/internal.h"
@@ -31,6 +37,9 @@ dvm_ctx *dvm_vm_create(int arc, int debug)
 		return NULL;
 	}
 
+#ifdef DVM_ENABLE_LIGHTJIT
+    vm->lj_arc = arc;
+#endif
 	vm->mem->arc = arc; // arc 설정
 	dvm_stack_create(vm->mem);
 	return vm;
@@ -167,6 +176,23 @@ static
 #endif
 int dvm_load_owned(dvm_ctx *vm, char *source, int source_length, char *filename)
 {
+#ifdef DVM_ENABLE_LIGHTJIT
+    if (vm->lj) lj_reset(vm);
+    if (vm->prog->num_instr) {
+        dvm_prog *fresh = dvm_prog_create();
+        if (!fresh) { free(source); return 1; }
+        dvm_prog_destroy(vm->prog);
+        vm->prog = fresh;
+        lj_clear_memory(vm);
+        da_free(vm->tasks);
+        vm->tasks = NULL;
+        vm->async_program = 0;
+        if (vm->debug) {
+            dvm_debug_destroy(vm->debug);
+            vm->debug = dvm_debug_create();
+        }
+    }
+#endif
     if (!dvm_read_header(vm,source,&source_length)) {
         fprintf(stderr, "invalid async header\n");
         free(source);
@@ -277,7 +303,17 @@ typedef union { int i; float f; } vm_word;
 #define CHECK_DIVISOR(a,b) ((void)0)
 #define CHECK_SHIFT(n) ((void)0)
 #define CHECK_FLOAT(x) ((void)0)
+#ifdef LJ_HOOKS
+#define TAKEN_BRANCH() do { \
+    if (observe && *inst_idx < pc) { \
+        int paired = (opcode == 21 || opcode == 42) && opr[1].scale_or_dbgfid; \
+        if (observe == LJ_PROFILE) lj_profile_edge(vm->lj, pc + paired, *inst_idx + 1); \
+        else lj_edge(vm, pc + paired, *inst_idx + 1); \
+    } \
+} while (0)
+#else
 #define TAKEN_BRANCH() ((void)0)
+#endif
 #endif
 
 #ifdef DVM_JIT_HOOKS
@@ -289,10 +325,18 @@ __attribute__((always_inline))
 static inline void dvm_run_loop_impl(dvm_ctx *vm, int observe) {
     const uint32_t limit = vm->jit && vm->jit->options.depth ? vm->jit->options.depth : UINT32_MAX;
     uint32_t depth = 0;
+#elif defined(LJ_HOOKS)
+static inline __attribute__((always_inline)) void dvm_run_loop_impl(dvm_ctx *vm, int observe, int local_pc) {
 #else
 static void dvm_run_loop(dvm_ctx* vm) {
 #endif
 	int* inst_idx = &vm->mem->registers[EIP].i32; // eip
+#ifdef LJ_HOOKS
+    /* A profile run with no explicit EIP operands can keep the cursor
+       local between host boundaries. Callbacks may still change EIP. */
+    int cursor = *inst_idx;
+    if (local_pc) inst_idx = &cursor;
+#endif
 	//*inst_idx = vm->prog->start;
 
 	// 상황 1 : 레지스터 => 레지스터
@@ -317,8 +361,16 @@ static void dvm_run_loop(dvm_ctx* vm) {
         if (tasks && (da_error(tasks) || !vm->remaining || !--vm->remaining)) return;
 #endif
         const int opcode = instr[*inst_idx];
-        if (opcode == -1) break;
-#if defined(DVM_TEST_STEP) || defined(DVM_JIT_HOOKS)
+        if (opcode == -1) {
+#ifdef LJ_HOOKS
+            if (local_pc) vm->mem->registers[EIP].i32 = cursor;
+#endif
+            break;
+        }
+#if defined(LJ_TRACE_EXPERIMENT) && defined(LJ_HOOKS)
+        if (observe == LJ_AUTO && vm->lj->recording) lj_record(vm, *inst_idx);
+#endif
+#if defined(DVM_TEST_STEP) || defined(DVM_JIT_HOOKS) || defined(LJ_HOOKS)
 		const int pc = *inst_idx;
 #endif
 		opr = operands[*inst_idx];
@@ -805,7 +857,13 @@ static void dvm_run_loop(dvm_ctx* vm) {
 #ifdef DVM_EMBEDDED
         if (dvm_external(OPRREG(0))) { ++*inst_idx; return; }
 #else
+#ifdef LJ_HOOKS
+        if (local_pc) vm->mem->registers[EIP].i32 = cursor;
+#endif
         call_external_func(vm, OPRREG(0));
+#ifdef LJ_HOOKS
+        if (local_pc) cursor = vm->mem->registers[EIP].i32;
+#endif
 #endif
 			break;
 		case 0x17: // internal function call
@@ -824,6 +882,10 @@ static void dvm_run_loop(dvm_ctx* vm) {
             }
 #endif
             VM_STACK_PUSH(*inst_idx);
+#ifdef LJ_HOOKS
+            if (observe == LJ_PROFILE) lj_profile_call(vm->lj, pc, OPRREG(0));
+            else if (observe && lj_call(vm, pc, OPRREG(0))) break;
+#endif
 #ifdef VM_DEBUG_PRINT
 			printf("call_in eip %d\n", *inst_idx);
 #endif
@@ -1341,6 +1403,19 @@ static void dvm_run_loop(dvm_ctx *vm) {
         dvm_run_loop_impl(vm, 1);
     else
         dvm_run_loop_impl(vm, 0);
+}
+#elif defined(LJ_HOOKS)
+static void dvm_run_loop(dvm_ctx *vm) {
+    if (!vm->lj || vm->lj->stats.disabled || vm->tasks || vm->debug)
+        dvm_run_loop_impl(vm, LJ_OFF, 0);
+    else if (vm->lj->opt.mode == LJ_PROFILE) {
+#ifndef DVM_EMBEDDED
+        if (!vm->lj->explicit_pc) dvm_run_loop_impl(vm, LJ_PROFILE, 1);
+        else
+#endif
+            dvm_run_loop_impl(vm, LJ_PROFILE, 0);
+        lj_profile_finish(vm);
+    } else dvm_run_loop_impl(vm, LJ_AUTO, 0);
 }
 #endif
 
@@ -2328,6 +2403,9 @@ void dvm_vm_destroy(struct dvm_ctx *vm)
 {
 #ifdef DVM_ENABLE_JIT
     if (vm) dvm_jit_dispose(vm);
+#endif
+#ifdef DVM_ENABLE_LIGHTJIT
+    if (vm) lj_dispose(vm);
 #endif
     if (vm) da_free(vm->tasks);
 	if (vm && vm->mem)

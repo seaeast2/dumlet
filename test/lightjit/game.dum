@@ -1,0 +1,36 @@
+import refcnt;
+
+void printf(string fmt, int value);
+int frame(int index, int previous, int state);
+
+class Actor {
+    int score;
+    Actor(int n) { score = n; }
+    ~Actor() { printf("D%d", score); }
+}
+
+void update(Actor actor, int key, int n) {
+    int score = actor.score;
+    for (int j = 0; j < n; j++) {
+        score += (key + j) & 31;
+    }
+    actor.score = score;
+}
+
+int main() {
+    {
+        Actor[] slots = new Actor[2];
+        slots[0] = new Actor(0);
+        slots[1] = new Actor(0);
+        for (int k = 0; k < 7; k++) slots[1].score += 1;
+        for (int i = 0; i < 64; i++) {
+            int key = frame(i, slots[0].score, 1);
+            update(slots[0], key, 127);
+        }
+        slots[1] = slots[0];
+        clearmem();
+        printf("S%d", slots[1].score);
+    }
+    clearmem();
+    return 0;
+}

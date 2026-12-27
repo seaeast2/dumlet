@@ -92,3 +92,4 @@ native-sdk: out/dumletc out/dl
 
 # Optional, and intentionally outside all / test-linux.
 include jit/build.mk
+include dvm/lightjit/build.mk

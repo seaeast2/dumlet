@@ -78,13 +78,24 @@ static int play(dvm_ctx *vm, const char *path, unsigned interval, int tracing) {
     return status;
 }
 
+#ifdef DVM_ENABLE_LIGHTJIT
+#include "lightjit/cli.h"
+#endif
 int main(int argc, char **argv) {
+#ifdef DVM_ENABLE_LIGHTJIT
+    lj_cli cli = {lj_defaults(), NULL, 0, 1, 0};
+#endif
     const char *path = NULL;
     unsigned interval = 16;
     int tracing = 0;
 	int twice = 0, arc = 0, debug = 0;
 	char *file = NULL;
 	for (int i = 1; i < argc; i++) {
+#ifdef DVM_ENABLE_LIGHTJIT
+        int option = lj_option(&cli, argv[i]);
+        if (option < 0) return 2;
+        if (option) continue;
+#endif
 		if (!strcmp(argv[i], "-v")) verbose = 1;
 		else if (!strcmp(argv[i], "-t")) twice = 1;
 		else if (!strcmp(argv[i], "-r")) arc = 1;
@@ -107,9 +118,21 @@ int main(int argc, char **argv) {
 
 	dvm_ctx *vm = dvm_vm_create(arc, debug);
 	if (!vm) return 1;
+#ifdef DVM_ENABLE_LIGHTJIT
+    if ((twice && (cli.seen & 64)) || !lj_configure(vm, &cli.options)) {
+        dvm_vm_destroy(vm);
+        return 2;
+    }
+#endif
 	init_internal_ffi(vm);
 	init_external_ffi((reg_u*)vm->mem->registers, vm->mem->mem_space);
+#ifdef DVM_ENABLE_LIGHTJIT
+    cli.load_ns = lj_timestamp();
+#endif
 	int status = dvm_interpret(vm, file);
+#ifdef DVM_ENABLE_LIGHTJIT
+    cli.load_ns = lj_timestamp()-cli.load_ns;
+#endif
     if (!status && vm->tasks) {
         status = play(vm,path,interval,tracing);
         if (twice && !status) {
@@ -117,9 +140,25 @@ int main(int argc, char **argv) {
             vm->tasks = da_new(2,NULL);
             status = vm->tasks ? play(vm,path,interval,tracing) : 1;
         }
+#ifdef DVM_ENABLE_LIGHTJIT
+        if (cli.path) {
+            FILE *log = fopen(cli.path,"w");
+            if (!log) status = 1;
+            else {
+                fputs("{\"runs\":[],\"stats\":",log);
+                lj_report(vm,log);
+                fputs("}\n",log);
+                if (fclose(log)) status = 1;
+            }
+        }
+#endif
     } else if (!status) {
+#ifdef DVM_ENABLE_LIGHTJIT
+        status = lj_run_cli(vm, &cli, twice);
+#else
 		dvm_run(vm);
 		if (twice) dvm_run(vm);
+#endif
 	}
 	dvm_vm_destroy(vm);
 	return status != 0;
