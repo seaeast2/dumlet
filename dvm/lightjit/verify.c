@@ -137,6 +137,21 @@ static int decode(dvm_ctx *vm, lj_region *r, int pc, int arg, lj_arg *a, int wri
             a->scale = o->scale_or_dbgfid;
             r->used |= UINT64_C(1) << a->index;
         }
+        if (origin == SYMBOL) {
+            unsigned off = (unsigned)a->value;
+            if (a->disp || a->index >= 0 || (off & 3) || off >= MAX_MEMORY_SIZE) return 0;
+            /* Unresolved symbols and the first global may both have value 0. */
+            for (unsigned k=0; k<vm->lj->global_count; ++k)
+                if (vm->lj->globals[k].symbol == o->base &&
+                    vm->lj->globals[k].offset == a->value) { a->global = 1; break; }
+            if (!a->global) return 0;
+        } else if (a->base == EBP) {
+            if (a->index >= 0 || a->disp > -4 || a->disp < -MAX_MEMORY_SIZE/4 ||
+                (a->disp & 3)) return 0;
+            if (-a->disp > r->locals) r->locals = -a->disp;
+        } else if (a->immediate || a->base == ESP || a->disp < 0 || a->disp > 248 ||
+                   (a->disp & 3) || (a->index >= 0 && (a->scale != 4 || a->disp)))
+            return 0;
     } else if (write) {
         if (a->immediate || a->base == EBP || a->base == ESP) return 0;
         r->written |= UINT64_C(1) << a->base;
@@ -173,6 +188,44 @@ static void mark_loop(lj_region *r, unsigned char *live) {
     } while (changed);
 }
 
+/* Dumlet also forms array addresses as mul 4, add base, load/store.
+   The final byte offset alone cannot detect wrapping into a different
+   allocation. Guard the arithmetic while the original operands are live.
+   Stop at block boundaries and never propagate a proof through a join. */
+static void check_offsets(lj_region *r) {
+    unsigned char entry[LJ_INS] = {1};
+    for (int i=0; i<r->end-r->start; ++i) {
+        lj_ins *x = r->ins+i;
+        if (lj_branch(x->op) && inside(r,x->target)) entry[x->target-r->start] = 1;
+    }
+    for (int i=1; i<r->end-r->start; ++i) {
+        lj_ins *x = r->ins+i;
+        lj_arg *mem = x->a.memory ? &x->a : &x->b;
+        if (!mem->memory || mem->global || mem->base == EBP || mem->index >= 0 ||
+            mem->disp || entry[i]) continue;
+        int reg = mem->base;
+        for (int k=i-1; k>=0; --k) {
+            lj_ins *p = r->ins+k;
+            if (p->op <= 0 || p->op == 23 || p->op == 31 || lj_branch(p->op) ||
+                p->op == 7 || p->op == 8 || p->op == 14 || p->op == 15 || p->op == 41)
+                break;
+            if (!p->b.memory && p->b.base == reg) {
+                if (p->op != 9 || p->a.memory) break;
+                p->address_math = 1;
+                mem->prechecked = 1;
+                if (!p->a.immediate && k && !entry[k]) {
+                    lj_ins *mul = p-1;
+                    if (mul->op == 11 && mul->a.immediate && !mul->a.memory &&
+                        mul->a.value == 4 && !mul->b.memory && mul->b.base == p->a.base)
+                        mul->address_math = 1;
+                }
+                break;
+            }
+            if (entry[k]) break;
+        }
+    }
+}
+
 const char *lj_verify(dvm_ctx *vm, lj_site *s, lj_region *r) {
     lj_state *j = vm->lj;
     dvm_prog *p = vm->prog;
@@ -195,7 +248,16 @@ const char *lj_verify(dvm_ctx *vm, lj_site *s, lj_region *r) {
     }
     if (s->function) memset(live, 1, sizeof live);
 #ifdef LJ_TRACE_EXPERIMENT
-    else if (j->recording == s) memcpy(live,j->path,sizeof live);
+    else if (j->recording == s) {
+        /* Distinguish paths that can return to the header from ordinary
+           loop completion. An expected exit must not retire the trace. */
+        unsigned char loop[LJ_INS] = {0};
+        mark_loop(r,loop);
+        for (int i = 0; i < r->end-r->start; ++i) {
+            live[i] = j->path[i];
+            if (!live[i] && loop[i]) r->ins[i].op = -2;
+        }
+    }
 #endif
     else mark_loop(r, live);
     if (!live[0]) return "no-backedge";
@@ -214,15 +276,19 @@ const char *lj_verify(dvm_ctx *vm, lj_site *s, lj_region *r) {
         lj_ins *x = &r->ins[pc-r->start];
         s->bad_pc = pc;
         if (!live[pc-r->start]) {
-            x->op = -1;
-#ifdef LJ_TRACE_EXPERIMENT
-            if (j->recording == s) x->op = -2;
-#endif
+            if (x->op != -2) x->op = -1;
             continue;
         }
         int full = x->op, op = full & 255;
         if (lj_branch(full)) {
             if (x->target < 0) return "indirect-branch";
+#ifdef LJ_TRACE_EXPERIMENT
+            if (j->recording == s && full != 22) {
+                int edge = j->path[pc-r->start];
+                if (edge < 2) return "trace-edge";
+                x->direction = edge == 3 ? 1 : -1;
+            }
+#endif
             if (!inside(r,x->target) || !live[x->target-r->start]) {
                 if (s->function) return "branch-range";
                 ++exits;
@@ -255,6 +321,7 @@ const char *lj_verify(dvm_ctx *vm, lj_site *s, lj_region *r) {
                 (!unary && !decode(vm,r,pc,1,&x->b,store && !reserve))) return "operand";
             if (reserve) {
                 if ((unsigned)x->a.value > MAX_MEMORY_SIZE/4) return "stack-size";
+                r->reserve = x->a.value;
                 r->written |= UINT64_C(1) << ESP;
             }
             if (!unary && x->b.immediate && !x->b.memory) return "constant-destination";
@@ -267,7 +334,9 @@ const char *lj_verify(dvm_ctx *vm, lj_site *s, lj_region *r) {
         } else return op == 23 ? "call" : "opcode";
         if (blocks > LJ_BLOCKS || exits > LJ_EXITS) return "cfg-limit";
     }
+    if (s->function && r->locals > r->reserve) return "stack-frame";
     if (s->function && !exits) return "missing-return";
+    check_offsets(r);
     r->used |= r->written;
     s->bad_pc = -1;
     return NULL;

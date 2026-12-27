@@ -140,10 +140,14 @@ static void count_instruction(int opcode, int pc, int next)
     }
 }
 
+/* The LightJIT audit counts allocation events only. Per-instruction
+ * tracing would deliberately disable the native execution path. */
+#ifndef LJ_ARC_PROBE
 #define DVM_TEST_STEP(op, pc, next) do { \
     count_instruction(op, pc, next); \
     if (profiling) record_step(vm, op, pc, next); \
 } while (0)
+#endif
 #include "../../../dvm/dvm.c"
 #undef DVM_TEST_STEP
 

@@ -1,0 +1,47 @@
+import refcnt;
+
+int inputFrame(int index, int score, int epoch);
+void sound(int index, int score, int epoch);
+void printf(string fmt, int value);
+
+class Track {
+    int[] cells;
+    int score;
+    Track() {
+        cells = new int[4];
+        score = 0;
+    }
+    ~Track() { printf("D%d", score); }
+}
+
+int aimAngle(int key, int n) {
+    int delta = 0;
+    for (int i = 0; i < n; i++) delta += (key + i) & 7;
+    return delta;
+}
+
+void tickGame(int epoch) {
+    Track slot = new Track();
+    Track alias = slot;
+    for (int i = 0; i < 8; i++) {
+        int k = epoch * 8 + i;
+        int key = inputFrame(k, alias.score, epoch);
+        int delta = aimAngle(key, 32);
+        for (int j = 0; j < 24; j++) delta += (key + j) & 3;
+        int index = i & 3;
+        slot.cells[index] = delta;
+        alias.score += alias.cells[index];
+        sound(k, slot.score, epoch);
+    }
+    slot = null;
+    clearmem();
+    printf("S%d", alias.score);
+}
+
+int main() {
+    for (int epoch = 0; epoch < 8; epoch++) {
+        tickGame(epoch);
+        clearmem();
+    }
+    return 0;
+}

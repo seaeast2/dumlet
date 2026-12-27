@@ -1,6 +1,9 @@
 #include "dvm.h"
 
 #include "x_allocator.h"
+#ifdef DVM_ENABLE_LIGHTJIT
+#include "lightjit/internal.h"
+#endif
 
 // 여기 중요!!! : 각각 할당할 수 있는 32byte, 128byte 의 최대 블럭 크기임.
 // Maximum number of blocks for each size
@@ -58,7 +61,25 @@ struct dvm_arc_state {
 	arc_queue temporary;
 	arc_queue pending;
 	arc_block blocks[MAX_32_BLOCKS + MAX_128_BLOCKS];
+#ifdef DVM_ENABLE_LIGHTJIT
+    unsigned char *span;
+#endif
 };
+
+#ifdef DVM_ENABLE_LIGHTJIT
+/* Never expose pool metadata, headers, padding or reference-array slots.
+   No native code can run across an allocator or ARC call. */
+static void payload(dvm_mem *m, const arc_block *b, int live) {
+    unsigned char *map = m->arc_state->span;
+    if (!map || b->offset <= 0 || (b->offset & 3)) return;
+    for (int d = 0; d <= b->bytes - 4 && b->offset + d < LJ_WINDOW; d += 4) {
+        int remaining = b->bytes - d;
+        map[b->offset + d] = live ? (remaining < 252 ? remaining & ~3 : 252) : 0;
+    }
+}
+#else
+#define payload(m,b,live) ((void)0)
+#endif
 
 #ifndef DVM_ARC_TRACE
 #define DVM_ARC_TRACE(event, offset, before, after) ((void)0)
@@ -232,6 +253,7 @@ int dvm_arc_delete(dvm_mem* m, int offset)
 			unlink_block(block);
 		}
 	}
+	payload(m, block, 0);
 	block->phase = ARC_DELETING;
 	DVM_ARC_TRACE("delete", block->offset, 0, 0);
 	return 1;
@@ -242,6 +264,7 @@ void dvm_arc_array(dvm_mem* m, int offset, int slots)
 	arc_block* block = live_block(m, offset);
 	if (block->vtables || slots < 0 || slots != block->bytes / ADDR_SIZE || block->bytes % ADDR_SIZE)
 		die("ARC invalid reference array at %d (%d slots)", offset, slots);
+	payload(m, block, 0);
 	block->slots = slots;
 	DVM_ARC_TRACE("array", block->offset, 0, slots);
 }
@@ -268,6 +291,7 @@ int dvm_arc_deadmem(dvm_mem* m)
 		unlink_block(it);
 		if (dvm_arc_header(m, it->offset) >> 16)
 			continue;
+		payload(m, it, 0);
 		it->phase = ARC_DELIVERED;
 		DVM_ARC_TRACE("collect", it->offset, 0, 0);
 		return it->offset;
@@ -502,6 +526,12 @@ int dvm_mem_vmalloc(dvm_ctx* vm, int size, int vt_num)
 	block->offset = offset;
 	block->bytes = size;
 	block->vtables = vt_num;
+#ifdef DVM_ENABLE_LIGHTJIT
+    if (vm->lj && vm->lj->opt.mode == LJ_AUTO && !vm->lj->stats.disabled) {
+        m->arc_state->span = vm->lj->span;
+        payload(m, block, 1);
+    }
+#endif
 	if (m->arc)
 		enqueue(&m->arc_state->temporary, block);
 	return offset;
@@ -519,6 +549,7 @@ void dvm_mem_vmfree(dvm_ctx* vm, int offset)
 		DVM_ARC_TRACE("cancel", offset, 0, 0);
 		unlink_block(block);
 	}
+	payload(m, block, 0);
 	block->phase = ARC_DELETING;
 	text_drop_slots(m, offset, block->bytes);
 	int32_t* data = (int32_t*)((uint8_t*)m->mem_space + offset);

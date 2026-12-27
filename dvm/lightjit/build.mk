@@ -15,7 +15,7 @@ $(LJ_OUT)/obj/%.o: %.c vm.mk dvm/lightjit/build.mk
 	@mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LJ_FLAGS) -MMD -MP -c $< -o $@
 -include $(LJ_OBJ:.o=.d) $(LJ_OUT)/obj/dvm/dvmi.d
-$(LJ_OUT)/host: $(LJ_OUT)/obj/test/lightjit/host.o $(LJ_LIB)
+$(LJ_OUT)/host: $(LJ_OUT)/obj/test/lightjit/host.o test/lightjit/abi.S $(LJ_LIB)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -lm -o $@
 LJ_EMBED_SRC = $(LJ_SRC) embed/dvm_embed.c
 LJ_EMBED_OBJ = $(patsubst %.c,$(LJ_OUT)/embedded/%.o,$(LJ_EMBED_SRC))
@@ -30,7 +30,12 @@ $(LJ_OUT)/embedded/%.o: %.c vm.mk dvm/lightjit/build.mk
 $(LJ_OUT)/embed-test: $(LJ_OUT)/embedded/test/lightjit/embedded.o $(LJ_EMBED_LIB)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ -Wl,--wrap=clock_gettime -lm -o $@
 -include $(LJ_EMBED_OBJ:.o=.d) $(LJ_OUT)/embedded/test/lightjit/embedded.d $(LJ_OUT)/obj/test/lightjit/host.d
-.PHONY: lightjit-hosts test-lightjit-language
+$(LJ_OUT)/arc-probe: test/backend/arc/probe.c $(LJ_LIB) dvm/lightjit/build.mk
+	$(CC) $(CPPFLAGS) $(CFLAGS) $(LJ_FLAGS) -DLJ_ARC_PROBE -MMD -MP -MF $@.d -MT $@ $< $(LJ_LIB) $(LDFLAGS) -lm -o $@
+-include $(LJ_OUT)/arc-probe.d
+.PHONY: lightjit-hosts test-lightjit-language test-lightjit-arc
+test-lightjit-arc: $(LJ_OUT)/arc-probe out/dumletc out/dvm out/arc-probe
+	python3 test/lightjit/arc.py --probe $(LJ_OUT)/arc-probe
 lightjit-hosts: lightjit $(LJ_OUT)/host $(LJ_OUT)/embed-test
 test-lightjit-language: lightjit out/dumletc out/dl out/arc-probe
 	python3 test/lightjit/language.py

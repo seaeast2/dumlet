@@ -246,7 +246,10 @@ static void check_data_room(dvm_mem* m, int bytes)
 }
 
 static int dvm_parse_directive(dvm_ctx* vm, const char* label) {
-	int run = 1, start_offset, data_type = -1, str_len = 0, label_val = 0, negative = 1;
+#ifdef DVM_ENABLE_LIGHTJIT
+    int scalar = 0;
+#endif
+    int run = 1, start_offset, data_type = -1, str_len = 0, label_val = 0, negative = 1;
 	dvm_mem* m = vm->mem;
 	char bk_label[128], strbuf[512];
 	gtoken token;
@@ -274,6 +277,9 @@ static int dvm_parse_directive(dvm_ctx* vm, const char* label) {
 			token = dvm_lex_next();
 			break;
 		case Tnum:
+#ifdef DVM_ENABLE_LIGHTJIT
+            if (data_type == 2 && m->heap_offset == start_offset) scalar = 1;
+#endif
             check_data_room(m, data_type == 3 ? 8 : 4);
 			if (data_type == 1 || data_type == 2) { 
 				// .byte, .int
@@ -387,6 +393,17 @@ static int dvm_parse_directive(dvm_ctx* vm, const char* label) {
         }
         dvm_text_literal(m, start_offset, m->heap_offset);
     }
+#ifdef DVM_ENABLE_LIGHTJIT
+    /* Only a single numeric .int defines a writable word. No relocations,
+       string literals (including packed ones), or vtables. */
+    if (vm->lj && scalar && !(start_offset & 3) && m->heap_offset == start_offset + 4 &&
+        strncmp(bk_label,"ds1lit_",7) && !strstr(bk_label,".vtable") &&
+        vm->lj->global_count < LJ_GLOBALS) {
+        unsigned id = vm->lj->global_count++;
+        vm->lj->globals[id].symbol = dvm_htab_find_ptr(vm->prog->data_htab,bk_label);
+        vm->lj->globals[id].offset = start_offset;
+    }
+#endif
     return start_offset;
 }
 

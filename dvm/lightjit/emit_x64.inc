@@ -99,17 +99,25 @@ static void address(x64 *x, lj_arg a, int pc) {
     lj_region *r = x->r;
     if (a.immediate) imm(r,DX,a.value);
     else move(r,DX,read_id(x,a.base,DX));
-    byte(r,0x48); rr(r,0x63,DX,DX); /* sign extend offset */
-    if (a.index >= 0) {
-        move(r,CX,read_id(x,a.index,CX));
-        byte(r,0x48); rr(r,0x63,CX,CX);
-        byte(r,0x48); rr(r,0x69,CX,CX); put(r,a.scale);
-        byte(r,0x48); rr(r,1,CX,DX);
+    if (!a.global && !a.prechecked && a.base != EBP) {
+        /* Require an aligned live payload. Compare index before scaling
+           so a negative or wrapping index cannot name another object. */
+        rr(r,0x81,7,DX); put(r,LJ_WINDOW);
+        guard(x,pc,2,LJ_GUARD);
+        mem(r,0x8b,CX,DI,offsetof(lj_frame,span),1);
+        if (a.index >= 0) {
+            byte(r,0x0f); byte(r,0xb6); byte(r,0x0c); byte(r,0x11); /* movzx ecx,[rcx+rdx] */
+            rr(r,0xc1,5,CX); byte(r,2);
+            move(r,AX,read_id(x,a.index,AX));
+            rr(r,0x39,CX,AX);
+            guard(x,pc,2,LJ_GUARD);
+            byte(r,0x8d); byte(r,0x14); byte(r,0x82); /* lea edx,[rdx+rax*4] */
+        } else {
+            byte(r,0x80); byte(r,0x3c); byte(r,0x11); byte(r,a.disp+4);
+            guard(x,pc,3,LJ_GUARD);
+        }
     }
-    if (a.disp) { byte(r,0x48); rr(r,0x81,0,DX); put(r,a.disp); }
-    /* frame size is checked against MAX_MEMORY_SIZE before entering. */
-    byte(r,0x48); rr(r,0x81,7,DX); put(r,MAX_MEMORY_SIZE-4);
-    guard(x,pc,6,LJ_GUARD); /* unsigned <= catches negative offsets too */
+    if (a.disp) { rr(r,0x81,0,DX); put(r,a.disp); }
     mem(r,3,DX,DI,offsetof(lj_frame,memory),1);
 }
 static int load(x64 *x, lj_arg a, int tmp, int pc) {
@@ -144,6 +152,18 @@ static void branch(x64 *x, lj_ins *i) {
         rr(r,0xf7,0,h); put(r,mask[op-25]);
         cc = (op == 25 || op == 27 || op == 28) ? 5 : 4;
     }
+#ifdef LJ_TRACE_EXPERIMENT
+    /* An unrecorded edge may rejoin a visited block. Guard the edge,
+       independently of whether the destination was recorded. */
+    if (i->direction > 0) {
+        int other = r->start + (int)(i-r->ins) + 1;
+        guard(x,other,cc,internal(r,other) && r->ins[other-r->start].op != -1 ? LJ_GUARD : LJ_EXIT);
+        cc = -1;
+    } else if (i->direction < 0) {
+        guard(x,i->target,cc^1,internal(r,i->target) && r->ins[i->target-r->start].op != -1 ? LJ_GUARD : LJ_EXIT);
+        return;
+    }
+#endif
     if (internal(r,i->target)) {
         int next = jump(r,cc);
         fix(r,next,r->pos[i->target-r->start]);
@@ -155,7 +175,7 @@ static void branch(x64 *x, lj_ins *i) {
 static int overwritten(lj_region *r, int pc) {
     for (int steps = 0; steps < LJ_INS && internal(r,pc); ++steps) {
         lj_ins *i = &r->ins[pc++ - r->start];
-        if (i->a.memory || i->b.memory) return 0;
+        if (i->a.memory || i->b.memory || i->address_math) return 0;
         if (i->op == 21 || i->op == 42) return 1;
         if (i->op == 22) pc = i->target;
         else if (i->op < 0 || lj_branch(i->op) || i->op == 23 || i->op == 31 ||
@@ -170,7 +190,9 @@ static void compare_result(x64 *x, int pc, int fp) {
     if (pc+1 < r->end) {
         lj_ins *j = &r->ins[pc+1-r->start];
         int op = j->op;
-        if (op >= 25 && op <= 30 && (!fp || op >= 27) && overwritten(r,j->target)) {
+        int fusible = !j->direction || (j->direction > 0 && pc+2 < r->end &&
+                                          r->ins[pc+2-r->start].op < 0);
+        if (fusible && op >= 25 && op <= 30 && (!fp || op >= 27) && overwritten(r,j->target)) {
             for (int k = 0; k < r->end-r->start; ++k)
                 if (lj_branch(r->ins[k].op) && r->ins[k].target == pc+1) goto materialize;
             /* UCOMISS unordered sets CF and ZF. DVM represents unordered
@@ -242,10 +264,13 @@ static void stack_address(x64 *x, int reg) {
 static void recurse(x64 *x, int pc) {
     lj_region *r = x->r;
     int sp = x->host[ESP], bp = x->host[EBP];
+    if (sp < 0 || bp < 0) { r->error = 1; return; }
     move(r,AX,sp);
     rr(r,0x83,5,AX); byte(r,2);
     byte(r,0x3d); put(r,MAX_MEMORY_SIZE/4-2);
     guard(x,pc,6,LJ_GUARD);
+    mem(r,0x3b,AX,DI,offsetof(lj_frame,stack_floor),0);
+    guard(x,pc,3,LJ_GUARD);
     stack_address(x,AX);
     mem(r,0xc7,0,DX,4,0); put(r,pc);
     mem(r,0x89,bp,DX,0,0);
@@ -258,6 +283,7 @@ static void recurse(x64 *x, int pc) {
 static void unwind(x64 *x, int pc) {
     lj_region *r = x->r;
     int sp = x->host[ESP], bp = x->host[EBP];
+    if (sp < 0 || bp < 0) { r->error = 1; return; }
     mem(r,0x3b,bp,DI,offsetof(lj_frame,root_bp),0);
     guard(x,pc,5,LJ_EXIT);
     rr(r,0x81,7,bp); put(r,MAX_MEMORY_SIZE/4-2);
@@ -325,6 +351,20 @@ static const char *operation(x64 *x, lj_ins *i, int pc) {
     if (fa) { byte(r,0x66); rr(r,0x0f7e,fa,CX); }
     else if (!unary) src = load(x,i->a,CX,pc);
     int dst = b.memory ? AX : read_id(x,b.base,AX);
+    if (i->address_math && op == 11) {
+        rr(r,0x81,7,dst); put(r,MAX_MEMORY_SIZE/4);
+        guard(x,pc,2,LJ_GUARD);
+    } else if (i->address_math) {
+        rr(r,0x81,7,dst); put(r,LJ_WINDOW);
+        guard(x,pc,2,LJ_GUARD);
+        rr(r,0xf7,0,src); put(r,3);
+        guard(x,pc,4,LJ_GUARD);
+        mem(r,0x8b,DX,DI,offsetof(lj_frame,span),1);
+        rex(r,1,dst,DX); byte(r,1); modrm(r,3,dst,DX);
+        byte(r,0x0f); byte(r,0xb6); modrm(r,0,DX,DX); /* movzx edx,[rdx] */
+        rr(r,0x39,DX,src);
+        guard(x,pc,2,LJ_GUARD);
+    }
     switch (op) {
     case 2: case 36: move(r,dst,src); break;
     case 7: case 8: rr(r,0xff,op-7,dst); break;

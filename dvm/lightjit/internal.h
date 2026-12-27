@@ -6,6 +6,9 @@
 
 enum { LJ_PCS = 32768, LJ_LABELS = 8192, LJ_SITES = 512,
        LJ_INS = 256, LJ_BLOCKS = 32, LJ_EXITS = 16, LJ_BYTES = 65536 };
+/* A byte entry is nonzero only at the start of a complete live word.
+   Larger programs can still run, with uncovered accesses interpreted. */
+enum { LJ_WINDOW = 128 * 1024, LJ_GLOBALS = 1024 };
 enum { NONE, REG, IMM, SYMBOL, EXTERNAL };
 enum { LJ_EXIT, LJ_GUARD, LJ_YIELD };
 enum { LJ_FLAGS = NReg, LJ_REM, LJ_SLOTS };
@@ -15,19 +18,21 @@ typedef struct {
     unsigned char *memory;
     int32_t flags, remainder;
     uint32_t size, next_pc, fuel, root_bp;
+    const unsigned char *span;
+    uint32_t stack_floor;
 } lj_frame;
 typedef uint32_t (*lj_entry)(lj_frame *);
 
 typedef struct {
     int32_t base, index, scale, disp, value;
-    unsigned immediate, memory;
+    unsigned immediate, memory, global, prechecked;
 } lj_arg;
 typedef struct {
-    int op, target;
+    int op, target, direction, address_math;
     lj_arg a, b;
 } lj_ins;
 typedef struct {
-    int start, end, recursive;
+    int start, end, recursive, locals, reserve;
     lj_ins ins[LJ_INS];
     uint64_t used, written;
     int pos[LJ_INS + 1], pass, length, error;
@@ -35,10 +40,13 @@ typedef struct {
 } lj_region;
 
 typedef struct {
-    int pc, end, branch, bad_pc;
+    int pc, end, locals, bad_pc, reserve;
     uint32_t calls, backedges, attempts, compiled, guard_exits;
     uint64_t hits, compile_ns, stamp;
     int function, queued, verified, active;
+#ifdef LJ_TRACE_EXPERIMENT
+    unsigned cooldown, misses;
+#endif
     const char *reason;
     void *page;
     unsigned bytes, mapped;
@@ -56,11 +64,15 @@ typedef struct lj_state {
     uint16_t loops[LJ_PCS];
     uint64_t clock;
     unsigned page_size;
+    unsigned char span[LJ_WINDOW];
+    unsigned global_count;
+    struct { const int *symbol; int offset; } globals[LJ_GLOBALS];
 #ifdef DVM_EMBEDDED
     const int *image_nullreg;
 #endif
 #ifdef LJ_TRACE_EXPERIMENT
     lj_site *recording;
+    int previous;
     unsigned char path[LJ_INS];
 #endif
 } lj_state;

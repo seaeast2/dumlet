@@ -63,28 +63,61 @@ static void operand(lj_region *r, unsigned reg, lj_arg a) {
     else access32(r,0,reg,1,a.base*sizeof(dvm_reg_u));
 }
 
-/* For aligned word moves, prove both the base and the final address in
-   bounds. A rejected address is still pending at the interpreter PC. */
+/* DVM frame-relative addresses use byte displacements from a word index.
+   Even a valid local can be unaligned. Synthesize these with byte transfers
+   on ARMv5, which rotates an unaligned word load. The verifier and enter()
+   establish the whole local range before executing the region. */
+static void local_word(lj_region *r, int store) {
+    for (unsigned n = 0; n < 4; ++n) {
+        unsigned shift = n * 8;
+        if (store) {
+            if (n) put(r,ARM(0xe1a0c022 | (shift<<7),0x53007c4c | (shift<<16)));
+            unsigned src = n ? 12 : 2;
+            put(r,ARM(0xe5c30000 | (src<<12) | n,0x39000060 | (n<<10) | src));
+        } else {
+            unsigned dest = n ? 12 : 2;
+            put(r,ARM(0xe5d30000 | (dest<<12) | n,0x39400060 | (n<<10) | dest));
+            if (n) put(r,ARM(0xe182200c | (shift<<7),0x2a0c0042 | (shift<<10)));
+        }
+    }
+}
+
+/* A rejected address is still pending at the interpreter PC. */
 static void word_move(lj_region *r, lj_ins *x, int pc) {
     int store = x->b.memory;
     lj_arg a = store ? x->b : x->a;
     operand(r,3,a);
-    constant(r,12,MAX_MEMORY_SIZE-4);
-    put(r,ARM(0xe153000c,0x6b0c007f));
-    skip_exit(r,9,pc,LJ_GUARD);
+    if (!a.global && !a.prechecked && a.base != EBP) {
+        constant(r,12,LJ_WINDOW);
+        put(r,ARM(0xe153000c,0x6b0c007f));
+        skip_exit(r,3,pc,LJ_GUARD); /* unsigned base < window */
+        put(r,ARM(0xe590c000 | offsetof(lj_frame,span),
+                  0xf940000c | (offsetof(lj_frame,span)/8 << 10)));
+        put(r,ARM(0xe7dcc003,0x3863698c)); /* ldrb ip,[ip,r3] */
+        if (a.index >= 0) {
+            access32(r,0,2,1,a.index*sizeof(dvm_reg_u));
+            put(r,ARM(0xe152012c,0x6b4c085f)); /* cmp r2,ip,lsr #2 */
+            skip_exit(r,3,pc,LJ_GUARD);
+            put(r,ARM(0xe0833102,0x0b020863)); /* add r3,r3,r2,lsl #2 */
+        } else {
+            constant(r,2,a.disp+4);
+            put(r,ARM(0xe15c0002,0x6b02019f));
+            skip_exit(r,2,pc,LJ_GUARD);
+        }
+    }
     if (a.disp) {
         constant(r,2,a.disp);
         put(r,ARM(0xe0833002,0x0b020063));
-        put(r,ARM(0xe153000c,0x6b0c007f));
-        skip_exit(r,9,pc,LJ_GUARD);
     }
-    put(r,ARM(0xe3130003,0x7200047f));
-    skip_exit(r,0,pc,LJ_GUARD);
+    if (a.base != EBP) {
+        put(r,ARM(0xe3130003,0x7200047f));
+        skip_exit(r,0,pc,LJ_GUARD);
+    }
     put(r,ARM(0xe590c004,0xf940040c)); /* frame->memory */
     put(r,ARM(0xe08c3003,0x8b030183));
     if (store) operand(r,2,x->a);
-    access32(r,store,2,3,0);
-    if (!store) access32(r,1,2,1,x->b.base*sizeof(dvm_reg_u));
+    if (a.base == EBP) local_word(r,store);
+    else access32(r,store,2,3,0);
 }
 
 static const char *generate(lj_region *r) {
@@ -104,16 +137,30 @@ static const char *generate(lj_region *r) {
 #endif
         if (!op) continue;
         if (lj_branch(op)) { arm_jump(r,x); continue; }
-        if (x->a.memory || x->b.memory) {
-            if ((op != 2 && op != 36) || (x->a.memory && x->b.memory) ||
-                x->a.index >= 0 || x->b.index >= 0) return "arm-address";
+        int unary = op == 7 || op == 8 || op == 14 || op == 15 || op == 41;
+        lj_arg dest = unary ? x->a : x->b;
+        if (dest.memory) {
+            if ((op != 2 && op != 36) || x->a.memory) return "arm-address";
             word_move(r,x,pc);
             continue;
         }
-        int unary = op == 7 || op == 8 || op == 15 || op == 41;
-        lj_arg dest = unary ? x->a : x->b;
-        operand(r,2,x->a);
+        if (x->a.memory) word_move(r,x,pc);
+        else operand(r,2,x->a);
         if (!unary) operand(r,3,dest);
+        if (x->address_math) {
+            constant(r,12,op == 11 ? MAX_MEMORY_SIZE/4 : LJ_WINDOW);
+            put(r,ARM(0xe153000c,0x6b0c007f));
+            skip_exit(r,3,pc,LJ_GUARD);
+            if (op == 9) {
+                put(r,ARM(0xe3120003,0x7200045f)); /* tst r2,#3 */
+                skip_exit(r,0,pc,LJ_GUARD);
+                put(r,ARM(0xe590c000 | offsetof(lj_frame,span),
+                          0xf940000c | (offsetof(lj_frame,span)/8 << 10)));
+                put(r,ARM(0xe7dcc003,0x3863698c));
+                put(r,ARM(0xe152000c,0x6b0c005f)); /* cmp r2,ip */
+                skip_exit(r,3,pc,LJ_GUARD);
+            }
+        }
         switch (op) {
         case 2: case 36: put(r,ARM(0xe1a03002,0x2a0203e3)); break;
         case 7: put(r,ARM(0xe2823001,0x11000443)); break;
@@ -121,6 +168,55 @@ static const char *generate(lj_region *r) {
         case 9: put(r,ARM(0xe0833002,0x0b020063)); break;
         case 10: put(r,ARM(0xe0433002,0x4b020063)); break;
         case 11: put(r,ARM(0xe0030392,0x1b027c63)); break;
+#ifdef __aarch64__
+        case 12: case 13: {
+            put(r,0x7100005f); /* cmp w2,#0 */
+            skip_exit(r,1,pc,LJ_GUARD);
+            put(r,0x3100045f); /* cmn w2,#1 */
+            int skip = r->length;
+            put(r,0); /* b.ne sdiv */
+            put(r,0x52b0000c); /* mov w12,#INT_MIN */
+            put(r,0x6b0c007f);
+            skip_exit(r,1,pc,LJ_GUARD);
+            uint32_t safe = branch_word(skip,r->length,1);
+            if (!r->error) memcpy(r->code+skip,&safe,4);
+            put(r,0x1ac20c6c); /* sdiv w12,w3,w2 */
+            if (op == 12) put(r,0x2a0c03e3);
+            else {
+                put(r,0x1b028d83); /* msub w3,w12,w2,w3 */
+                access32(r,1,3,0,offsetof(lj_frame,remainder));
+                continue;
+            }
+            break;
+        }
+        case 14: access32(r,0,3,0,offsetof(lj_frame,remainder)); break;
+        case 37: case 38: case 39: case 40: case 42: case 47: case 48:
+            /* Scalar single precision. s0 and s1 are caller-saved. */
+            put(r,0x1e270060); /* fmov s0,w3 */
+            put(r,0x1e270041); /* fmov s1,w2 */
+            if (op == 42) {
+                put(r,0x1e212000); /* fcmp s0,s1 */
+                put(r,0x1a9f17e3); /* cset w3,eq */
+                put(r,0x1a9fd7e2); /* cset w2,gt, unordered gives zero */
+                put(r,0x0b020463);
+                access32(r,1,3,0,offsetof(lj_frame,flags));
+                continue;
+            }
+            if (op == 48) {
+                constant(r,3,0xcf000000); /* -2^31 */
+                put(r,0x1e270060); put(r,0x1e202020);
+                skip_exit(r,10,pc,LJ_GUARD); /* ordered >= */
+                constant(r,3,0x4f000000); /* +2^31 */
+                put(r,0x1e270060); put(r,0x1e202020);
+                skip_exit(r,4,pc,LJ_GUARD); /* ordered < */
+                put(r,0x1e380023); /* fcvtzs w3,s1 */
+            } else {
+                static const uint32_t fp[] = {0x1e212800,0x1e213800,0x1e210800,0x1e211800};
+                put(r,op == 47 ? 0x1e220040 : fp[op-37]);
+                put(r,0x1e260003); /* fmov w3,s0 */
+            }
+            break;
+#endif
         case 15: put(r,ARM(0xe1e03002,0x2a2203e3)); break;
         case 16: put(r,ARM(0xe0233002,0x4a020063)); break;
         case 17: put(r,ARM(0xe1833002,0x2a020063)); break;

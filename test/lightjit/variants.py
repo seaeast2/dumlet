@@ -26,7 +26,8 @@ def main(work):
         directory = build(work,name,flags)
         subprocess.run([sys.executable,"test/lightjit/run.py","--variant",directory],check=True)
     source = work/"guard.vm"
-    source.write_text(loop(20,"\tmovi $128, %edi\n\tmovi %eax, (%edi)\n\tmovi (%edi), %ecx\n"))
+    source.write_text(loop(20,"\tmovi $128, %edi\n\tmovi %eax, slot\n\tmovi slot, %ecx\n")
+                      .replace(".section .end",".data\n.balign 4\nslot:\n\t.int 0\n.section .end"))
     report = work/"result.json"
     # A special object resolves symbols before the corresponding archive
     # member. The ordinary executable never accepts injection options.

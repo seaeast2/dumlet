@@ -81,6 +81,8 @@ static void compile(dvm_ctx *vm, lj_site *s, int check_only) {
     s->verified = !s->reason;
     if (!check_only && !s->reason) {
         ++s->attempts;
+        s->locals = r->locals;
+        s->reserve = r->reserve;
         s->reason = lj_emit(r);
         if (!s->reason && j->opt.deferred && lj_now() - start > 1000000)
             s->reason = "compile-budget";
@@ -134,16 +136,25 @@ static int enter(dvm_ctx *vm, lj_site *s) {
     fuel = lj_available();
     if (!fuel) return 0;
 #endif
+    /* Frame-relative DVM operands add a byte displacement directly to
+       EBP. Push/pop use a separate word-indexed convention. */
+    int floor = m->heap_offset + dvm_mem_get_fheap_size(HEAP_KIND_32)
+                               + dvm_mem_get_fheap_size(HEAP_KIND_128);
+    if (!s->function && s->locals) {
+        int bp = regs[EBP].i32, sp = regs[ESP].i32;
+        if ((unsigned)bp > MAX_MEMORY_SIZE/4 || sp < floor || bp - s->locals < sp)
+            return 0;
+    }
     if (s->function) {
         /* The call PC is already on the stack. Execute the verified two
            prologue instructions once, with DVM word-indexed stack semantics. */
         int sp = regs[ESP].i32;
-        if (sp < 1 || (unsigned)sp > m->mem_space_size / 4u) return 0;
+        if (sp <= floor + s->reserve || (unsigned)sp > m->mem_space_size / 4u) return 0;
         ((int32_t *)m->mem_space)[--sp] = regs[EBP].i32;
         regs[ESP].i32 = regs[EBP].i32 = sp;
     }
     lj_frame frame = {regs, m->mem_space, m->FLAGS, m->remainder,
-                      m->mem_space_size, 0, fuel, regs[EBP].i32};
+                      m->mem_space_size, 0, fuel, regs[EBP].i32, vm->lj->span, floor + s->reserve};
     ++s->active;
     uint32_t exit = ((lj_entry)s->page)(&frame);
     --s->active;
@@ -158,9 +169,24 @@ static int enter(dvm_ctx *vm, lj_site *s) {
     m->FLAGS = frame.flags;
     m->remainder = frame.remainder;
     regs[EIP].i32 = (int)frame.next_pc - 1;
-    if (exit == LJ_GUARD && ++s->guard_exits >= 8) {
-        s->reason = "repeated-guard";
-        lj_drop(vm->lj, s);
+    if (exit == LJ_GUARD) {
+        ++s->guard_exits;
+#ifdef LJ_TRACE_EXPERIMENT
+        if (!s->function) {
+            /* Re-sample a changed hot path after 32 interpreted backedges.
+               Bound the number of recordings even for alternating input. */
+            if (++s->misses == 8) {
+                lj_drop(vm->lj,s);
+                if (s->attempts >= 3) s->reason = "repeated-guard";
+                else { s->cooldown = 32; s->misses = 0; }
+            }
+            return 1;
+        }
+#endif
+        if (s->guard_exits >= 8) {
+            s->reason = "repeated-guard";
+            lj_drop(vm->lj, s);
+        }
     }
     return 1;
 }
@@ -183,6 +209,13 @@ int lj_call(dvm_ctx *vm, int pc, int target) {
 #ifdef LJ_TRACE_EXPERIMENT
 /* Record exactly one header-to-header path without executing generated
    code or recording through a call. Only one trace may be pending. */
+static void trace_edge(dvm_ctx *vm, int pc) {
+    lj_state *j = vm->lj;
+    int prev = j->previous;
+    if (prev >= 0 && lj_branch(vm->prog->instr[prev]) && vm->prog->instr[prev] != 22)
+        j->path[prev-j->recording->pc] = pc == prev+1 ? 2 : 3;
+}
+
 void lj_record(dvm_ctx *vm, int pc) {
     lj_state *j = vm->lj;
     lj_site *s = j->recording;
@@ -191,7 +224,11 @@ void lj_record(dvm_ctx *vm, int pc) {
         (op & 255) == 23 || op == 24 || op == 31) {
         s->reason = "trace-boundary";
         j->recording = NULL;
-    } else j->path[pc-s->pc] = 1;
+    } else {
+        trace_edge(vm,pc);
+        j->previous = pc;
+        j->path[pc-s->pc] = 1;
+    }
 }
 #endif
 
@@ -203,6 +240,10 @@ void lj_edge(dvm_ctx *vm, int pc, int target) {
     if (fn) count(&fn->backedges);
     count(&s->backedges);
     if (!j->opt.backedges || s->backedges <= j->opt.backedges || s->reason) return;
+#ifdef LJ_TRACE_EXPERIMENT
+    if (s->cooldown) { --s->cooldown; return; }
+    if (j->recording && j->recording != s) return;
+#endif
     /* Give eligible whole functions priority on their next direct call. */
     if (fn && fn->calls && !fn->reason && !j->opt.deferred) {
         if (!fn->verified) compile(vm, fn, 1);
@@ -216,10 +257,11 @@ void lj_edge(dvm_ctx *vm, int pc, int target) {
         }
         if (!j->recording) {
             memset(j->path,0,sizeof j->path);
+            j->previous = -1;
             j->recording = s;
             return;
         }
-        if (s != j->recording) return;
+        trace_edge(vm,target);
         compile(vm,s,0);
         j->recording = NULL;
     }

@@ -35,7 +35,7 @@ def loop(n, body=""):
             f"\tcmpi ${n}, %eax\n\tjl .Ltop\n\tleave\n\tret\n.section .end\n")
 
 
-def differential(folder, x64):
+def differential(folder, hardware_fp):
     rng = random.Random(20261224)
     regs = ["%ebx", "%ecx", "%edx", "%esi", "%edi"] + [f"%r{i}" for i in range(8,16)]
     ops = "movi addi subi muli xor and or inc dec not neg shl shr".split()
@@ -52,7 +52,7 @@ def differential(folder, x64):
                 elif rng.randrange(2):
                     a = f"${rng.randrange(-100000,100000)}"
                 body.append(f"\t{op} {a}, {b}")
-        if x64:
+        if hardware_fp:
             body.extend(["\tmodi $17, %edx", "\trem %ebx", "\tdivi $-3, %ecx"])
         path = folder / f"random{index}.vm"
         path.write_text(loop(20, "\n".join(body)+"\n"))
@@ -68,7 +68,22 @@ def differential(folder, x64):
         path.write_text(loop(20, f"\tmovi ${offset}, %esi\n\tmovi (%esi), %edx\n"
                                  "\tmovi %eax, (%esi)\n\tmovi (%esi), %ecx\n\tmovi %edx, (%esi)\n"))
         yield path
-    if x64:
+    if hardware_fp:
+        for bits in [0, -2147483648, 1, 8388607, 8388608, 1065353216, -1082130432,
+                     2139095039, 2139095040, -8388608, 2143289344, 2143289379]:
+            for op in ["addf","subf","mulf","divf"]:
+                path = folder / f"{op}{bits}.vm"
+                path.write_text(loop(20, f"\tmovi ${bits}, %xmm0\n\t{op} $1056964608, %xmm0\n"
+                                     "\tcmpf $0, %xmm0\n\tjge .Lok\n\tinc %ecx\n.Lok:\n"))
+                yield path
+        for val in [0, 1, -1, 16777215, 16777216, 16777217, -16777217, 2147483647, -2147483648]:
+            path = folder / f"i2f{val}.vm"
+            path.write_text(loop(20, f"\tmovi ${val}, %ebx\n\ti2f %ebx, %xmm1\n"))
+            yield path
+        for bits in [0, -2147483648, 1, 1065353215, 1065353216, -1077936128, 1325400063, -822083584]:
+            path = folder / f"f2i{bits}.vm"
+            path.write_text(loop(20, f"\tmovi ${bits}, %xmm1\n\tf2i %xmm1, %ecx\n"))
+            yield path
         for bits in [0, -2147483648, 1, 1065353216, 2139095040, -8388608, 2143289344]:
             path = folder / f"fp{bits}.vm"
             path.write_text(loop(20, f"\tmovi ${bits}, %xmm0\n\tcmpf $0, %xmm0\n"
@@ -133,9 +148,11 @@ def suite(args, work):
                     assert hits == [0,0,0] and not data["live_pages"]
                 elif name == "integer":
                     assert hits == [0,1,1] and data["regions"][0]["compiled"] == 1, output
-                elif name == "array" or x64:
+                elif name == "array" or x64 or (args.target == "aarch64" and name in ("motion","primes")):
                     assert data["hits"], output
                 if mode == "auto":
+                    if args.target == "arm926" and name == "motion":
+                        assert not data["hits"]
                     print(name, answer, "native entries", hits, flush=True)
                     if x64 and name == "fib":
                         run(root/"host","state",vm)
@@ -179,8 +196,33 @@ def suite(args, work):
         assert execute(test,mode="profile")["runs"][0]["eax"] == 10
         assert not result["stats"]["hits"] and any(s["fallback_reason"] == "operand"
                                                    for s in result["stats"]["regions"]), result
+        # A placeholder and the first real scalar can both resolve to offset 0.
+        # Test the operand's identity and the size and kind of its definition.
+        for symbol, declaration, writable in [
+            ("slot", ".int 0", True),
+            ("missing", ".int 0", False),
+            ("slot", '.ascii "ab"', False),
+            ("slot", ".quad 0", False),
+            ("slot", ".int 0\n\t.int 0", False),
+        ]:
+            code = loop(10,f"\tmovi {symbol}, %ecx\n")
+            test.write_text(code.replace(".section .end",
+                            f".data\n.balign 4\nslot:\n\t{declaration}\n.section .end"))
+            result = execute(test,"--lightjit-backedges=1")
+            assert result["runs"][0]["eax"] == 10, result
+            assert bool(result["stats"]["hits"]) == writable, result
+            if not writable:
+                assert any(s["fallback_reason"] == "operand" for s in result["stats"]["regions"]), result
+        for reserve in (0, 4):
+            code = loop(10,"\tmovi -4(%ebp), %ecx\n")
+            test.write_text(code.replace(".Ltop:",f"\tsubi ${reserve}, %esp\n.Ltop:"))
+            result = execute(test,"--lightjit-backedges=1")
+            assert result["runs"][0]["eax"] == 10 and bool(result["stats"]["hits"]) == bool(reserve), result
     if selected("state"):
-        files = list(differential(work,x64))
+        if args.target != "arm926":
+            test.write_text(loop(1,"\tf2i %xmm0, %ecx\n"))
+            run(*prefix,root/"host","float-guards",test)
+        files = list(differential(work,args.target != "arm926"))
         print(run(*prefix,root/"host","state",*files).decode().strip())
     if selected("lifetime"):
         paths = [work / "a.vm", work / "b.vm"]
@@ -191,6 +233,12 @@ def suite(args, work):
         vm = build_vm(compiler, PERF/"real/resume.dum", work/"resume.vm")
         if selected("arc-host"):
             assert run(*prefix,root/"host","frame",vm) == b"125984"
+            test.write_text(loop(1,"\tmovi %eax, (%edi,%ecx,4)\n\tmovi (%esi), %ebx\n"
+                                   "\tmovi %ebx, 4(%edx)\n"))
+            run(*prefix,root/"host","payload",test)
+            test.write_text(loop(1,"\tmovi (%edx), %edi\n\tmuli $4, %ecx\n"
+                                   "\taddi %ecx, %edi\n\tmovi %eax, (%edi)\n"))
+            run(*prefix,root/"host","scaled",test)
             game = work/"game.vm"
             src = Path("test/lightjit/game.dum")
             opts = ["-r","-I","stdlib/core"]
@@ -198,6 +246,12 @@ def suite(args, work):
             run(compiler,*opts,"--verify-ir","--opt=2","--regalloc=linear","-o",game,src)
             for flags in (["off"], []):
                 assert run(*prefix,root/"host","game",game,*flags) == b"D7S125984D125984"
+            events = Path("test/lightjit/events.dum")
+            run(compiler,*opts,"--parse-only",events)
+            run(compiler,*opts,"--verify-ir","--opt=2","--regalloc=linear","-o",game,events)
+            for flags in (["off"], []):
+                assert run(*prefix,root/"host","events",game,*flags) == b"S1184D1184"*8
+            print("ARC: live ranges, aliases, reuse, 64 input and sound pairs passed")
         if selected("embedded"):
             print(run(*prefix,root/"embed-test",vm).decode().strip())
     print(args.target, args.suite, "passed")

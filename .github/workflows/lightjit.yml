@@ -17,7 +17,7 @@ jobs:
       - run: make -j3 out/dumletc
       - if: matrix.target == 'x86_64'
         run: |
-          make -j3 test-lightjit test-lightjit-language
+          make -j3 test-lightjit test-lightjit-language test-lightjit-arc
           python3 test/lightjit/variants.py
           python3 test/lightjit/trace.py
       - if: matrix.target != 'x86_64'

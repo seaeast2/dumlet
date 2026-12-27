@@ -53,12 +53,17 @@ static void reference(lj_region *r, lj_frame *f, int stop) {
         case 20: b >>= a; break;
         case 21: f->flags = b == a ? 1 : b > a ? 2 : 0; continue;
         case 41: b = -b; break;
-        case 37: case 42: {
+        case 37: case 38: case 39: case 40: case 42: case 47: case 48: {
             float u, v;
             memcpy(&u,&a,4);
             memcpy(&v,&b,4);
             if (op == 42) { f->flags = v == u ? 1 : v > u ? 2 : 0; continue; }
-            v += u;
+            if (op == 48) { b = (int)u; break; }
+            if (op == 47) v = (float)a;
+            else if (op == 37) v += u;
+            else if (op == 38) v -= u;
+            else if (op == 39) v *= u;
+            else v /= u;
             memcpy(&b,&v,4);
             break;
         }
@@ -67,6 +72,33 @@ static void reference(lj_region *r, lj_frame *f, int stop) {
         memcpy(dst,&b,4);
     }
     f->next_pc = pc;
+}
+
+#ifdef __aarch64__
+extern unsigned checked_entry(lj_frame *, lj_entry);
+#else
+static unsigned checked_entry(lj_frame *f, lj_entry entry) { return entry(f); }
+#endif
+
+/* Never execute an out-of-range C conversion. Check the generated exit
+   before the invalid operation and all observable fields directly. */
+static void float_guards(dvm_ctx *vm, char *path) {
+    assert(!dvm_interpret(vm,path));
+    lj_state *j = vm->lj;
+    assert(j->loops[3]);
+    lj_site *s = j->sites+j->loops[3]-1;
+    lj_region *r = calloc(1,sizeof *r);
+    assert(r && !lj_verify(vm,s,r) && !lj_emit(r) && !lj_publish(j,s,r));
+    free(r);
+    uint32_t invalid[] = {0x7fc00000,0x7f800000,0xff800000,0x4f000000,0xcf000001};
+    for (unsigned k=0;k<sizeof invalid/sizeof *invalid;k++) {
+        dvm_reg_u bank[NReg] = {0};
+        bank[XMM0].i32 = invalid[k];
+        bank[ECX].i32 = 77;
+        lj_frame f = {.regs=bank,.flags=2,.remainder=-33};
+        assert(checked_entry(&f,(lj_entry)s->page)==LJ_GUARD && f.next_pc==3);
+        assert(f.flags==2 && f.remainder==-33 && bank[ECX].i32==77);
+    }
 }
 
 static void first_exit(dvm_ctx *vm) {
@@ -85,8 +117,9 @@ static void first_exit(dvm_ctx *vm) {
         for (int n = 1; n < NReg; ++n) bank[k][n].i32 = 177*n-249;
         f[k].memory = buf+k*MAX_MEMORY_SIZE;
         f[k].size = MAX_MEMORY_SIZE;
+        f[k].span = j->span;
     }
-    unsigned status = ((lj_entry)s->page)(f);
+    unsigned status = checked_entry(f,(lj_entry)s->page);
     reference(r,f+1,status == LJ_GUARD ? (int)f->next_pc : -1);
     assert(f[0].next_pc == f[1].next_pc && f[0].flags == f[1].flags);
     assert(f[0].remainder == f[1].remainder);
