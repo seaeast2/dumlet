@@ -25,6 +25,10 @@ def main(work):
         print(name,flush=True)
         directory = build(work,name,flags)
         subprocess.run([sys.executable,"test/lightjit/run.py","--variant",directory],check=True)
+    for mask in (0,7):
+        directory = build(work,f"audit{mask}",f"-DLJ_REC_AUDIT -DLJ_REC={mask}")
+        subprocess.run([sys.executable,"test/lightjit/run.py","--variant",directory,
+                        "--suite","recursion"],check=True)
     source = work/"guard.vm"
     source.write_text(loop(20,"\tmovi $128, %edi\n\tmovi %eax, slot\n\tmovi slot, %ecx\n")
                       .replace(".section .end",".data\n.balign 4\nslot:\n\t.int 0\n.section .end"))

@@ -226,6 +226,64 @@ static void check_offsets(lj_region *r) {
     }
 }
 
+static int plain(lj_arg a) {
+    return !a.immediate && !a.memory && a.base >= 0 && a.base != EBP && a.base != ESP;
+}
+
+/* A single entry, no alternate stack adjustment and no writes through
+   unknown addresses. In particular a branch cannot repeat the reserve. */
+static void analyze_frame(lj_region *r) {
+    int n = r->end-r->start;
+    lj_ins *ins = r->ins;
+    if (!r->reserve || ins->op != 10 || ins->b.base != ESP) return;
+    for (int k=1;k<n;k++) {
+        lj_ins *i = ins+k;
+        if ((lj_branch(i->op) && i->target == r->start) ||
+            (i->b.memory && i->b.base != EBP) ||
+            (i->a.memory && i->a.base != EBP)) return;
+    }
+    r->fixed = 1;
+    int k = 1;
+    unsigned long long saved = 0;
+    for (;k<n && ins[k].op == 2 && ins[k].b.memory;k++) {
+        lj_ins *s = ins+k;
+        if (!plain(s->a) || k > 4) return;
+        for (int h=1;h<k;h++)
+            if (s->b.disp==ins[h].b.disp || s->a.base==ins[h].a.base) return;
+        saved |= UINT64_C(1) << s->a.base;
+    }
+    if (k == 1 || k+3 >= n) return;
+    lj_ins *mv = ins+k, *cmp = mv+1, *br = mv+2;
+    if (mv->op!=2 || !plain(mv->a) || !plain(mv->b) ||
+        !(saved & (UINT64_C(1)<<mv->b.base)) || mv->a.base==mv->b.base ||
+        cmp->op!=21 || !cmp->a.immediate || cmp->a.memory || !plain(cmp->b) ||
+        cmp->b.base!=mv->b.base || br->op<25 || br->op>30) return;
+    int path = br->target-r->start;
+    if (path<=k+3 || path+k+1>=n || ins[path].op!=2 ||
+        !plain(ins[path].a) || !plain(ins[path].b) ||
+        (saved & (UINT64_C(1)<<ins[path].b.base))) return;
+    /* No jump can bypass a save, or enter the short return midway. */
+    for (int j=0;j<n;j++) {
+        if (!lj_branch(ins[j].op) || j==k+2) continue;
+        int t=ins[j].target-r->start;
+        if (t<=k+2 || (t>=path && t<=path+k+1)) return;
+    }
+    for (int h=1;h<k;h++) {
+        lj_ins *load = ins+path+h, *store = ins+k-h;
+        if (load->op!=2 || !load->a.memory || !plain(load->b) ||
+            load->a.disp!=store->b.disp || load->b.base!=store->a.base) return;
+    }
+    if (ins[path+k].op!=31 || ins[path+k+1].op!=-1) return;
+    r->saves = k-1;
+    r->arg = mv->a.base;
+    r->copy = mv->b.base;
+    r->result = ins[path].b.base;
+    r->value = ins[path].a.base == r->copy ? r->arg : ins[path].a.base;
+    r->limit = cmp->a.value;
+    r->condition = br->op;
+    r->leaf = path;
+}
+
 const char *lj_verify(dvm_ctx *vm, lj_site *s, lj_region *r) {
     lj_state *j = vm->lj;
     dvm_prog *p = vm->prog;
@@ -295,11 +353,13 @@ const char *lj_verify(dvm_ctx *vm, lj_site *s, lj_region *r) {
             }
             blocks += 2;
             if (full != 22) r->used |= UINT64_C(1) << LJ_FLAGS;
-#if defined(__x86_64__) && !defined(DVM_EMBEDDED)
+#if !defined(DVM_EMBEDDED) && (defined(__x86_64__) || defined(__aarch64__) || defined(__arm__))
         } else if (full == 23 && s->function && x->target == s->pc) {
             /* A pure direct self-call is a backedge with a DVM stack
                transition. Other calls, including mutual recursion, exit. */
-            if (++r->recursive > 4) return "call-limit";
+            if (r->recursive == 4) return "call-limit";
+            r->call[r->recursive].pc = pc;
+            r->call[r->recursive++].next = pc+1;
             r->written |= (UINT64_C(1)<<ESP) | (UINT64_C(1)<<EBP);
             ++blocks;
 #endif
@@ -337,6 +397,7 @@ const char *lj_verify(dvm_ctx *vm, lj_site *s, lj_region *r) {
     if (s->function && r->locals > r->reserve) return "stack-frame";
     if (s->function && !exits) return "missing-return";
     check_offsets(r);
+    if (r->recursive) analyze_frame(r);
     r->used |= r->written;
     s->bad_pc = -1;
     return NULL;

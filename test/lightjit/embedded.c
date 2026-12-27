@@ -88,7 +88,24 @@ static void check_guard_steps(void) {
     dvm_program_release(p[1]);
 }
 int main(int argc, char **argv) {
-    assert(argc == 2);
+    assert(argc == 2 || argc == 3);
+    if (argc==3) {
+        FILE *input_file=fopen(argv[2],"rb");
+        char source[16384];
+        assert(input_file);
+        size_t bytes=fread(source,1,sizeof source,input_file);
+        fclose(input_file);
+        unsigned steps=0;
+        for (int mode=0;mode<2;mode++) {
+            dvm_program *p=load(source,bytes,mode ? LJ_AUTO : LJ_OFF);
+            dvm_instance *instance=dvm_instance_create(p,frame,NULL);
+            assert(instance && dvm_resume(instance,0,100000,1000000)==DVM_DONE);
+            if (!mode) steps=dvm_steps(instance);
+            assert(steps==dvm_steps(instance) && !dvm_lightjit_stats(instance).hits);
+            dvm_instance_destroy(instance);
+            dvm_program_release(p);
+        }
+    }
     check_guard_steps();
     FILE *f = fopen(argv[1],"rb");
     char src[16384];

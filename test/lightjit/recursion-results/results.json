@@ -1,0 +1,426 @@
+{
+  "cpu": 0,
+  "system": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.43",
+  "abi": "x86_64",
+  "stripped_bytes": {
+    "base": 134184,
+    "lj": 207912
+  },
+  "machine": "Intel(R) Xeon(R) CPU E3-1225 v3 @ 3.20GHz",
+  "jit_sha256": "876f478efab65e8b1210270d402a2cf8965980d913d52dbeb15a9b6b29cfeed5",
+  "source": "2f0f92f6f7ff30b96ad5589b0f163f3837133ae8",
+  "compiler": "gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0",
+  "luajit": "LuaJIT 2.1.1761786044 -- Copyright (C) 2005-2025 Mike Pall. https://luajit.org/",
+  "vm_sha256": {
+    "integer": "e2f4a47f6b6b790781177689c904f66ae76123947bb99908b7ee7db41eead9cb",
+    "primes": "59ab0f322b25aa3c2b36d65787f0d93fdf09e223911e2cde8c2de23c7285ad7f",
+    "motion": "d427a93b1c3f281768f437e8d56212071e80fd7cd8f9a4e62ed4b73dcd31700b",
+    "fib": "2e7f112585be32c6d4e32421224aa7a1d53dc9080f6f06703dbbbd3119aab174",
+    "array": "130090f1b183b2a7a4b535ecc1849e8e6c7220dea90a6b6b72ceaa48902093e3"
+  },
+  "options": "--opt=2 --regalloc=linear --verify-ir",
+  "runs": {
+    "20261224": {
+      "ns": {
+        "integer": {
+          "base": {
+            "median": 3752500,
+            "p95": 4789400
+          },
+          "control": {
+            "median": 3796700,
+            "p95": 8232700
+          },
+          "off": {
+            "median": 3725700,
+            "p95": 5284100
+          },
+          "profile": {
+            "median": 3536300,
+            "p95": 13128100
+          },
+          "auto": {
+            "median": 218300,
+            "p95": 274100
+          },
+          "luajit": {
+            "median": 649100,
+            "p95": 2708700
+          },
+          "native": {
+            "median": 181200,
+            "p95": 314600
+          },
+          "llvm": {
+            "median": 189600,
+            "p95": 261200
+          }
+        },
+        "primes": {
+          "base": {
+            "median": 3114400,
+            "p95": 6124200
+          },
+          "control": {
+            "median": 2943200,
+            "p95": 12742500
+          },
+          "off": {
+            "median": 2658100,
+            "p95": 9299700
+          },
+          "profile": {
+            "median": 3284000,
+            "p95": 6194000
+          },
+          "auto": {
+            "median": 496500,
+            "p95": 556900
+          },
+          "luajit": {
+            "median": 395200,
+            "p95": 453800
+          },
+          "native": {
+            "median": 359300,
+            "p95": 758600
+          },
+          "llvm": {
+            "median": 298100,
+            "p95": 458000
+          }
+        },
+        "motion": {
+          "base": {
+            "median": 3285800,
+            "p95": 13403800
+          },
+          "control": {
+            "median": 3009800,
+            "p95": 4181900
+          },
+          "off": {
+            "median": 3364600,
+            "p95": 7812700
+          },
+          "profile": {
+            "median": 3785800,
+            "p95": 13112800
+          },
+          "auto": {
+            "median": 151200,
+            "p95": 280800
+          },
+          "luajit": {
+            "median": 149500,
+            "p95": 209900
+          },
+          "native": {
+            "median": 187200,
+            "p95": 216600
+          },
+          "llvm": {
+            "median": 312500,
+            "p95": 380800
+          }
+        },
+        "fib": {
+          "base": {
+            "median": 10464101,
+            "p95": 28534101
+          },
+          "control": {
+            "median": 10240600,
+            "p95": 18748801
+          },
+          "off": {
+            "median": 11111300,
+            "p95": 28488101
+          },
+          "profile": {
+            "median": 11668100,
+            "p95": 18525901
+          },
+          "auto": {
+            "median": 429100,
+            "p95": 481600
+          },
+          "luajit": {
+            "median": 577200,
+            "p95": 2714600
+          },
+          "native": {
+            "median": 652600,
+            "p95": 1019300
+          },
+          "llvm": {
+            "median": 458400,
+            "p95": 1242300
+          }
+        },
+        "array": {
+          "base": {
+            "median": 6504000,
+            "p95": 14456600
+          },
+          "control": {
+            "median": 6490200,
+            "p95": 13635501
+          },
+          "off": {
+            "median": 6147200,
+            "p95": 12634300
+          },
+          "profile": {
+            "median": 5763000,
+            "p95": 15521300
+          },
+          "auto": {
+            "median": 614400,
+            "p95": 761700
+          },
+          "luajit": {
+            "median": 589500,
+            "p95": 923400
+          },
+          "native": {
+            "median": 896700,
+            "p95": 1293900
+          },
+          "llvm": {
+            "median": 298100,
+            "p95": 1323000
+          }
+        }
+      },
+      "time_over_auto": {
+        "base": 14.332991199460224,
+        "control": 13.891928370181004,
+        "off": 13.941967648658933,
+        "profile": 14.690779336401922,
+        "auto": 1.0,
+        "luajit": 1.2474095759408828,
+        "native": 1.1054426045257923,
+        "llvm": 0.8900706549966408
+      }
+    },
+    "20261225": {
+      "ns": {
+        "integer": {
+          "base": {
+            "median": 3805200,
+            "p95": 4770800
+          },
+          "control": {
+            "median": 3896200,
+            "p95": 5263700
+          },
+          "off": {
+            "median": 3778200,
+            "p95": 4621100
+          },
+          "profile": {
+            "median": 3633600,
+            "p95": 5124400
+          },
+          "auto": {
+            "median": 218300,
+            "p95": 254300
+          },
+          "luajit": {
+            "median": 659300,
+            "p95": 890300
+          },
+          "native": {
+            "median": 181100,
+            "p95": 365000
+          },
+          "llvm": {
+            "median": 180500,
+            "p95": 227600
+          }
+        },
+        "primes": {
+          "base": {
+            "median": 2920600,
+            "p95": 4492900
+          },
+          "control": {
+            "median": 2809600,
+            "p95": 4210800
+          },
+          "off": {
+            "median": 2845300,
+            "p95": 3674900
+          },
+          "profile": {
+            "median": 3250400,
+            "p95": 4532900
+          },
+          "auto": {
+            "median": 484100,
+            "p95": 582300
+          },
+          "luajit": {
+            "median": 407300,
+            "p95": 556700
+          },
+          "native": {
+            "median": 398300,
+            "p95": 449800
+          },
+          "llvm": {
+            "median": 296300,
+            "p95": 352600
+          }
+        },
+        "motion": {
+          "base": {
+            "median": 3048300,
+            "p95": 12367800
+          },
+          "control": {
+            "median": 3043600,
+            "p95": 3721900
+          },
+          "off": {
+            "median": 3024100,
+            "p95": 4384900
+          },
+          "profile": {
+            "median": 3897100,
+            "p95": 4891500
+          },
+          "auto": {
+            "median": 151300,
+            "p95": 198200
+          },
+          "luajit": {
+            "median": 173000,
+            "p95": 232000
+          },
+          "native": {
+            "median": 177500,
+            "p95": 336100
+          },
+          "llvm": {
+            "median": 351700,
+            "p95": 417600
+          }
+        },
+        "fib": {
+          "base": {
+            "median": 9886400,
+            "p95": 11348300
+          },
+          "control": {
+            "median": 9826400,
+            "p95": 11445800
+          },
+          "off": {
+            "median": 9614000,
+            "p95": 10947200
+          },
+          "profile": {
+            "median": 8917300,
+            "p95": 14937100
+          },
+          "auto": {
+            "median": 418900,
+            "p95": 620900
+          },
+          "luajit": {
+            "median": 585200,
+            "p95": 684700
+          },
+          "native": {
+            "median": 628100,
+            "p95": 749100
+          },
+          "llvm": {
+            "median": 487000,
+            "p95": 545400
+          }
+        },
+        "array": {
+          "base": {
+            "median": 6250500,
+            "p95": 7770700
+          },
+          "control": {
+            "median": 6054100,
+            "p95": 16035500
+          },
+          "off": {
+            "median": 6073600,
+            "p95": 7152700
+          },
+          "profile": {
+            "median": 5777200,
+            "p95": 7248000
+          },
+          "auto": {
+            "median": 624200,
+            "p95": 694700
+          },
+          "luajit": {
+            "median": 570600,
+            "p95": 696600
+          },
+          "native": {
+            "median": 801800,
+            "p95": 1287100
+          },
+          "llvm": {
+            "median": 301900,
+            "p95": 377200
+          }
+        }
+      },
+      "time_over_auto": {
+        "base": 13.801289576505724,
+        "control": 13.651208314143844,
+        "off": 13.533792630143703,
+        "profile": 14.14949294854783,
+        "auto": 1.0,
+        "luajit": 1.2998210339810987,
+        "native": 1.0905159391431993,
+        "llvm": 0.9206663832758057
+      }
+    }
+  },
+  "flags": "-O3 -ffp-contract=off -fwrapv",
+  "code_kib": 256,
+  "memory_kib": 2048,
+  "sections": {
+    "dvm": [
+      "117766",
+      "3320",
+      "10512"
+    ],
+    "dvm-lightjit": [
+      "192899",
+      "3368",
+      "10512"
+    ]
+  },
+  "libraries": {
+    "dvm": [
+      "linux-vdso.so.1",
+      "libc.so.6",
+      "/lib64/ld-linux-x86-64.so.2"
+    ],
+    "dvm-lightjit": [
+      "linux-vdso.so.1",
+      "libc.so.6",
+      "/lib64/ld-linux-x86-64.so.2"
+    ]
+  },
+  "crossover": {
+    "integer": 2,
+    "primes": 2,
+    "motion": 2,
+    "fib": 1,
+    "array": 1
+  }
+}

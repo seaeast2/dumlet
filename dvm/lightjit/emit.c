@@ -1,5 +1,11 @@
 #include "internal.h"
 
+/* Compile-time switches for ablation measurements. */
+#ifndef LJ_REC
+#define LJ_REC 7
+#endif
+enum { COLD_EXITS=1, LEAF_CALL=2, FIXED_FRAME=4, SHARE_RESTORE=8 };
+
 static void put(lj_region *r, uint32_t word) {
     if (r->length > LJ_BYTES-4) { r->error = 1; return; }
     memcpy(r->code+r->length, &word, 4);

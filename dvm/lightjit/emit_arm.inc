@@ -120,14 +120,100 @@ static void word_move(lj_region *r, lj_ins *x, int pc) {
     else access32(r,store,2,3,0);
 }
 
+/* r2/w2 holds a DVM frame index. Form a full-width pointer in ip/x12. */
+static void frame_slot(lj_region *r) {
+    put(r,ARM(0xe590c004,0xf940040c));
+    put(r,ARM(0xe08cc102,0x8b02098c));
+}
+
+static void frame_bounds(lj_region *r,int pc) {
+    constant(r,3,MAX_MEMORY_SIZE/4-2);
+    put(r,ARM(0xe1520003,0x6b03005f));
+    skip_exit(r,9,pc,LJ_GUARD);
+    access32(r,0,3,0,offsetof(lj_frame,stack_floor));
+    put(r,ARM(0xe1520003,0x6b03005f));
+    skip_exit(r,2,pc,LJ_GUARD);
+}
+
+static void arm_recurse(lj_region *r,int pc) {
+    access32(r,0,2,1,ESP*sizeof(dvm_reg_u));
+    put(r,ARM(0xe2422002,0x51000842)); /* sub r2,#2 */
+    frame_bounds(r,pc);
+    frame_slot(r);
+    constant(r,3,pc);
+    access32(r,1,3,12,4);
+    access32(r,0,3,1,EBP*sizeof(dvm_reg_u));
+    access32(r,1,3,12,0);
+    access32(r,1,2,1,ESP*sizeof(dvm_reg_u));
+    access32(r,1,2,1,EBP*sizeof(dvm_reg_u));
+    /* Signed less-than determines FLAGS exactly. Other predicates use
+       the original prologue, including its explicit flag calculation. */
+    if ((LJ_REC & LEAF_CALL) && r->leaf && r->condition==29) {
+        access32(r,0,2,1,r->arg*sizeof(dvm_reg_u));
+        constant(r,3,r->limit);
+        put(r,ARM(0xe1520003,0x6b03005f));
+        put(r,branch_word(r->length,r->pos[0],10)); /* b.ge */
+        for (int k=1;k<=r->saves;k++) word_move(r,r->ins+k,pc);
+        access32(r,0,2,1,r->value*sizeof(dvm_reg_u));
+        access32(r,1,2,1,r->result*sizeof(dvm_reg_u));
+        constant(r,3,0);
+        access32(r,1,3,0,offsetof(lj_frame,flags));
+        access32(r,0,2,1,EBP*sizeof(dvm_reg_u));
+        frame_slot(r);
+        access32(r,0,3,12,0);
+        access32(r,1,3,1,EBP*sizeof(dvm_reg_u));
+        put(r,ARM(0xe2822002,0x11000842));
+        access32(r,1,2,1,ESP*sizeof(dvm_reg_u));
+    } else put(r,branch_word(r->length,r->pos[0],14));
+}
+
+static void arm_unwind(lj_region *r,int pc) {
+    access32(r,0,2,1,EBP*sizeof(dvm_reg_u));
+    access32(r,0,3,0,offsetof(lj_frame,root_bp));
+    put(r,ARM(0xe1520003,0x6b03005f));
+    skip_exit(r,1,pc,LJ_EXIT);
+    frame_bounds(r,pc);
+    frame_slot(r);
+    access32(r,0,3,12,4);
+    for (int j=0;j<r->recursive;j++) {
+        constant(r,12,r->call[j].pc);
+        put(r,ARM(0xe153000c,0x6b0c007f));
+        int skip=r->length;
+        put(r,0);
+        frame_slot(r);
+        access32(r,0,3,12,0);
+        if (r->fixed) {
+            constant(r,12,r->reserve+2);
+            put(r,ARM(0xe082c00c,0x0b0c004c)); /* add ip,r2,ip */
+            put(r,ARM(0xe153000c,0x6b0c007f));
+            skip_exit(r,0,pc,LJ_GUARD);
+        }
+        access32(r,1,3,1,EBP*sizeof(dvm_reg_u));
+        put(r,ARM(0xe2822002,0x11000842));
+        access32(r,1,2,1,ESP*sizeof(dvm_reg_u));
+        int dest=r->call[j].next;
+        if (dest==r->end) arm_exit(r,dest,LJ_EXIT);
+        else put(r,branch_word(r->length,r->pos[dest-r->start],14));
+        uint32_t next=branch_word(skip,r->length,1);
+        if (!r->error) memcpy(r->code+skip,&next,4);
+    }
+    arm_exit(r,pc,LJ_GUARD);
+}
+
 static const char *generate(lj_region *r) {
     put(r,ARM(0xe5901000,0xf9400001)); /* frame->regs */
+    if (r->recursive) {
+        access32(r,0,2,1,EBP*sizeof(dvm_reg_u));
+        frame_bounds(r,r->start);
+    }
     for (int pc = r->start; pc < r->end; ++pc) {
         int k = pc-r->start;
         if (r->pass && r->pos[k] != r->length) return "layout";
         r->pos[k] = r->length;
         lj_ins *x = r->ins+k;
         int op = x->op;
+        if (op == 23) { arm_recurse(r,pc); continue; }
+        if (op == 31 && r->recursive) { arm_unwind(r,pc); continue; }
         if (op < 0 || op == 31) { arm_exit(r,pc,LJ_EXIT); continue; }
 #ifdef DVM_EMBEDDED
         access32(r,0,2,0,offsetof(lj_frame,fuel));

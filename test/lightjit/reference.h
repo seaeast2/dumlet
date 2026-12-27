@@ -11,13 +11,40 @@ static int32_t *word(lj_frame *f, lj_arg *a, int32_t *temporary) {
 }
 
 static void reference(lj_region *r, lj_frame *f, int stop) {
-    int pc = r->start, fuel = 10000;
-    while (pc >= r->start && pc < r->end && pc != stop) {
+    int pc = r->start, fuel = 5000000;
+    while (pc >= r->start && pc < r->end) {
+#ifdef LJ_REC_AUDIT
+        if (pc==stop && (!f->stop_depth || f->depth==(unsigned)f->stop_depth)) break;
+#else
+        if (pc==stop) break;
+#endif
         assert(--fuel);
         lj_ins *i = &r->ins[pc-r->start];
         int op = i->op;
         if (op < 0) break;
         ++pc;
+        if (op == 23 || op == 31) {
+            int *sp=&f->regs[ESP].i32, *bp=&f->regs[EBP].i32;
+            int *stack=(int *)f->memory;
+            if (op==23) {
+                stack[--*sp]=pc-1;
+                stack[--*sp]=*bp;
+                *bp=*sp;
+                pc=r->start;
+#ifdef LJ_REC_AUDIT
+                f->depth++;
+#endif
+            } else {
+                if (*bp==(int)f->root_bp) { --pc; break; }
+                *sp=*bp;
+                *bp=stack[(*sp)++];
+                pc=stack[(*sp)++]+1;
+#ifdef LJ_REC_AUDIT
+                f->depth--;
+#endif
+            }
+            continue;
+        }
         if (op == 22) { pc = i->target; continue; }
         if (lj_branch(op)) {
             int equal = f->flags & 1, greater = f->flags & 2;
@@ -74,7 +101,7 @@ static void reference(lj_region *r, lj_frame *f, int stop) {
     f->next_pc = pc;
 }
 
-#ifdef __aarch64__
+#if defined(__aarch64__) || defined(__arm__)
 extern unsigned checked_entry(lj_frame *, lj_entry);
 #else
 static unsigned checked_entry(lj_frame *f, lj_entry entry) { return entry(f); }

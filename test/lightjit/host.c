@@ -49,6 +49,7 @@ static dvm_ctx *create(int mode, int deferred) {
     ffi_converter_ptrs[55] = frame;
     return vm;
 }
+#include "recursion.h"
 static void state(char *file, int native) {
     dvm_ctx *v = create(LJ_OFF,0);
     assert(!dvm_interpret(v,file));
@@ -69,7 +70,11 @@ static void state(char *file, int native) {
 }
 int main(int argc, char **argv) {
     assert(argc >= 3);
-    if (!strcmp(argv[1],"float-guards")) {
+    if (!strcmp(argv[1],"recursion")) {
+        player=create(LJ_AUTO,0);
+        recursion_test(player,argv[2],argc==4 ? argv[3] : NULL);
+        dvm_vm_destroy(player);
+    } else if (!strcmp(argv[1],"float-guards")) {
         player = create(LJ_AUTO,0);
         float_guards(player,argv[2]);
         dvm_vm_destroy(player);

@@ -47,5 +47,30 @@ checked_entry:
 .Lbad:
     brk #1
 .size checked_entry,.-checked_entry
+#elif defined(__arm__)
+.text
+.arm
+.p2align 2
+.global checked_entry
+.type checked_entry, %function
+checked_entry:
+    push {r4-r11,r12,lr}
+    mov r11, sp
+    tst r11, #7
+    bne .Lbad
+    .irp n,4,5,6,7,8,9,10
+        mov r\n, #\n
+    .endr
+    blx r1
+    cmp sp, r11
+    bne .Lbad
+    .irp n,4,5,6,7,8,9,10
+        cmp r\n, #\n
+        bne .Lbad
+    .endr
+    pop {r4-r11,r12,pc}
+.Lbad:
+    udf #1
+.size checked_entry,.-checked_entry
 #endif
 .section .note.GNU-stack,"",%progbits

@@ -20,6 +20,10 @@ typedef struct {
     uint32_t size, next_pc, fuel, root_bp;
     const unsigned char *span;
     uint32_t stack_floor;
+#ifdef LJ_REC_AUDIT
+    unsigned calls[4], returns[4], depth, deepest, shortcuts, leaves;
+    int stop_pc, stop_depth;
+#endif
 } lj_frame;
 typedef uint32_t (*lj_entry)(lj_frame *);
 
@@ -33,6 +37,10 @@ typedef struct {
 } lj_ins;
 typedef struct {
     int start, end, recursive, locals, reserve;
+    struct { int pc, next; } call[4];
+    /* Fixed-size frames. A leaf saves registers, tests a copied argument,
+       returns a register and restores exactly the incoming registers. */
+    int fixed, saves, leaf, arg, copy, result, value, condition, limit;
     lj_ins ins[LJ_INS];
     uint64_t used, written;
     int pos[LJ_INS + 1], pass, length, error;
@@ -53,6 +61,9 @@ typedef struct {
 } lj_site;
 
 typedef struct lj_state {
+#ifdef LJ_REC_AUDIT
+    int stop_pc, stop_depth;
+#endif
     lj_options opt;
     lj_stats stats;
     struct { unsigned char kind[2], direct, function; } info[LJ_PCS];

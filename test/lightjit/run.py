@@ -148,14 +148,19 @@ def suite(args, work):
                     assert hits == [0,0,0] and not data["live_pages"]
                 elif name == "integer":
                     assert hits == [0,1,1] and data["regions"][0]["compiled"] == 1, output
-                elif name == "array" or x64 or (args.target == "aarch64" and name in ("motion","primes")):
+                elif name in ("array","fib") or x64 or (args.target == "aarch64" and name in ("motion","primes")):
                     assert data["hits"], output
                 if mode == "auto":
                     if args.target == "arm926" and name == "motion":
                         assert not data["hits"]
                     print(name, answer, "native entries", hits, flush=True)
-                    if x64 and name == "fib":
-                        run(root/"host","state",vm)
+                    if name == "fib":
+                        assert hits == [21,1,1] and data["regions"][0]["guard_exits"] == 0, output
+                        run(*prefix,root/"host","state",vm)
+    if selected("recursion"):
+        from recursion import exercise
+        fib = build_vm(compiler, PERF/"fib.dum", work/"tree.vm")
+        exercise(work,fib.read_text(),execute,(*prefix,root/"host"),run)
     if selected("loops"):
         once = build_vm(compiler,Path("test/lightjit/once.dum"),work/"once.vm")
         result = execute(once)
@@ -253,7 +258,9 @@ def suite(args, work):
                 assert run(*prefix,root/"host","events",game,*flags) == b"S1184D1184"*8
             print("ARC: live ranges, aliases, reuse, 64 input and sound pairs passed")
         if selected("embedded"):
-            print(run(*prefix,root/"embed-test",vm).decode().strip())
+            recursive = build_vm(compiler, PERF/"fib.dum", work/"embedded-fib.vm")
+            recursive.write_text(recursive.read_text().replace("$24, %edi","$10, %edi"))
+            print(run(*prefix,root/"embed-test",vm,recursive).decode().strip())
     print(args.target, args.suite, "passed")
 
 
@@ -261,7 +268,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--target", choices=["x86_64",*TARGETS], default="x86_64")
     parser.add_argument("--suite", choices=["all","build","decode","integer","state","loops",
-                                          "lifetime","arc-host","embedded"], default="all")
+                                          "lifetime","arc-host","embedded","recursion"], default="all")
     parser.add_argument("--variant",type=Path)
     with tempfile.TemporaryDirectory(prefix="lightjit-") as folder:
         suite(parser.parse_args(),Path(folder))

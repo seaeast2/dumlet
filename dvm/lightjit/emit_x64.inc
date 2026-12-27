@@ -5,6 +5,8 @@ typedef struct {
     lj_region *r;
     int host[LJ_SLOTS], saved[6], count;
     int fp[NReg], fused;
+    int ram, shortcut, common[2], cold_count;
+    struct { int patch, pc, reason; } cold[64];
 } x64;
 
 static void byte(lj_region *r, unsigned x) {
@@ -63,8 +65,11 @@ static void finish(x64 *x, int pc, int reason) {
         byte(r,0x66); rr(r,0x0f7e,x->fp[i],AX);
         slot(r,0x89,AX,i);
     }
-    mem(r,0xc7,0,DI,offsetof(lj_frame,next_pc),0);
-    put(r,pc);
+    if (pc < 0) mem(r,0x89,CX,DI,offsetof(lj_frame,next_pc),0);
+    else {
+        mem(r,0xc7,0,DI,offsetof(lj_frame,next_pc),0);
+        put(r,pc);
+    }
     imm(r,AX,reason);
     for (int i = x->count-1; i >= 0; --i) {
         int h = x->saved[i];
@@ -89,7 +94,34 @@ static void fix(lj_region *r, int next, int dest) {
     int32_t delta = dest-next;
     memcpy(r->code+next-4,&delta,4);
 }
+/* Keep spill/return code out of the recursive body. A single register
+   assignment is used throughout a region, so stubs only need a PC. */
+static void cold(x64 *x, int pc, int cc, int reason) {
+    int k=x->cold_count++;
+    x->cold[k].patch=jump(x->r,cc);
+    x->cold[k].pc=pc;
+    x->cold[k].reason=reason;
+}
+static void emit_exits(x64 *x) {
+    lj_region *r=x->r;
+    for (int k=0;k<x->cold_count;k++) {
+        int why=x->cold[k].reason;
+        fix(r,x->cold[k].patch,r->length);
+        imm(r,CX,x->cold[k].pc);
+        if (!x->common[why]) {
+            x->common[why]=r->length;
+            finish(x,-1,why);
+        } else {
+            int next=jump(r,-1);
+            fix(r,next,x->common[why]);
+        }
+    }
+}
 static void guard(x64 *x, int pc, int ok, int reason) {
+    if ((LJ_REC & COLD_EXITS) && x->r->recursive && reason<=LJ_GUARD && x->cold_count<64) {
+        cold(x,pc,ok^1,reason);
+        return;
+    }
     int loc = jump(x->r,ok);
     finish(x,pc,reason);
     fix(x->r,loc,x->r->length);
@@ -261,6 +293,71 @@ static void stack_address(x64 *x, int reg) {
     rr(r,0xc1,4,DX); byte(r,2);
     mem(r,3,DX,DI,offsetof(lj_frame,memory),1);
 }
+static void prepare_frame(x64 *x) {
+    lj_region *r=x->r;
+    if (x->host[ESP]<0 || x->host[EBP]<0) { r->error=1; return; }
+    if ((LJ_REC & FIXED_FRAME) && r->fixed && x->count<6) {
+        x->ram=15;
+        x->saved[x->count++]=15;
+        byte(r,0x41); byte(r,0x57); /* push r15 */
+        mem(r,0x8b,15,DI,offsetof(lj_frame,memory),1);
+    }
+    /* All callee saves must precede any branch to a shared epilogue. */
+    int bp=x->host[EBP];
+    rr(r,0x81,7,bp); put(r,MAX_MEMORY_SIZE/4-2);
+    guard(x,r->start,6,LJ_GUARD);
+    mem(r,0x3b,bp,DI,offsetof(lj_frame,stack_floor),0);
+    guard(x,r->start,3,LJ_GUARD);
+    if (!(LJ_REC & LEAF_CALL) || !r->leaf) return;
+    for (int i=0;i<LJ_SLOTS;i++)
+        if ((r->used & (UINT64_C(1)<<i)) && x->host[i]<0) return;
+    x->shortcut=1;
+}
+
+/* [base + index * 2^scale + displacement]. The frame record is indexed
+   in words (scale 2), ordinary local variables in bytes (scale 0). */
+static void indexed(lj_region *r,int op,int reg,int base,int index,int scale,int disp) {
+    int wide=disp < -128 || disp > 127;
+    byte(r,0x40 | ((reg>>3)<<2) | ((index>>3)<<1) | (base>>3));
+    byte(r,op);
+    modrm(r,wide?2:1,reg,4);
+    modrm(r,scale,index,base);
+    if (wide) put(r,disp); else byte(r,disp);
+}
+
+#ifdef LJ_REC_AUDIT
+static void tally(lj_region *r,int offset,int dec) {
+    mem(r,0xff,dec,DI,offset,0);
+}
+static void audit_stop(x64 *x,int pc) {
+    lj_region *r=x->r;
+    mem(r,0x81,7,DI,offsetof(lj_frame,stop_pc),0); put(r,pc);
+    int skip=jump(r,5);
+    mem(r,0x8b,AX,DI,offsetof(lj_frame,depth),0);
+    mem(r,0x3b,AX,DI,offsetof(lj_frame,stop_depth),0);
+    guard(x,pc,5,LJ_GUARD);
+    fix(r,skip,r->length);
+}
+static void audit_call(lj_region *r,int pc) {
+    for (int j=0;j<r->recursive;j++)
+        if (r->call[j].pc==pc) tally(r,offsetof(lj_frame,calls)+4*j,0);
+    tally(r,offsetof(lj_frame,depth),0);
+    mem(r,0x8b,CX,DI,offsetof(lj_frame,depth),0);
+    mem(r,0x3b,CX,DI,offsetof(lj_frame,deepest),0);
+    int skip=jump(r,6);
+    mem(r,0x89,CX,DI,offsetof(lj_frame,deepest),0);
+    fix(r,skip,r->length);
+}
+static void audit_return(lj_region *r,int pc) {
+    for (int j=0;j<r->recursive;j++)
+        if (r->call[j].pc==pc) tally(r,offsetof(lj_frame,returns)+4*j,0);
+    tally(r,offsetof(lj_frame,depth),1);
+}
+#else
+#define audit_call(r,pc) ((void)0)
+#define audit_return(r,pc) ((void)0)
+#endif
+
 static void recurse(x64 *x, int pc) {
     lj_region *r = x->r;
     int sp = x->host[ESP], bp = x->host[EBP];
@@ -271,40 +368,120 @@ static void recurse(x64 *x, int pc) {
     guard(x,pc,6,LJ_GUARD);
     mem(r,0x3b,AX,DI,offsetof(lj_frame,stack_floor),0);
     guard(x,pc,3,LJ_GUARD);
-    stack_address(x,AX);
-    mem(r,0xc7,0,DX,4,0); put(r,pc);
-    mem(r,0x89,bp,DX,0,0);
+    audit_call(r,pc);
+    if (x->ram) {
+        indexed(r,0xc7,0,x->ram,AX,2,4); put(r,pc);
+        indexed(r,0x89,bp,x->ram,AX,2,0);
+    } else {
+        stack_address(x,AX);
+        mem(r,0xc7,0,DX,4,0); put(r,pc);
+        mem(r,0x89,bp,DX,0,0);
+    }
+    if (x->shortcut) {
+#ifdef LJ_REC_AUDIT
+        /* A forced stop inside an inlined leaf needs the original PCs. */
+        mem(r,0x81,7,DI,offsetof(lj_frame,stop_pc),0); put(r,r->start+r->leaf);
+        int normal=jump(r,2);
+        move(r,sp,AX);
+        move(r,bp,AX);
+        int again=jump(r,-1);
+        fix(r,again,r->pos[0]);
+        fix(r,normal,r->length);
+#endif
+        int base=x->ram ? x->ram : DX;
+        if (!x->ram) mem(r,0x8b,DX,DI,offsetof(lj_frame,memory),1);
+        for (int k=1;k<=r->saves;k++) {
+            lj_ins *s=r->ins+k;
+            indexed(r,0x89,x->host[s->a.base],base,AX,0,s->b.disp);
+        }
+        /* The saved slots are distinct. No operation on this path can
+           observe the temporary child frame or invalidate the saves. */
+        static const int cc[]={4,5,15,13,12,14};
+        rr(r,0x81,7,x->host[r->arg]); put(r,r->limit);
+        int leaf=jump(r,cc[r->condition-25]);
+        move(r,bp,AX);
+        move(r,sp,AX);
+        rr(r,0x81,5,sp); put(r,r->reserve);
+        int body=jump(r,-1);
+        fix(r,body,r->pos[1+r->saves]);
+        fix(r,leaf,r->length);
+        if (r->condition==29 || r->condition==27 || r->condition==25)
+            imm(r,x->host[LJ_FLAGS],r->condition==29?0:r->condition==27?2:1);
+        else flags(x,0);
+        move(r,x->host[r->result],x->host[r->value]);
+#ifdef LJ_REC_AUDIT
+        tally(r,offsetof(lj_frame,shortcuts),0);
+        tally(r,offsetof(lj_frame,leaves),0);
+        audit_return(r,pc);
+#endif
+        return;
+    }
     move(r,sp,AX);
     move(r,bp,AX);
     int next = jump(r,-1);
     fix(r,next,r->pos[0]);
 }
 
+static void restore_parent(x64 *x) {
+    lj_region *r=x->r;
+    int sp=x->host[ESP], bp=x->host[EBP];
+    move(r,sp,bp);
+    rr(r,0x83,0,sp); byte(r,2);
+    if (x->ram) indexed(r,0x8b,bp,x->ram,bp,2,0);
+    else mem(r,0x8b,bp,DX,0,0);
+}
+
 static void unwind(x64 *x, int pc) {
     lj_region *r = x->r;
-    int sp = x->host[ESP], bp = x->host[EBP];
-    if (sp < 0 || bp < 0) { r->error = 1; return; }
+    int bp = x->host[EBP];
+    if (x->host[ESP] < 0 || bp < 0) { r->error = 1; return; }
+#ifdef LJ_REC_AUDIT
+    if (r->leaf && pc==r->start+r->leaf+r->saves+1)
+        tally(r,offsetof(lj_frame,leaves),0);
+#endif
     mem(r,0x3b,bp,DI,offsetof(lj_frame,root_bp),0);
     guard(x,pc,5,LJ_EXIT);
     rr(r,0x81,7,bp); put(r,MAX_MEMORY_SIZE/4-2);
     guard(x,pc,6,LJ_GUARD);
-    stack_address(x,bp);
-    mem(r,0x8b,AX,DX,4,0);
-    for (int k = 0; k < r->end-r->start; ++k) {
-        if (r->ins[k].op != 23) continue;
-        byte(r,0x3d); put(r,r->start+k);
+    mem(r,0x3b,bp,DI,offsetof(lj_frame,stack_floor),0);
+    guard(x,pc,3,LJ_GUARD);
+    if (x->ram) indexed(r,0x8b,AX,x->ram,bp,2,4);
+    else {
+        stack_address(x,bp);
+        mem(r,0x8b,AX,DX,4,0);
+    }
+    if (r->fixed) {
+        move(r,CX,bp);
+        rr(r,0x81,0,CX); put(r,r->reserve+2);
+        if (x->ram) indexed(r,0x3b,CX,x->ram,bp,2,0);
+        else mem(r,0x3b,CX,DX,0,0);
+        guard(x,pc,4,LJ_GUARD);
+    }
+    if (LJ_REC & SHARE_RESTORE) {
+        int valid[4];
+        for (int j=0;j<r->recursive;j++) {
+            byte(r,0x3d); put(r,r->call[j].pc);
+            valid[j]=jump(r,4);
+        }
+        finish(x,pc,LJ_GUARD);
+        for (int j=0;j<r->recursive;j++) fix(r,valid[j],r->length);
+        restore_parent(x);
+    }
+    for (int j=0;j<r->recursive;j++) {
+        int dest=r->call[j].next;
+        byte(r,0x3d); put(r,r->call[j].pc);
         int skip = jump(r,5);
-        move(r,sp,bp);
-        rr(r,0x83,0,sp); byte(r,2);
-        mem(r,0x8b,bp,DX,0,0);
-        if (k+1 == r->end-r->start) finish(x,r->end,LJ_EXIT);
+        if (!(LJ_REC & SHARE_RESTORE)) restore_parent(x);
+        audit_return(r,r->call[j].pc);
+        if (dest==r->end) finish(x,r->end,LJ_EXIT);
         else {
             int next = jump(r,-1);
-            fix(r,next,r->pos[k+1]);
+            fix(r,next,r->pos[dest-r->start]);
         }
         fix(r,skip,r->length);
     }
-    finish(x,pc,LJ_GUARD);
+    if ((LJ_REC & COLD_EXITS) && x->cold_count<64) cold(x,pc,-1,LJ_GUARD);
+    else finish(x,pc,LJ_GUARD);
 }
 
 static const char *operation(x64 *x, lj_ins *i, int pc) {
@@ -323,6 +500,16 @@ static const char *operation(x64 *x, lj_ins *i, int pc) {
     lj_arg b = unary ? i->a : i->b;
     if (b.memory && (i->a.memory && !unary)) return "memory-pair";
     if (b.memory && op != 2 && op != 36) return "memory-destination";
+    if (x->ram && op==2 && (i->a.memory || b.memory)) {
+        if (b.memory) {
+            int src=load(x,i->a,CX,pc);
+            indexed(r,0x89,src,x->ram,x->host[EBP],0,b.disp);
+        } else {
+            indexed(r,0x8b,AX,x->ram,x->host[EBP],0,i->a.disp);
+            write_id(x,b.base,AX);
+        }
+        return NULL;
+    }
     if (b.memory) address(x,b,pc);
     int fa = i->a.base >= XMM0 ? x->fp[i->a.base] : 0;
     int fb = b.base >= XMM0 ? x->fp[b.base] : 0;
@@ -430,10 +617,15 @@ static const char *generate(lj_region *r) {
         }
         slot(r,0x8b,h,i);
     }
+    if (r->recursive) prepare_frame(&x);
     for (int pc = r->start; pc < r->end; ++pc) {
         int n = pc-r->start;
         if (r->pass && r->pos[n] != r->length) return "layout";
         r->pos[n] = r->length;
+#ifdef LJ_REC_AUDIT
+        if (r->recursive) audit_stop(&x,pc);
+#endif
+
 #ifdef LJ_TEST_EXIT
         if (pc == LJ_TEST_EXIT) finish(&x,pc,LJ_GUARD);
 #endif
@@ -448,5 +640,6 @@ static const char *generate(lj_region *r) {
         if (error) return error;
     }
     finish(&x,r->end,LJ_EXIT);
+    emit_exits(&x);
     return NULL;
 }

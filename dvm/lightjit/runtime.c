@@ -84,6 +84,15 @@ static void compile(dvm_ctx *vm, lj_site *s, int check_only) {
         s->locals = r->locals;
         s->reserve = r->reserve;
         s->reason = lj_emit(r);
+        /* A larger inlined body may exceed the encoder or page budget.
+           Retry with the original recursive entry before publishing. */
+        uint64_t mapped = j->page_size ?
+            ((uint64_t)r->length + j->page_size-1) / j->page_size * j->page_size : 0;
+        if (r->leaf && (r->error || mapped > (uint64_t)j->opt.code_kib*1024 ||
+            mapped + sizeof *j + sizeof *r + 4096 > (uint64_t)j->opt.memory_kib*1024)) {
+            r->leaf = r->error = 0;
+            s->reason = lj_emit(r);
+        }
         if (!s->reason && j->opt.deferred && lj_now() - start > 1000000)
             s->reason = "compile-budget";
         if (!s->reason) s->reason = lj_publish(j, s, r);
@@ -155,8 +164,17 @@ static int enter(dvm_ctx *vm, lj_site *s) {
     }
     lj_frame frame = {regs, m->mem_space, m->FLAGS, m->remainder,
                       m->mem_space_size, 0, fuel, regs[EBP].i32, vm->lj->span, floor + s->reserve};
+#ifdef LJ_REC_AUDIT
+    frame.depth=frame.deepest=1;
+    frame.stop_pc=vm->lj->stop_pc;
+    frame.stop_depth=vm->lj->stop_depth;
+#endif
     ++s->active;
     uint32_t exit = ((lj_entry)s->page)(&frame);
+#ifdef LJ_REC_AUDIT
+    if (exit==LJ_GUARD && frame.stop_pc && frame.next_pc==(unsigned)frame.stop_pc)
+        vm->lj->stop_pc=0;
+#endif
     --s->active;
     ++s->hits;
     ++vm->lj->stats.hits;
